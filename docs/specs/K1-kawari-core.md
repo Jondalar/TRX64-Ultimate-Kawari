@@ -1,6 +1,6 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-11-29. Decided: D1-D9 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-11-29. Decided: D1-D10 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`); Kawari not yet.
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
 to 8438e6f taken over, SDK 0.6.2).
@@ -46,9 +46,17 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   taps, the debug units `trx_dbg`, `drv_dbg` (the drive halt moves to the machine pause), `rv_dbg`, `jtag_dbg`, `con_ring`, the monitor's
   look unit; with them the base's `c64_go` start (the base then starts a program by typing), the JTAG board-test path, their benches.
   What D8 leaves open is asked one at a time (Q1).
-- **D9 (Alex, 2026-11-29, on the SID question after D8: "bisschen convenience wäre schon gut .. orientiere dich am c64scpu core,
+- **D9 (superseded by D10) (Alex, 2026-11-29, on the SID question after D8: "bisschen convenience wäre schon gut .. orientiere dich am c64scpu core,
   halt ohne die 65x und dafür mit kawari 1.2"):** the feature set is that of MultiCore's `c64scpu` core (C64 with SuperCPU), without the
   65816, with Kawari v1.20; D8's list of what goes stands. The comparison c64scpu / trx64uk decides the rows D8 left open.
+- **D10 (Alex, 2026-11-29, replaces D9 and D8's "stays" list: "Ein C64 Ultimate aber mit Kawari 1.2. Also das Gideon Programm soweit
+  es geht + kawari. unser C64, Cart, Turbo, UCI, resid8, Sampler, 1541+1581, firlefanz wie swap joysticks, A/V out, etc + Kawari 1.2 volles
+  programm wenn es geht. Wir haben Cores mit 95% auslastung, also nicht entmutigen lassen."):** the goal is the Ultimate's feature set as
+  far as it goes plus Kawari v1.20 in full. Stays: our C64, cartridges, turbo, UCI, the 8-SID reDIP (resid8) with its mixer, the sampler,
+  the A/V output and the Ultimate's other services (Ethernet, the UDP streams, USB, REU). Added: the 1581 beside the 1541 (today the drive
+  block has the 1541 only; c64scpu takes Gideon's `mm_drive`), the joystick swap and the small conveniences c64scpu has. Goes: D8's list
+  (monitor, ring, save states and .C64RE, state bus, snapshots, debug units, look unit, `c64_go`) and what only they use (the text layer).
+  Room: a 95 % build is acceptable (MultiCore's cores route there).
 
 ## 3. Questions (Alex, one at a time)
 
