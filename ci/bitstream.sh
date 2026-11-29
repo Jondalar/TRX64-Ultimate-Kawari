@@ -19,8 +19,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 board="${1:?c64u or ue2}"
 case "$board" in
-  c64u) part=xc7a50tfgg484-1; suffix=""; designs=("$ROOT"/designs/*/build.tcl) ;;
-  ue2)  part=xc7a100tfgg484-1; suffix="_100t"; designs=("$ROOT/designs/c64_kawari/build.tcl")
+  c64u) part=xc7a50tfgg484-1; suffix=""; entry=c64uk; designs=("$ROOT"/designs/*/build.tcl) ;;
+  ue2)  part=xc7a100tfgg484-1; suffix="_100t"; entry=ue2; designs=("$ROOT/designs/c64_kawari/build.tcl")
         export TRX_PART="$part" TRX_BUILD=build_100t ;;
   *) echo "unknown board $board" >&2; exit 2 ;;
 esac
@@ -33,7 +33,8 @@ if [ "$board" = ue2 ] && [ "$("$ROOT/ci/select.sh" ue2)" != yes ]; then
 fi
 
 key="$(gateware_key "$part")"
-cache="${CI_BIT_CACHE:-/cache/bit}/$board-$key"
+# the entry: c64uk-<key> for the C64U (the builder row "kawari" and ci/keys.sh name it so; TRX64-Ultimate's is c64u-<key>), ue2-<key>
+cache="${CI_BIT_CACHE:-/cache/bit}/$entry-$key"
 echo "gateware key $key ($part)"
 echo "$key" > "$out/key"
 if [ -f "$cache/DONE" ]; then

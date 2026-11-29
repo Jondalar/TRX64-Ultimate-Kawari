@@ -107,3 +107,7 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   `ci/lint.sh` reads `.github` only. `ci/lint.sh tree` passes. The gateware key moved (comments in `ci/vivado.env`, `tools/vivado_lib.tcl`).
   Asked whether to bring the Hetzner runners back while the builder is busy, Alex: "Komm wir warten einfach bis der Runner frei ist, macht
   doch nix" (they stay out).
+- 2026-11-29: first pipeline run 46288664971 (8373b27): lints green; the builder built `c64_kawari` (Vivado done 19:29 UTC after
+  waiting for heavy slot 0) and then refused it: "the build ended green without the entry": `ci/bitstream.sh` named its cache entry
+  `c64u-<key>` (`$board-$key`), the row expects `c64uk-<key>`. Fixed: the board `c64u` builds the entry `c64uk-<key>`. The key
+  (`c64uk-1b38e084096dda68`) does not read `ci/bitstream.sh`; MultiCore asked to rename the green result in the builder's cache.
