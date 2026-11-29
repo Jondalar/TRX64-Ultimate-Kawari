@@ -332,7 +332,6 @@ module c64_top #(
   input  wire         sb_ld_cia2,
   input  wire [362:0] sb_stg_cia2,
   output wire [362:0] sb_cur_cia2,
-  output wire         sb_vic_snap_ok,
   output wire         sb_vic_access,
   output wire         sb_reu_busy,
   output wire  [23:0] sb_cpu_port,      // {$01 read, $01 latch, $00}
@@ -399,6 +398,8 @@ wire        vic_audio_sample_en;
 wire signed [23:0] sid_audio_sample_word_0;
 wire signed [23:0] sid_audio_sample_word_1;
 
+wire        cpu_reset;                    // the 6510's reset (below); Kawari's HIRES_RESET reads it
+
 vicii_kawari #(
   .VIDEO_CLK_FREQUENCY(TMDS_CLK_FREQUENCY),
   .AUDIO_RATE(48_000)
@@ -452,8 +453,8 @@ vicii_kawari #(
   .pix_color           (vic_pix_color),
   .pix_x               (vic_pix_x),
   .pix_y               (vic_pix_y),
-  .sb_regs             (sb_vic),
-  .snap_ok             (sb_vic_snap_ok)
+  .cpu_reset           (cpu_reset),
+  .sb_regs             (sb_vic)
 );
 
 assign overlay_pixel_x = vic_h_count_dvi;
@@ -469,7 +470,6 @@ assign vic_overlay_pixel_valid = overlay_pixel_valid && flags[6];
 
 wire        reu_dma_active;
 
-wire        cpu_reset;
 wire [15:0] cpu_addr;
 wire  [7:0] cpu_din;
 wire  [7:0] cpu_dout;

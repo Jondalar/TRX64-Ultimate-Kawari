@@ -1,23 +1,27 @@
-// This file is part of the vicii-kawari distribution
-// (https://github.com/randyrossi/vicii-kawari)
-// Copyright (c) 2022 Randy Rossi.
-// 
-// This program is free software: you can redistribute it and/or modify  
-// it under the terms of the GNU General Public License as published by  
-// the Free Software Foundation, version 3.
+// ---------------------------------------------------------------------------
+// Shared body of the VIC-II register file.  Do not compile this directly.
 //
-// This program is distributed in the hope that it will be useful, but 
-// WITHOUT ANY WARRANTY; without even the implied warranty of 
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU 
-// General Public License for more details.
+// Included by BOTH hdl/registers.v and hdl/registers_scaled.v so the two
+// variants share one implementation instead of being maintained as two
+// near-identical copies.  They differ only in the RGB output stage:
 //
-// You should have received a copy of the GNU General Public License 
-// along with this program. If not, see <http://www.gnu.org/licenses/>.
-
+//   SCALED_BUILD defined   -> rgb_RAM line buffers + 10:9 interpolating
+//                             scaler (DVI 27MHZ:S variant)
+//   SCALED_BUILD undefined -> direct RGB lookup
+//
+// Everything else -- register decode, DMA/blitter engines, EEPROM/flash
+// tasks, video RAM and the optional WITH_CPU_COPROC 6502 -- is common and
+// appears exactly once.
+//
+// The five `ifdef SCALED_BUILD regions below were taken from the two
+// original files. Expanding this file with SCALED_BUILD set reproduces
+// registers_scaled.v exactly; without it, registers.v exactly.
+// ---------------------------------------------------------------------------
 `timescale 1ns / 1ps
 
 `include "common.vh"
 
+`ifdef SCALED_BUILD
 module rgb_RAM
        #(
 `ifdef HIRES_MODES
@@ -52,6 +56,8 @@ end
 
 endmodule
 
+`else
+`endif
 module registers
        #(
            parameter ram_width = `VIDEO_RAM_WIDTH,
@@ -78,6 +84,7 @@ module registers
            input aec,
            input [5:0] adi,
            input [7:0] dbi,
+           // trx64uk (T29): the turbo CPU's posted register write
            input fw_we,
            input [5:0] fw_a,
            input [7:0] fw_d,
@@ -130,8 +137,9 @@ module registers
            output reg m2d_clr,
            output reg handle_sprite_crunch,
            output reg [7:0] dbo,
-           // $D000-$D02F as a read returns them ($D000 in bits 7:0), without
-           // the read's side effects (state bus, c64_core.v)
+           // trx64uk: $D000-$D02F as a read returns them ($D000 in bits 7:0),
+           // without the read's side effects (c64_turbo.v vic_regs: the turbo
+           // CPU's VIC register reads)
            output [383:0] sb_regs,
            output reg [7:0] last_bus,
            output reg [2:0] cb,
@@ -180,6 +188,8 @@ module registers
 `endif
 
 `ifdef WITH_EXTENSIONS
+           output reg extra_regs_activated = 1'b0,
+           output reg [127:0] extended_palettes = 128'b0,
 
 `ifdef HAVE_FLASH
            output reg flash_s = 1'b1,
@@ -196,17 +206,6 @@ module registers
            output reg [5:0] blanking_level,
            output reg [3:0] burst_amplitude,
 `endif
-`endif
-`ifdef CONFIGURABLE_TIMING
-           output reg timing_change,
-           output reg [7:0] timing_h_blank,
-           output reg [7:0] timing_h_fporch,
-           output reg [7:0] timing_h_sync,
-           output reg [7:0] timing_h_bporch,
-           output reg [7:0] timing_v_blank,
-           output reg [7:0] timing_v_fporch,
-           output reg [7:0] timing_v_sync,
-           output reg [7:0] timing_v_bporch,
 `endif
 `ifdef HIRES_MODES
            input [ram_width-1:0] video_ram_addr_b,
@@ -249,18 +248,23 @@ assign sprite_x_o = {sprite_x[0], sprite_x[1], sprite_x[2], sprite_x[3], sprite_
 assign sprite_y_o = {sprite_y[0], sprite_y[1], sprite_y[2], sprite_y[3], sprite_y[4], sprite_y[5], sprite_y[6], sprite_y[7]};
 assign sprite_col_o = {sprite_col[0], sprite_col[1], sprite_col[2], sprite_col[3], sprite_col[4], sprite_col[5], sprite_col[6],sprite_col[7]};
 
-
 reg res;
 
-// The read case below without its strobe: the same bytes from the same
-// registers (WITH_RAM's DMA bits not included).
+// The read case below without its strobe: the same bytes from the same registers.
+`ifdef WITH_RAM
+wire [2:0] sb_d019_dma = extra_regs_activated ? {2'b11, idma} : 3'b111;
+wire [2:0] sb_d01a_dma = extra_regs_activated ? {2'b11, edma} : 3'b111;
+`else
+wire [2:0] sb_d019_dma = 3'b111;
+wire [2:0] sb_d01a_dma = 3'b111;
+`endif
 assign sb_regs = {
     /* 2f-2c */ 8'hFF, {4'b1111, sprite_col[7]}, {4'b1111, sprite_col[6]}, {4'b1111, sprite_col[5]},
     /* 2b-28 */ {4'b1111, sprite_col[4]}, {4'b1111, sprite_col[3]}, {4'b1111, sprite_col[2]}, {4'b1111, sprite_col[1]},
     /* 27-24 */ {4'b1111, sprite_col[0]}, {4'b1111, sprite_mc1}, {4'b1111, sprite_mc0}, {4'b1111, b3c},
     /* 23-20 */ {4'b1111, b2c}, {4'b1111, b1c}, {4'b1111, b0c}, {4'b1111, ec},
     /* 1f-1c */ sprite_m2d, sprite_m2m, sprite_xe, sprite_mmc,
-    /* 1b-18 */ sprite_pri, {1'b1, 3'b111, elp, emmc, embc, erst}, {irq, 3'b111, ilp, immc, imbc, irst},
+    /* 1b-18 */ sprite_pri, {1'b1, sb_d01a_dma, elp, emmc, embc, erst}, {irq, sb_d019_dma, ilp, immc, imbc, irst},
                 {vm[3:0], cb[2:0], 1'b1},
     /* 17-14 */ sprite_ye, {2'b11, res, mcm, csel, xscroll}, sprite_en, lpy,
     /* 13-10 */ lpx, raster_line[7:0], {raster_line[8], ecm, bmm, den, rsel, yscroll},
@@ -287,7 +291,6 @@ reg[7:0] magic_2;
 reg[7:0] magic_3;
 reg[7:0] magic_4;
 reg [1:0] extra_regs_activation_ctr;
-reg extra_regs_activated;
 reg [1:0] spi_reg_activation_ctr;
 reg spi_reg_activated;
 `endif
@@ -406,11 +409,46 @@ assign PIXELS_PER_BYTE = hires_mode == 3'b011 ? 3'd4 : 3'd2;
 
 `endif // WITH_RAM
 
+`ifdef CPU_COPROC_ENABLED
+// ---------------------------------------------------------------------------
+// 6502 co-processor control/status registers (extra register overlay
+// 0x20-0x2b). The core itself lives in videoram_cpu.v and is shared by both
+// the scaled and non-scaled register variants.
+// ---------------------------------------------------------------------------
+reg [7:0] cpu_start_lo = 8'h00;
+reg [7:0] cpu_start_hi = 8'h00;
+reg       cpu_reset    = 1'b1;   // start held in reset until software says go
+reg       cpu_hold     = 1'b0;
+reg       cpu_irq      = 1'b0;
+reg       cpu_nmi      = 1'b0;
+reg [1:0] cpu_speed    = 2'b00;
+
+wire [7:0]  cpu_a;
+wire [7:0]  cpu_x;
+wire [7:0]  cpu_y;
+wire [7:0]  cpu_sp;
+wire [7:0]  cpu_p;
+wire [15:0] cpu_pc;
+wire        cpu_stalled;
+
+// The CPU is locked out of video RAM port A for the whole of any legacy engine
+// operation. These done flags already exist, are 1 when idle, and are
+// initialized to idle, so the hold is automatic: there is no user visible bit
+// to raise before starting a DMA, and software that predates the co-processor
+// keeps working unchanged.
+wire legacy_busy = ~(video_ram_copy_done & video_ram_fill_done & dma_done
+`ifdef WITH_BLITTER
+                     & blit_done
+`endif
+                    );
+`endif // CPU_COPROC_ENABLED
+
 // Regarding pre_wr registers below: We need an additional cycle to
 // read existing values before writing. Otherwise, the data_out_a
 // register will have garbage. This goes for both color and luma
 // registers where we pack components inside a wider register.
 
+`ifdef SCALED_BUILD
 `ifdef CONFIGURABLE_RGB
 // For CPU register read/write to color regs
 reg [3:0] color_regs_addr_a; // 16 regs
@@ -427,6 +465,19 @@ reg [17:0] prev_col;
 // the scaler.
 reg [23:0] color_regs_data_out_b;
 reg [17:0] prev_col;
+`endif
+`else
+`ifdef CONFIGURABLE_RGB
+// For CPU register read/write to color regs
+reg [3:0] color_regs_addr_a; // 16 regs
+reg color_regs_wr_a;
+reg color_regs_pre_wr_a;
+reg color_regs_pre_wr2_a;
+reg [5:0] color_regs_wr_value;
+reg [23:0] color_regs_data_in_a;
+wire [23:0] color_regs_data_out_a;
+wire [23:0] color_regs_data_out_b;
+`endif
 `endif
 
 `ifdef CONFIGURABLE_LUMAS
@@ -459,6 +510,41 @@ assign video_ram_addr_b = {8'b0, `VIDEO_RAM_LO_PAD};
 // We defer read inc/dec until the following cycle in case it is immediately
 // followed by a write. This ensures increment happens after the CPU
 // instruction is complete.
+`ifdef CPU_COPROC_ENABLED
+// Video RAM with an optional 6502 co-processor sharing port A. Arbitration is
+// automatic and legacy always wins (see videoram_cpu.v). Port B, the hires
+// scanout fetch, is passed straight through and is never touched by the CPU.
+videoram_cpu #(.addr_width(ram_width)) video_ram(
+                    .clk(clk_dot4x),
+                    .rst(rst),
+                    // legacy port A master
+                    .l_addr(video_ram_addr_a),
+                    .l_we(video_ram_wr_a),
+                    .l_din(video_ram_data_in_a),
+                    .l_dout(video_ram_data_out_a),
+                    .l_busy(legacy_busy),
+                    .l_read(video_ram_r | video_ram_r2),
+                    // video port B
+                    .v_addr(video_ram_addr_b),
+                    .v_dout(video_ram_data_out_b),
+                    // co-processor control
+                    .cpu_start({cpu_start_hi, cpu_start_lo}),
+                    .cpu_reset(cpu_reset),
+                    .cpu_hold(cpu_hold),
+                    .cpu_irq(cpu_irq),
+                    .cpu_nmi(cpu_nmi),
+                    .cpu_speed(cpu_speed),
+                    // co-processor state readback
+                    .cpu_a(cpu_a),
+                    .cpu_x(cpu_x),
+                    .cpu_y(cpu_y),
+                    .cpu_sp(cpu_sp),
+                    .cpu_p(cpu_p),
+                    .cpu_pc(cpu_pc),
+                    .cpu_owns(),
+                    .cpu_stalled(cpu_stalled)
+                   );
+`else
 VIDEO_RAM video_ram(clk_dot4x,
                     video_ram_wr_a, // CPU can read/write
                     video_ram_addr_a,
@@ -469,7 +555,9 @@ VIDEO_RAM video_ram(clk_dot4x,
                     8'b0,          // Video can only read
                     video_ram_data_out_b
                    );
+`endif // CPU_COPROC_ENABLED
 `endif // WITH_RAM
+`ifdef SCALED_BUILD
 
 reg active_buf;
 reg [10:0] scale_ctr_waddr;
@@ -494,7 +582,7 @@ rgb_RAM lbr1(
     active_buf,
     clk_dvi,
     linebuf_color1
-);
+);   
 
 rgb_RAM lbr2(
     clk_dot4x,
@@ -504,7 +592,7 @@ rgb_RAM lbr2(
     ~active_buf,
     clk_dvi,
     linebuf_color2
-);
+);   
 
 `ifdef CONFIGURABLE_RGB
 COLOR_REGS color_regs(clk_dot4x,
@@ -546,12 +634,33 @@ begin
 end
 
 `endif
+`else
+
+`ifdef CONFIGURABLE_RGB
+COLOR_REGS color_regs(clk_dot4x,
+                      color_regs_wr_a, // write to color ram
+                      color_regs_addr_a, // addr for color ram read/write
+                      color_regs_data_in_a,
+                      color_regs_data_out_a,
+                      1'b0, // we never write to port b
+                      clk_dvi,
+`ifdef NEED_RGB
+                      pixel_color4, // read addr for color lookups
+`else
+                      4'b0,
+`endif
+                      24'b0, // we never write to port b
+                      color_regs_data_out_b // read value for color lookups
+                     );
+`endif
+`endif
 
 // Lumacode : pixel_color3 is an index from 0-15
 //            4 valid luma values are placed in luma registers 0-3
 //            low phase of pixel : luma_value = luma_reg[pixel_color3[1:0]]
 //            hi phase of pixel : luma_value = luma_reg[pixel_color3[3:2]]
 `ifdef CONFIGURABLE_LUMAS
+
 LUMA_REGS luma_regs(clk_dot4x,
                     luma_regs_wr_a, // write to luma ram
                     luma_regs_addr_a, // addr for luma ram read/write
@@ -655,6 +764,21 @@ begin
 `ifdef HAVE_FLASH
         flash_busy <= 1'b0;
 `endif
+`ifdef CPU_COPROC_ENABLED
+        // The co-processor control registers are only ever written by software
+        // through the overlay, so they need a real reset. Relying on the
+        // power-on initializers alone is not safe: if cpu_reset comes out of
+        // power-up as 0 the core is never held in reset, runs from PC=$0000,
+        // and its BRK stack (page $0100-$01ff) then overwrites whatever the
+        // user placed there. Nothing else ever drives these back to 1.
+        cpu_start_lo <= 8'h00;
+        cpu_start_hi <= 8'h00;
+        cpu_reset    <= 1'b1;
+        cpu_hold     <= 1'b0;
+        cpu_irq      <= 1'b0;
+        cpu_nmi      <= 1'b0;
+        cpu_speed    <= 2'b00;
+`endif
         //ec <= `BLACK;
         //b0c <= `BLACK;
         //den <= `FALSE;
@@ -713,24 +837,6 @@ begin
         burst_amplitude <= 4'd12;
 `endif
 `endif
-`ifdef CONFIGURABLE_TIMING
-        timing_change <= 1'b0;
-`ifdef ANALOG_RGB_TIMING
-        timing_h_blank <= 126; // +384
-        timing_h_fporch <= 10;
-        timing_h_sync <= 70;
-        timing_h_bporch <= 20;
-`else
-        timing_h_blank <= 84;
-        timing_h_fporch <= 30;
-        timing_h_sync <= 64;
-        timing_h_bporch <= 68;
-`endif
-        timing_v_blank <= 74;
-        timing_v_fporch <= 38;
-        timing_v_sync <= 5;
-        timing_v_bporch <= 5;
-`endif
         //extra_regs_activation_ctr <= 2'b0;
 
         //flag_port_1_func <= 2'b0;
@@ -741,7 +847,7 @@ begin
 `ifdef SIMULATOR_BOARD
         extra_regs_activated <= 1'b1;
 `ifdef HIRES_MODES
-	`ifdef HIRES_TEXT
+`ifdef HIRES_TEXT
         // Test mode 0 : Text
         hires_enabled <= 1'b1;
         hires_allow_bad <= 1'b0;
@@ -754,9 +860,9 @@ begin
         hires_matrix_base <= 4'b11;
         // Cursor top left
         hires_cursor_hi <= 8'h18;
-        hires_cursor_lo <= 8'b00;
-	`endif
-	`ifdef HIRES_BITMAP1
+        hires_cursor_lo <= 8'h00;
+`endif
+`ifdef HIRES_BITMAP1
         hires_enabled <= 1'b1;
         hires_allow_bad <= 1'b0;
         hires_mode <= 3'b001;
@@ -765,24 +871,24 @@ begin
         hires_matrix_base <= 4'b0000;
         // color table @8000(2K)
         hires_color_base <= 4'b1000;
-	`endif
-	`ifdef HIRES_BITMAP2
+`endif
+`ifdef HIRES_BITMAP2
         hires_enabled <= 1'b1;
         hires_allow_bad <= 1'b0;
         hires_mode <= 3'b010;
         hires_char_pixel_base <= 3'b0; // ignored
         hires_matrix_base <= 4'b0000; // 32k bank
         hires_color_base <= 4'b0000; // ignored
-	`endif
-	`ifdef HIRES_BITMAP3
+`endif
+`ifdef HIRES_BITMAP3
         hires_enabled <= 1'b1;
         hires_allow_bad <= 1'b0;
         hires_mode <= 3'b011;
         hires_char_pixel_base <= 3'b0; // ignored
         hires_matrix_base <= 4'b0000; // 32k bank
         hires_color_base <= 4'b0000; // 4 color bank
-	`endif
-	`ifdef HIRES_BITMAP4
+`endif
+`ifdef HIRES_BITMAP4
         hires_enabled <= 1'b1;
         hires_allow_bad <= 1'b0;
         hires_mode <= 3'b100;
@@ -790,7 +896,7 @@ begin
         // pixels @0000(16k)
         hires_matrix_base <= 4'b0000;
         hires_color_base <= 4'b0000; // ignored
-	`endif
+`endif
 `endif // HIRES_MODES
 
         /*
@@ -1185,7 +1291,6 @@ begin
             end
             // WRITE to register
             else begin /* ~rw */
-
 `ifdef WITH_EXTENSIONS
                 // We have an extra condition to only do this write
                 // once for extended registers because we have counters
@@ -1599,6 +1704,7 @@ begin
             default:;
             endcase
         end
+
 
 `ifdef WITH_EXTENSIONS
 
@@ -2124,6 +2230,7 @@ $display("blit next src line");
     end // rst or not
 end
 
+`ifdef SCALED_BUILD
 `ifdef NEED_RGB
 
 wire [9:0] iblue1;
@@ -2141,6 +2248,31 @@ wire [9:0] ired;
 
 wire [17:0] output_color;
 
+`ifdef SCALER_USE_MUL
+reg [10:0] iblue_sum_r;
+wire [22:0] iblue_scaled;
+
+reg [10:0] igreen_sum_r;
+wire [22:0] igreen_scaled;
+
+reg [10:0] ired_sum_r;
+wire [22:0] ired_scaled;
+
+`ifdef SCALER_ECP5_DSP_REG
+scaler_mul_ecp5 blue_mul (.clk(clk_dvi), .sum(iblue_sum_r), .product(iblue_scaled));
+scaler_mul_ecp5 green_mul (.clk(clk_dvi), .sum(igreen_sum_r), .product(igreen_scaled));
+scaler_mul_ecp5 red_mul (.clk(clk_dvi), .sum(ired_sum_r), .product(ired_scaled));
+`else
+scaler_mul_generic blue_mul (.clk(clk_dvi), .sum(iblue_sum_r), .product(iblue_scaled));
+scaler_mul_generic green_mul (.clk(clk_dvi), .sum(igreen_sum_r), .product(igreen_scaled));
+scaler_mul_generic red_mul (.clk(clk_dvi), .sum(ired_sum_r), .product(ired_scaled));
+`endif
+
+// Both multiplier implementations include the result-register boundary.
+wire [9:0] iblue_r = iblue;
+wire [9:0] igreen_r = igreen;
+wire [9:0] ired_r = ired;
+`else
 reg [9:0] iblue1_r;
 reg [9:0] iblue2_r;
 
@@ -2153,6 +2285,7 @@ reg [9:0] ired2_r;
 reg [9:0] iblue_r;
 reg [9:0] igreen_r;
 reg [9:0] ired_r;
+`endif
 
 reg [5:0] final_red;
 reg [5:0] final_green;
@@ -2186,9 +2319,15 @@ assign igreen2 = (linebuf_color[29:24] * weight2);
 assign ired1 = (linebuf_color[17:12] * weight1);
 assign ired2 = (linebuf_color[35:30] * weight2);
 
+`ifdef SCALER_USE_MUL
+assign iblue = {2'b00, iblue_scaled[22:15]};
+assign igreen = {2'b00, igreen_scaled[22:15]};
+assign ired = {2'b00, ired_scaled[22:15]};
+`else
 assign iblue  = (iblue1_r + iblue2_r) / 10;
 assign igreen = (igreen1_r + igreen2_r) / 10;
 assign ired   = (ired1_r + ired2_r) / 10;
+`endif
 
 // Read this as:
 // IsPal ? PalVal otherwise is NTSCR56A? NTSCR56AVal otherwise NTSCR8Val
@@ -2290,6 +2429,14 @@ end
 
 always @(posedge clk_dvi)
 begin
+`ifdef SCALER_USE_MUL
+    iblue_sum_r <= {1'b0, iblue1} + {1'b0, iblue2};
+
+    igreen_sum_r <= {1'b0, igreen1} + {1'b0, igreen2};
+
+    ired_sum_r <= {1'b0, ired1} + {1'b0, ired2};
+
+`else
     iblue1_r <= iblue1;
     iblue2_r <= iblue2;
 
@@ -2298,10 +2445,10 @@ begin
 
     ired1_r <= ired1;
     ired2_r <= ired2;
-
     iblue_r  <= iblue;
     igreen_r <= igreen;
     ired_r   <= ired;
+`endif
 
     final_blue  <= iblue_r[5:0];
     final_green <= igreen_r[5:0];
@@ -2335,10 +2482,85 @@ begin
 `endif
 end
 `endif
+`else
+`ifdef NEED_RGB
+reg [3:0] pixel_color4_1;
+reg [3:0] pixel_color4_2;
+always @(posedge clk_dvi) pixel_color4_1 <= pixel_color4;
+always @(posedge clk_dvi) pixel_color4_2 <= pixel_color4_1;
+
+// At every pixel clock tick, set red,green,blue from color
+// register ram according to the pixel_color4 address.
+always @(posedge clk_dvi)
+begin
+`ifndef HIDE_SYNC
+    if (active) begin
+`endif
+`ifdef CONFIGURABLE_RGB
+        if (half_bright) begin
+            red <= {1'b0, color_regs_data_out_b[23:19]};
+            green <= {1'b0, color_regs_data_out_b[17:13]};
+            blue <= {1'b0, color_regs_data_out_b[11:7]};
+        end else begin
+            red <= color_regs_data_out_b[23:18];
+            green <= color_regs_data_out_b[17:12];
+            blue <= color_regs_data_out_b[11:6];
+        end
+`else
+        if (half_bright)
+        case (pixel_color4_2)
+            `BLACK:{red, green, blue} <= {6'h00, 6'h00, 6'h00};
+            `WHITE:{red, green, blue} <= {6'h1f, 6'h1f, 6'h1f};
+            `RED:{red, green, blue} <= {6'h15, 6'h05, 6'h05};
+            `CYAN:{red, green, blue} <= {6'h0c, 6'h1b, 6'h19};
+            `PURPLE:{red, green, blue} <= {6'h16, 6'h07, 6'h16};
+            `GREEN:{red, green, blue} <= {6'h09, 6'h18, 6'h09};
+            `BLUE:{red, green, blue} <= {6'h06, 6'h07, 6'h18};
+            `YELLOW:{red, green, blue} <= {6'h1c, 6'h1d, 6'h09};
+            `ORANGE:{red, green, blue} <= {6'h16, 6'h0b, 6'h03};
+            `BROWN:{red, green, blue} <= {6'h0d, 6'h07, 6'h01};
+            `PINK:{red, green, blue} <= {6'h1d, 6'h0e, 6'h0d};
+            `DARK_GREY:{red, green, blue} <= {6'h09, 6'h09, 6'h09};
+            `GREY:{red, green, blue} <= {6'h10, 6'h10, 6'h10};
+            `LIGHT_GREEN:{red, green, blue} <= {6'h14, 6'h1f, 6'h13};
+            `LIGHT_BLUE:{red, green, blue} <= {6'h0e, 6'h0f, 6'h1c};
+            `LIGHT_GREY:{red, green, blue} <= {6'h16, 6'h16, 6'h16};
+        endcase
+        else
+        case (pixel_color4_2)
+            `BLACK:{red, green, blue} <= {6'h00, 6'h00, 6'h00};
+            `WHITE:{red, green, blue} <= {6'h3f, 6'h3f, 6'h3f};
+            `RED:{red, green, blue} <= {6'h2b, 6'h0a, 6'h0a};
+            `CYAN:{red, green, blue} <= {6'h18, 6'h36, 6'h33};
+            `PURPLE:{red, green, blue} <= {6'h2c, 6'h0f, 6'h2d};
+            `GREEN:{red, green, blue} <= {6'h12, 6'h31, 6'h12};
+            `BLUE:{red, green, blue} <= {6'h0d, 6'h0e, 6'h31};
+            `YELLOW:{red, green, blue} <= {6'h39, 6'h3b, 6'h13};
+            `ORANGE:{red, green, blue} <= {6'h2d, 6'h16, 6'h07};
+            `BROWN:{red, green, blue} <= {6'h1a, 6'h0e, 6'h02};
+            `PINK:{red, green, blue} <= {6'h3a, 6'h1d, 6'h1b};
+            `DARK_GREY:{red, green, blue} <= {6'h13, 6'h13, 6'h13};
+            `GREY:{red, green, blue} <= {6'h21, 6'h21, 6'h21};
+            `LIGHT_GREEN:{red, green, blue} <= {6'h29, 6'h3e, 6'h27};
+            `LIGHT_BLUE:{red, green, blue} <= {6'h1c, 6'h1f, 6'h39};
+            `LIGHT_GREY:{red, green, blue} <= {6'h2d, 6'h2d, 6'h2d};
+        endcase
+`endif
+`ifndef HIDE_SYNC
+    end else begin
+        red <= 6'b0;
+        green <= 6'b0;
+        blue <= 6'b0;
+    end
+`endif
+end
+`endif
+`endif
 
 // Use make_luma_bin.c to generate the code
 // for the non-configurable sections.
 `ifdef GEN_LUMA_CHROMA
+
 `ifdef LUMACODE
 reg [1:0] lumacode_ff = 2'd3; // important for alignment
 `endif
@@ -2354,24 +2576,6 @@ begin
 `else
     if (chip[0]) begin // PAL
     case (pixel_color3)
-`ifdef REV_3_BOARD
-        `BLACK      : lumareg_o <= 6'h0c;
-        `WHITE      : lumareg_o <= 6'h3f;
-        `RED        : lumareg_o <= 6'h18;
-        `CYAN       : lumareg_o <= 6'h2a;
-        `PURPLE     : lumareg_o <= 6'h1b;
-        `GREEN      : lumareg_o <= 6'h23;
-        `BLUE       : lumareg_o <= 6'h15;
-        `YELLOW     : lumareg_o <= 6'h32;
-        `ORANGE     : lumareg_o <= 6'h1b;
-        `BROWN      : lumareg_o <= 6'h15;
-        `PINK       : lumareg_o <= 6'h23;
-        `DARK_GREY  : lumareg_o <= 6'h18;
-        `GREY       : lumareg_o <= 6'h21;
-        `LIGHT_GREEN: lumareg_o <= 6'h32;
-        `LIGHT_BLUE : lumareg_o <= 6'h21;
-        `LIGHT_GREY : lumareg_o <= 6'h2a;
-`else
         `BLACK      : lumareg_o <= 6'h08;
         `WHITE      : lumareg_o <= 6'h3f;
         `RED        : lumareg_o <= 6'h2a;
@@ -2388,29 +2592,10 @@ begin
         `LIGHT_GREEN: lumareg_o <= 6'h3b;
         `LIGHT_BLUE : lumareg_o <= 6'h32;
         `LIGHT_GREY : lumareg_o <= 6'h37;
-`endif
     endcase
     end
     else begin // NTSC
     case (pixel_color3)
-`ifdef REV_3_BOARD
-        `BLACK      : lumareg_o <= 6'h0c;
-        `WHITE      : lumareg_o <= 6'h3f;
-        `RED        : lumareg_o <= 6'h18;
-        `CYAN       : lumareg_o <= 6'h2a;
-        `PURPLE     : lumareg_o <= 6'h1b;
-        `GREEN      : lumareg_o <= 6'h23;
-        `BLUE       : lumareg_o <= 6'h15;
-        `YELLOW     : lumareg_o <= 6'h32;
-        `ORANGE     : lumareg_o <= 6'h1b;
-        `BROWN      : lumareg_o <= 6'h15;
-        `PINK       : lumareg_o <= 6'h23;
-        `DARK_GREY  : lumareg_o <= 6'h18;
-        `GREY       : lumareg_o <= 6'h21;
-        `LIGHT_GREEN: lumareg_o <= 6'h32;
-        `LIGHT_BLUE : lumareg_o <= 6'h21;
-        `LIGHT_GREY : lumareg_o <= 6'h2a;
-`else
         `BLACK      : lumareg_o <= 6'h18;
         `WHITE      : lumareg_o <= 6'h3f;
         `RED        : lumareg_o <= 6'h2f;
@@ -2427,7 +2612,6 @@ begin
         `LIGHT_GREEN: lumareg_o <= 6'h3c;
         `LIGHT_BLUE : lumareg_o <= 6'h35;
         `LIGHT_GREY : lumareg_o <= 6'h39;
-`endif
     endcase
     end
 

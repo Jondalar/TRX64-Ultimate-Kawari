@@ -31,14 +31,9 @@
 `define BIT_EXT_64K        1'b0,
 `define BIT_EXT2_64K       matrix_base[0],
 `define BIT_EXT3_64K       matrix_base[1:0],
-`ifdef EFINIX
 // Efinix always has 4k page size
 `define FLASH_PAGE_RANGE   3:0
 `define FLASH_PAGE_RESET   4'b0
-`else
-`define FLASH_PAGE_RANGE   5:0
-`define FLASH_PAGE_RESET   6'b0
-`endif // EFINIX
 `else
 `ifdef WITH_4K
 `define VIDEO_RAM_WIDTH    12
@@ -60,14 +55,9 @@
 `define BIT_EXT_64K
 `define BIT_EXT2_64K
 `define BIT_EXT3_64K       matrix_base[0],
-`ifdef EFINIX
 // Efinix always has 4k page size
 `define FLASH_PAGE_RANGE   3:0
 `define FLASH_PAGE_RESET   4'b0
-`else
-`define FLASH_PAGE_RANGE   5:0
-`define FLASH_PAGE_RESET   6'b0
-`endif // EFINIX
 `endif
 
 `endif
@@ -94,6 +84,14 @@
 `define FLASH_OP_NONE                  2'b0;
 `define FLASH_OP_WRITE_AND_VERIFY      2'b1;
 `define FLASH_OP_READ                  2'b2;
+
+// The sprite delay pipeline in its own process block (sprites.v): the
+// simulator's arrangement, and the one Xilinx builds took before f13c243.
+`ifdef SIMULATOR_BOARD
+`ifndef SPRITE_DELAY_BLOCK
+`define SPRITE_DELAY_BLOCK 1
+`endif
+`endif
 
 // Do some sanity checks
 // If we're exporting RGB signals, we need RGB
@@ -314,6 +312,37 @@
 // Registers above this value are per-chip registers
 `define PER_CHIP_REG_START           8'h20
 
+// 6502 co-processor control/status (WITH_CPU_COPROC). These sit in the
+// documented 0x20-0x3f UNUSED hole. They are volatile and are never passed to
+// persist_eeprom, so the per-chip persistence rule does not apply to them.
+`define EXT_REG_CPU_START_LO         8'h20 // start vector low  (reset vector)
+`define EXT_REG_CPU_START_HI         8'h21 // start vector high
+`define EXT_REG_CPU_CTRL             8'h22 // b0 RESET, b1 IRQ, b2 NMI, b3 HOLD
+`define EXT_REG_CPU_A                8'h23 // read only
+`define EXT_REG_CPU_X                8'h24 // read only
+`define EXT_REG_CPU_Y                8'h25 // read only
+`define EXT_REG_CPU_SP               8'h26 // read only
+`define EXT_REG_CPU_P                8'h27 // read only, NV-BDIZC
+`define EXT_REG_CPU_PC_LO            8'h28 // read only
+`define EXT_REG_CPU_PC_HI            8'h29 // read only
+`define EXT_REG_CPU_STATUS           8'h2a // read only
+`define EXT_REG_CPU_SPEED            8'h2b // b1-0 access rate divider
+
+// The co-processor needs the 64K video RAM, the extra register overlay and the
+// video RAM port A machinery. Collapse those requirements into one internal
+// macro so the rest of the design only ever tests CPU_COPROC_ENABLED and a
+// misconfigured variant silently omits the feature instead of failing to
+// elaborate on undeclared signals.
+`ifdef WITH_CPU_COPROC
+`ifdef WITH_RAM
+`ifdef WITH_EXTENSIONS
+`ifdef WITH_64K
+`define CPU_COPROC_ENABLED 1
+`endif
+`endif
+`endif
+`endif
+
 `define EXT_REG_BLANKING             8'h80 // since v.0xff
 `define EXT_REG_BURSTAMP             8'h81 // since v.0xff
 `define EXT_REG_VERSION_MAJOR        8'h83 // since v.0xff
@@ -322,7 +351,7 @@
 `define EXT_REG_CURSOR_HI            8'h86 // since v.0xff
 `define EXT_REG_CAP_LO               8'h87 // since v.0xff
 `define EXT_REG_CAP_HI               8'h88 // since v.0xff
-`define EXT_REG_TIMING_CHANGE        8'h89 // since v.0xff
+                                     // 8'h89 unused
 
 `ifdef CONFIGURABLE_LUMAS
 `define EXT_REG_LUMA0                8'ha0 // since v.0xff
@@ -376,10 +405,11 @@
 `define EXT_REG_AMPL14               8'hce // since v.0xff
 `define EXT_REG_AMPL15               8'hcf // since v.0xff
 
-`define EXT_REG_TIMING_REG_START     8'hd0 // since v.0xff
-`define EXT_REG_TIMING_REG_END       8'hef // since v.0xff
-
 `endif
+
+`define EXT_REG_EXTENDED_PALETTE_START  8'hd0 // since 1.20
+`define EXT_REG_EXTENDED_PALETTE_END    8'hdf // since 1.20
+// 0xe0 - 0xff unused
 
 // Bits in DISPLAY_FLAGS
 `define SHOW_RASTER_LINES_BIT        0
@@ -433,6 +463,7 @@
 `define MODE_INV_EXTENDED_BG_COLOR_STANDARD_BITMAP     3'b110
 `define MODE_INV_EXTENDED_BG_COLOR_MULTICOLOR_BITMAP   3'b111
 
+// Low byte
 `define CAP_RGB_BIT 0
 `define CAP_DVI_BIT 1
 `define CAP_COMP_BIT 2
@@ -441,6 +472,9 @@
 `define CAP_CONFIG_TIMING_BIT 5
 `define CAP_PERSIST_BIT 6
 `define CAP_HIRES_BIT 7
+
+// High byte
+`define CAP_COPROC_BIT 0
 
 `ifdef GEN_RGB
 `define HAS_RGB_CAP 1'b1
@@ -481,15 +515,6 @@
 `define HAS_CONFIG_LUMA_CAP 1'b0
 `endif
 
-`ifdef CONFIGURABLE_TIMING
-`define HAS_CONFIG_TIMING_CAP 1'b1
-`ifndef WITH_EXTENSIONS
-`define WITH_EXTENSIONS 1'b1
-`endif
-`else
-`define HAS_CONFIG_TIMING_CAP 1'b0
-`endif
-
 `ifdef HIRES_MODES
 `define HAS_HIRES_CAP 1'b1
 `ifndef WITH_EXTENSIONS
@@ -511,6 +536,12 @@
 `endif
 `else
 `define HAS_PERSIST_CAP 1'b0
+`endif
+
+`ifdef CPU_COPROC_ENABLED
+`define HAS_COPROC_CAP 1'b1
+`else
+`define HAS_COPROC_CAP 1'b0
 `endif
 
 // FLASH implies WITH_SPI

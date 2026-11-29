@@ -1,0 +1,97 @@
+# vicii-kawari for trx64uk: v1.20 + m1nl + our patches (PORT)
+
+Prepared and applied 2026-11-29 (K1.4: U25 A and B in one step, K1 D11).
+
+## Sources
+
+| part | where | commit |
+|---|---|---|
+| Kawari upstream | github.com/randyrossi/vicii-kawari, tag `v1.20` | `64bd988805ce88d613290dba9cdf7939ca95882f` |
+| m1nl's icepi-zero changes | github.com/m1nl/vicii-kawari `main` | `dbdc3d9..0ca04f4` (18 commits) |
+| our edits | TRX64-Ultimate-Kawari `cores/icepi/vicii-kawari/hdl` | on m1nl `ca8c43dc` (`vicii.v`, `sprites.v`, `registers_scaled.v`) |
+| Arlet Ottens' 6502 (inside upstream `cpu6502.v`) | github.com/Arlet/verilog-6502 | `e930327` (cpu.v, ALU.v; checked 2026-11-29) |
+
+Result: `hdl/` here (the files the build reads: `designs/c64_kawari/build.tcl`); the series as `git format-patch` on tag v1.20 in
+`patches-v1.20/` (0001-0018 m1nl's, 0019-0023 ours).
+
+## Patch series (on v1.20)
+
+| # | commit | what | resolution |
+|---|---|---|---|
+| 01 | m1nl 703eb58 | phi2_l/p/h/n enables; sync module without EFINIX | Conflicts in `vicii.v` port list and sync select: kept v1.20 (WITH_DVI selects `hires_dvi_sync` and sets HAVE_SYNC_MODULE, else `hires_vga_sync`; without WITH_DVI the registers get `.clk_dvi(clk_dot4x)`, their `clk_dvi` is unconditional in v1.20). v1.20 already unbinds the sync module from EFINIX; m1nl's inversion (HAVE_SYNC_MODULE defines WITH_DVI) would force DVI on. Carried: phi2 outputs, `rst` in allow_bad_lines and the raster IRQ. |
+| 02 | m1nl c7782cc | DVI raster sync | clean (DVI only) |
+| 03 | m1nl 31de3ee | phi2 generator; cas_glitch | m1nl edited `addressgen_spartan.v`, deleted by v1.20 (f13c243); ported into `addressgen.v` (ex `addressgen_efinix.v`): v1.20's `ras_registers` kept, m1nl's `cas_glitch`/`cas_glitch_disable` added, `CAS_GLITCH` -> v1.20's `D4X_CAS_GLITCH_P`. |
+| 04 | m1nl fe90eb3 | DVI hsync/vsync; raster reset | `raster.v`, `vicii.v`, `hires_dvi_sync_scaled.v` clean. v1.20's `registers_scaled.v` is a wrapper of `registers_common.vi`: m1nl's hunk goes into its SCALED_BUILD region. Same rule for every later `registers_scaled.v` hunk (SCALED_BUILD region if scaler, common code otherwise). |
+| 05 | m1nl e90e028 | reset refactor, `rst_req`, chip combinational | `registers_no_eeprom.*`, `vicii.v` clean; `registers_common.vi`: `input rst_req`, `handle_persist(rst_req)`. m1nl's two files disagree (`registers.v`: `rst || rst_req`, `registers_scaled.v`: `rst_req`). Taken `rst_req`: the variant m1nl builds and we run; with the new `registers_no_eeprom.vi` `rst` is high while the counter runs, so `rst || rst_req` would hold the counter at 0 forever. |
+| 06 | m1nl d1b42e6 | no ram_style attributes | clean; `rgb_RAM` hunk into SCALED_BUILD. COLOR_REGS (16x24) loses v1.20's WITH_64K "distributed"/"block" attribute; Vivado chooses. |
+| 07 | m1nl 98aaa10 | rename h/v_count_dvi | clean |
+| 08 | m1nl 0cd9c56 | DVI reset | `registers_common.vi`: `input rst_dvi` (unconditional, as m1nl), scaler read reset. `vicii.v`: kept both; WITH_DVI connects `rst_dvi`, the else branch `.rst_dvi(rst)` beside `.clk_dvi(clk_dot4x)`, so the port is never open. |
+| 09 | m1nl 5fd6c16 | `stall`; hires_raster_x always | clean but one: `vicii.v` keeps `ifdef HIRES_MODES` around `hires_vga_sync`'s `.hires_raster_x` (that port is conditional in `hires_vga_sync.v`; m1nl builds only the DVI one). Register hunks into `registers_common.vi`: `rgb_RAM` width, the 5 `read_ram`/`write_ram` calls from named to positional arguments (order checked against `registers_ram.vi`; v1.20 has the same 5 calls), SCALED reorder. |
+| 10 | m1nl 80f61c5 | DVI without extensions | `registers_common.vi`: end of the declarations' WITH_EXTENSIONS block moved up (as m1nl), NEED_RGB `last_*` resets active, `parameter data_width`. No effect with WITH_EXTENSIONS. |
+| 11 | m1nl ab87f05 | DVI scaler pipeline | applies to the SCALED_BUILD region unchanged |
+| 12 | m1nl 9d85b93 | RAS_CAS_CUSTOM | `ifndef RAS_CAS_CUSTOM` around `addressgen.v`'s defines; conflict at `D4X_MUX_ROW_P`: v1.20's `1` (5152fbb) kept inside the guard. `addressgen_spartan.v` stays deleted. The config now supplies v1.20's names. |
+| 13 | m1nl 0b8c798 | config.vh outside common.vh | clean; `rev_3`, `rev_4L` tops deleted upstream, dropped |
+| 14 | m1nl de9d2a1 | phi2_h at [1] | clean (undone by 15) |
+| 15 | m1nl c4b26f1 | phi2_h at [9] | clean |
+| 16 | m1nl ca8c43d | RAS_CAS_IGNORE_NEGEDGE | v1.20's `cas`/`ras` OR three sources (dot4x pos, dot4x neg, clk_col16x); under RAS_CAS_IGNORE_NEGEDGE only the dot4x rising-edge registers (m1nl's), else v1.20's OR. `ras_registers` is the dot4x register in both, as m1nl's `.ras(ras)`. |
+| 17 | m1nl 10162c3 | `char_buf` LUTRAM (`bus_access.v`) | clean. Not in our ca8c43dc copy. The write becomes non-blocking; the reads are in the other case arm, no same-tick read-after-write. |
+| 18 | m1nl 0ca04f4 | scaler multipliers | clean (SCALED_BUILD + SCALER_USE_MUL only) |
+| 19 | trx64uk 01 | `SPRITE_DELAY_BLOCK` | v1.20 keeps only the Efinix sprite delay (inside the main block) and the old Xilinx one under SIMULATOR_BOARD (32dde13, "xilinx agrees with verilog"). Our define selects the separate block (same code as the SIMULATOR_BOARD block, which `diff` shows identical to the in-block copy); `common.vh` sets it for SIMULATOR_BOARD. |
+| 20 | trx64uk 02 | `pix_color/pix_x/pix_y` | ours, carried |
+| 21 | trx64uk 03 | posted register write `fw_*` | ours, carried. The standard write case leaves the bus `~rw` branch for a block after the r/w block, condition `fw_we || (aec && !ce && addr_latch_done && !rw && phase[DATA_DAV])` (the bus path's own conditions). v1.20's case body equals ca8c43dc's (diffed) but for `dbi`/`addr_latched` -> `wd`/`wa`. Moving it later changes no priority: no other writer of those registers sits between the old and the new place. |
+| 22 | trx64uk 04 | `sb_regs` | ours, carried (see "our edits"). $D019/$D01A take v1.20's WITH_RAM read form. |
+| 23 | trx64uk 05 | `hires_sprite_active` declared before use | upstream reads it in the `pixel_color3` mux before declaring it (HIRES_MODES only); iverilog refuses. Declaration moved up. |
+
+Parity check: the set of changed lines `v1.20..HEAD` in `registers_common.vi` equals m1nl's `dbdc3d9..0ca04f4` in `registers_scaled.v` (sorted line sets, whitespace aside); `vicii.v` and `addressgen.v` differ only in the resolutions above.
+
+## Our edits on ca8c43dc, classified
+
+| file | hunk | class | |
+|---|---|---|---|
+| vicii.v | ports `fw_we/fw_a/fw_d`, pass-through to registers | b | T29 turbo posted writes (c64_turbo.v `fw_*`) |
+| vicii.v | ports + assigns `pix_color/pix_x/pix_y` | b | the host's picture (vic_scaler.v, av_out.v, pix_layer.v, udp_stream.v) |
+| vicii.v, registers | `sb_regs` port, vector | **b, not a** | not only the state bus: c64_top.v:1609-1610 feeds it to c64_turbo.v (`vic_regs`, `vic_d011`, `vic_d012`); the turbo CPU's VIC reads come from it (c64_turbo.v:353, 378, 395-396). D8 keeps the turbo. |
+| vicii.v | `snap_ok` port and assign, `sprite_quiet` wire | a | dropped (snapshots go, D8) |
+| sprites.v | `sprite_quiet` port and block | a | dropped |
+| registers | `wa`/`wd`, write case moved | b | the posted write |
+
+No other edits (no timing fixes) exist in our copy.
+
+## Config (`vicii_kawari.vh`) and wrapper (`vicii_kawari.v`)
+
+Config: WITH_EXTENSIONS, WITH_RAM, WITH_64K, CONFIGURABLE_RGB, CONFIGURABLE_LUMAS, HIRES_MODES, HIRES_RESET, WITH_MATH, WITH_BLITTER,
+WITH_CPU_COPROC; the enhanced multicolor mode has no switch (HIRES_MODES + WITH_EXTENSIONS, `pixel_sequencer.v`). Not: WITH_DVI,
+GEN_LUMA_CHROMA, HAVE_EEPROM, HAVE_FLASH, NEED_RGB, HAVE_SYNC_MODULE, PAL_27MHZ/NTSC_26MHZ (DVI timings only). Version 1.20 (upstream's
+build.sh), variant MAIN/LG. Timing: RAS_CAS_CUSTOM, RAS_CAS_IGNORE_NEGEDGE, our values in v1.20's names, `D4X_MUX_ROW_P 1` (was
+`MUX_ROW 2`; 5152fbb taken whole). Our arbiter latches the row on the first clock with RAS low (c64_bus_arbiter.v:285-289, RAS falls at
+[3]) and the U26 latch while RAS is high (:256-257): both see the row from [1] as from [2].
+
+Wrapper port changes against today's: `snap_ok` removed; `cpu_reset` (input, the 6510's reset as c64_top.v:1742 makes it) added for
+HIRES_RESET (a C64 reset does not reset the VIC: c64_core.v:549 `vic_reset_req(1'b0)`, so `~reset` as before never fires);
+`hsync`/`vsync` unconditional (0 without NEED_RGB); `tmds_*`, `h/v_count_dvi`, `audio_sample_en` unconditional (0 without WITH_DVI);
+`overlay_pixel*`, `audio_sample_word_*`, `clk_dvi`, `rst_dvi` unused without WITH_DVI. Inside: `clk_col16x_4tm` (new in v1.20) tied 0.
+
+## Open points
+
+1. Turbo vs. extension registers (outside hdl). In turbo mode reads of $D02F-$D03F return $FF (c64_turbo.v:395 `vi < 48`) and posted
+   writes there reach nothing (trx64uk 03 covers the standard registers only): unlock, ports, blitter, math are unusable in turbo.
+   Proposal: c64_turbo.v treats $D02F-$D03F (and mirrors) as slow when built with extensions. Alex's decision.
+2. Turbo registers collide with Kawari's: the turbo answers every read of $D030, $D031, $D03C (+ $D07A/$D07B) at normal speed
+   (c64_turbo.v:249-255, c64_bus_arbiter.v:408-409 `bus = tr_dout`), shadowing Kawari's math result bytes ($D030/$D031) and
+   VIDEO_MEM_2_LO ($D03C); a Kawari write to $D030 toggles the turbo's C128 mode when enabled. Alex's decision.
+3. `stall` x 5152fbb: stall freezes `phi_phase_start` (not `dot_rising`) and is raised on [0] only; v1.20 puts cycle_type, vc/rc,
+   sprite_mc++ and refc-- on [0] (char_buf_counter++ was there already). On trx64uk `vic_stall` cannot rise: c64_mem.v answers each
+   read the next clock (`cmd_ready = 1`, `rdata_valid <= cmd_valid && !cmd_we`), so `mem_rdata_valid_combined` is never 0.
+4. CONFIGURABLE_LUMAS has no consumer on trx64uk (comp_sync's luma is GEN_LUMA_CHROMA; U23's av_out.v has its own); and upstream's
+   `common.vh` tests `CONFIGURABLE_LUMA` (sic), so CAP_LO's luma bit reads 0. First candidate if room lacks.
+5. `extra_regs_activated` is cleared by neither the VIC's nor the CPU's reset (only by $D03F bit 7 or a new bitstream).
+6. Not measured: the full set without NEED_RGB (U25's 5,044 LUT had NEED_RGB and Kawari's VGA line buffers, ~405 LUT); the legacy
+   picture against v1.19 (U25 A4).
+
+## Checks run (local)
+
+- iverilog 13 `-g2012`, top `vicii` and top `vicii_kawari`, full config: elaborates (after trx64uk 05).
+- yosys 0.70 `read_verilog -sv; hierarchy -check; proc; check`: no errors, no implicit nets; the only driver warnings are sprites.v's
+  shared `integer n` loop variable (upstream, also in the old Xilinx block).
+- verilator 5.052 `--lint-only -Wall`: no errors; no WIDTH/MULTIDRIVEN/UNDRIVEN on the touched files.
+- iverilog smoke run, 2 PAL frames: raster 0-503 x 0-311, one RAS fall per half cycle, a posted `fw` write to $D020 shows in `sb_regs`.

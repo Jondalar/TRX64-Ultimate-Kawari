@@ -1,0 +1,209 @@
+From 56256a387d36ff8605f51497f6f7f9ace2ec0684 Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Tue, 28 Apr 2026 18:51:43 +0200
+Subject: [PATCH 04/23] refactor dvi hsync / vsync code; restore raster reset
+
+---
+ hdl/hires_dvi_sync_scaled.v | 55 +++++++++++++++----------------------
+ hdl/raster.v                | 14 +++++-----
+ hdl/registers_common.vi     | 22 +++++++--------
+ hdl/vicii.v                 |  7 ++++-
+ 4 files changed, 46 insertions(+), 52 deletions(-)
+
+diff --git a/hdl/hires_dvi_sync_scaled.v b/hdl/hires_dvi_sync_scaled.v
+index 5060f93..9f1d48a 100644
+--- a/hdl/hires_dvi_sync_scaled.v
++++ b/hdl/hires_dvi_sync_scaled.v
+@@ -159,7 +159,10 @@ endmodule
+         output reg vsync,             // vertical sync
+         output reg active,
+         output reg [3:0] pixel_color4,
+-        output reg half_bright
++        output reg half_bright,
++
++        output reg [10:0] h_count,  // output x position
++        output reg [9:0] v_count  // output y position
+     );
+ 
+ reg [10:0] max_width; // compared to hcount which can be 2x
+@@ -175,9 +178,6 @@ reg [9:0] vs_end; // compared against vcount which can be 2y
+ reg [9:0] va_sta; // compared against vcount which can be 2y
+ reg [9:0] va_end; // compared against vcount which can be 2y
+ 
+-reg [10:0] h_count;  // output x position
+-reg [9:0] v_count;  // output y position
+-
+ wire hsync_ah;
+ wire vsync_ah;
+ wire csync_ah;
+@@ -188,8 +188,10 @@ wire csync_int;
+ 
+ // Active high
+ assign hsync_ah = h_count >= hs_sta & h_count < hs_end;
+-assign vsync_ah = ((v_count == vs_end & h_count < hs_end) | v_count < vs_end) &
+-                  ((v_count == vs_sta & h_count >= hs_sta) | v_count > vs_sta);
++assign vsync_ah = (v_count > vs_sta && v_count < (vs_end - 1)) ||
++    (v_count == vs_sta && h_count >= hs_sta) ||
++    (v_count == (vs_end - 1) && h_count < hs_end);
++
+ assign csync_ah = hsync_ah | vsync_ah;
+ 
+ // Turn to active low if poliarity flag says so
+@@ -204,41 +206,28 @@ begin
+    vsync <= enable_csync ? 1'b0 : vsync_int;
+ end
+ 
+-// Note this is inverted so inclusive/exclusive comparisons swap
+-// around for va_end and va_sta
+-wire nvactive;
+-wire pvactive;
+-assign nvactive =
+-               (v_count >= va_end) &
+-               ((v_count == va_sta & h_count < ha_sta) | v_count < va_sta);
+-assign pvactive =
+-               (v_count < va_sta) |
+-               ((v_count != va_end | h_count < ha_sta) & v_count >= va_end);
+-
+ // active: high during active pixel drawing
+-always @ (posedge clk_dvi)
+-begin
+-   active <= ~(
+-              (h_count > ha_end | h_count <= ha_sta) |
+-              (chip[0] ? pvactive : nvactive)
+-              );
+-end
++always @(posedge clk_dvi)
++    active <= (h_count >= ha_sta && h_count < ha_end) &&
++        (v_count >= va_sta && v_count < va_end);
+ 
+ always @ (posedge clk_dvi)
+ begin
+-    if (!rst_dvi) begin
++    if (rst_dvi) begin
++        h_count <= 0;
++        v_count <= 0;
++
++    end else begin
+         // NOTE: Half H/W resolution feature was removed
+-        if (raster_x_dvi == 0 && raster_y_dvi == 0) begin
+-            h_count <= 0;
+-            v_count <= 0;
+-        end else if (h_count < max_width) begin
+-            h_count <= h_count + 11'b1;
+-        end else begin
++        if (h_count < max_width)
++            h_count <= h_count + 11'd1;
++        else begin
+             h_count <= 0;
+ 
+             if (v_count < max_height) begin
+-                v_count <= v_count + 9'b1;
++                v_count <= v_count + 10'd1;
+                 half_bright <= ~half_bright;
++
+             end else begin
+                 v_count <= 0;
+                 half_bright <= 0;
+@@ -348,7 +337,7 @@ always @(chip)
+                 va_end=10'd592;  // start 592 (80)
+                 vs_sta=10'd7;  // fporch   39 (624 wrap)
+                 vs_end=10'd12;  // sync   5
+-                va_sta=10'd17;  // bporch   5
++                va_sta=10'd16;  // bporch   5
+                 // 576p = 592-17+1
+                 max_height = 10'd623;
+                 max_width = `PAL_MAX_WIDTH; 
+diff --git a/hdl/raster.v b/hdl/raster.v
+index fbfb7ac..4f95369 100644
+--- a/hdl/raster.v
++++ b/hdl/raster.v
+@@ -58,13 +58,13 @@ assign cycle_bit = raster_x[2:0];
+ always @(posedge clk_dot4x)
+     if (rst)
+     begin
+-        //raster_x <= 10'b0;
+-//`ifdef HIRES_MODES
+-//        hires_raster_x <= 11'b0;
+-//`endif
+-        //raster_line <= 9'b0;
+-        //raster_line_d <= 9'b0;
+-        //start_of_line = 0;
++        raster_x <= 10'b0;
++`ifdef HIRES_MODES
++        hires_raster_x <= 11'b0;
++`endif
++        raster_line <= 9'b0;
++        raster_line_d <= 9'b0;
++        start_of_line = 0;
+         case(chip)
+             `CHIP6567R56A: begin
+                 xpos <= 10'h19c;
+diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
+index 405d133..a534f9c 100644
+--- a/hdl/registers_common.vi
++++ b/hdl/registers_common.vi
+@@ -2331,25 +2331,25 @@ end
+ 
+ // At every pixel clock tick, set red,green,blue from color
+ // register ram according to the pixel_color4 address.
+-always @(posedge clk_dvi)
++always @(*)
+ begin
++    red = 6'b0;
++    green = 6'b0;
++    blue = 6'b0;
++
+ `ifndef HIDE_SYNC
+     if (active) begin
+ `endif
+         if (half_bright) begin
+-            red <= {1'b0, output_color[17:13]};
+-            green <= {1'b0, output_color[11:7]};
+-            blue <= {1'b0, output_color[5:1]};
++            red = {1'b0, output_color[17:13]};
++            green = {1'b0, output_color[11:7]};
++            blue = {1'b0, output_color[5:1]};
+         end else begin
+-            red <= output_color[17:12];
+-            green <= output_color[11:6];
+-            blue <= output_color[5:0];
++            red = output_color[17:12];
++            green = output_color[11:6];
++            blue = output_color[5:0];
+         end
+ `ifndef HIDE_SYNC
+-    end else begin
+-        red <= 6'b0;
+-        green <= 6'b0;
+-        blue <= 6'b0;
+     end
+ `endif
+ end
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+index e8f071a..75f6a6b 100644
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -56,6 +56,9 @@ module vicii
+ `ifdef WITH_DVI
+            input clk_dvi,
+            input rst_dvi,
++           output [10:0] dvi_h_count,
++           output [9:0] dvi_v_count,
++
+ `endif
+            output clk_phi,
+            output phi2_l,
+@@ -1352,7 +1355,9 @@ hires_dvi_sync vic_dvi_sync(
+                    .vsync(vsync),
+                    .active(active),
+                    .pixel_color4(pixel_color4_vga),
+-                   .half_bright(half_bright)
++                   .half_bright(half_bright),
++                   .h_count(dvi_h_count),
++                   .v_count(dvi_v_count)
+                );
+ `endif // WITH_DVI
+ 
+-- 
+2.56.0
+

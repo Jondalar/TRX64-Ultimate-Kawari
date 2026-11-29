@@ -1,0 +1,57 @@
+From ed2d2fc4a58050c85bd02dda17f2f37819372844 Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Tue, 17 Feb 2026 01:51:55 +0100
+Subject: [PATCH 08/23] resolve timing issues with dvi reset
+
+---
+ hdl/registers_common.vi | 3 ++-
+ hdl/vicii.v             | 3 ++-
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
+index d313651..2d2040f 100644
+--- a/hdl/registers_common.vi
++++ b/hdl/registers_common.vi
+@@ -71,6 +71,7 @@ module registers
+            input standard_sw,
+            input clk_dot4x,
+            input clk_dvi,
++           input rst_dvi,
+            input clk_phi,
+            input [15:0] phi_phase_start,
+            input ras,
+@@ -2299,7 +2300,7 @@ always @(posedge clk_dot4x)
+ // amount of border on 720x576 PAL mode.
+ always @(posedge clk_dvi)
+ begin
+-   if (rst) begin
++   if (rst_dvi) begin
+       scale_ctr_raddr <= start_scale_raddr;
+       weight1 <= 4'd9;
+       weight2 <= 4'd1;
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+index fa70e10..698700f 100644
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -59,7 +59,6 @@ module vicii
+            input rst_dvi,
+            output [10:0] h_count_dvi,
+            output [9:0] v_count_dvi,
+-
+ `endif
+            output clk_phi,
+            output phi2_l,
+@@ -961,8 +960,10 @@ registers vic_registers(
+               .clk_dot4x(clk_dot4x),
+ `ifdef WITH_DVI
+               .clk_dvi(clk_dvi),
++              .rst_dvi(rst_dvi),
+ `else
+               .clk_dvi(clk_dot4x),
++              .rst_dvi(rst),
+ `endif
+               .clk_phi(clk_phi),
+               .phi_phase_start(phi_phase_start),
+-- 
+2.56.0
+

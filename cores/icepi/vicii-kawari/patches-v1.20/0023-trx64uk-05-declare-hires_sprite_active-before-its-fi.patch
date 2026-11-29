@@ -1,0 +1,40 @@
+From c84f596fdd3b8b65ebad4143e72eed18c2f1feb1 Mon Sep 17 00:00:00 2001
+From: trx64uk <dkl@trx64.org>
+Date: Sun, 29 Nov 2026 22:53:55 +0100
+Subject: [PATCH 23/23] trx64uk 05: declare hires_sprite_active before its
+ first use
+
+vicii.v reads hires_sprite_active in the pixel_color3 mux before the
+wire is declared (upstream since before v1.19; only built with
+HIRES_MODES). iverilog refuses it, Vivado may take it as an implicit
+net. The declaration moves up beside hires_pixel_color1.
+---
+ hdl/vicii.v | 5 +----
+ 1 file changed, 1 insertion(+), 4 deletions(-)
+
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+index 749f28c..a8d10c8 100644
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -1164,6 +1164,7 @@ TEST_PATTERN vic_testpattern(.clk(clk_dot4x),
+ wire [3:0] pixel_color1;
+ `ifdef HIRES_MODES
+ wire [3:0] hires_pixel_color1;
++wire hires_sprite_active;
+ `endif
+ 
+ // According to https://github.com/c0pperdragon/LumaCode/wiki/VIC-II-dizer-(for-the-C64-computer)
+@@ -1235,10 +1236,6 @@ begin
+ `endif
+ end
+ 
+-`ifdef HIRES_MODES
+-wire hires_sprite_active;
+-`endif
+-
+ // Pixel sequencer - outputs stage 3 pixel_color3
+ pixel_sequencer vic_pixel_sequencer(
+                     .clk_dot4x(clk_dot4x),
+-- 
+2.56.0
+

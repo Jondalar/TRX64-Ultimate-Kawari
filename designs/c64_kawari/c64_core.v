@@ -441,7 +441,7 @@ module c64_core #(
         .sb_ld_cpu(1'b0), .sb_stg_cpu(209'd0), .sb_cur_cpu(),
         .sb_ld_cia1(1'b0), .sb_stg_cia1(363'd0), .sb_cur_cia1(),
         .sb_ld_cia2(1'b0), .sb_stg_cia2(363'd0), .sb_cur_cia2(),
-        .sb_vic_snap_ok(), .sb_vic_access(), .sb_reu_busy(),
+        .sb_vic_access(), .sb_reu_busy(),
         .sb_cpu_port(), .sb_cart(),
         .cram_clk(clk), .cram_addr(cram_addr), .cram_we(cram_we), .cram_wdata(cram_wdata),
         .cram_rdata(cram_rdata)

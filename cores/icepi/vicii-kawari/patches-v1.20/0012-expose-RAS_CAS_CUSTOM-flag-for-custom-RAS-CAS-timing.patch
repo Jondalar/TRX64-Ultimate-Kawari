@@ -1,0 +1,32 @@
+From fab11ec823153c2ac6b8838f168535d55dc0cd90 Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Tue, 28 Apr 2026 19:38:47 +0200
+Subject: [PATCH 12/23] expose RAS_CAS_CUSTOM flag for custom RAS / CAS timing
+
+---
+ hdl/addressgen.v | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/hdl/addressgen.v b/hdl/addressgen.v
+index 3022a83..55c3e0d 100644
+--- a/hdl/addressgen.v
++++ b/hdl/addressgen.v
+@@ -55,6 +55,7 @@
+ // first (old bmm) address. (The glitch can't happen too soon after
+ // CAS falls because it is delayed to RAM.)
+ 
++`ifndef RAS_CAS_CUSTOM
+ // PAL CAS/RAS rise/fall times based on PAL clocks
+ `define PAL_D4X_RAS_RISE_P 0
+ `define PAL_D4X_CAS_RISE_P 0
+@@ -94,6 +95,7 @@
+ // block as where ado is set.  cycle_type and vc/rc are now updated on
+ // phi_phase_start[0] and are therefore valid at [1].
+ `define D4X_MUX_ROW_P 1
++`endif
+ 
+ // Address generation
+ module addressgen(
+-- 
+2.56.0
+

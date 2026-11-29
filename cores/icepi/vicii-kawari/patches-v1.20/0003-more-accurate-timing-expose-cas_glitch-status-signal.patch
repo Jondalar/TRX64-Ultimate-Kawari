@@ -1,0 +1,119 @@
+From 7fb1f0f463f450760805f06d10bf2c4b1e6428b9 Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Tue, 27 Jan 2026 00:47:12 +0100
+Subject: [PATCH 03/23] more accurate timing; expose cas_glitch status signal
+
+---
+ hdl/addressgen.v | 22 +++++++++++++---------
+ hdl/vicii.v      | 23 +++++++++++++++++++----
+ 2 files changed, 32 insertions(+), 13 deletions(-)
+
+diff --git a/hdl/addressgen.v b/hdl/addressgen.v
+index 53cc44a..3022a83 100644
+--- a/hdl/addressgen.v
++++ b/hdl/addressgen.v
+@@ -1,17 +1,17 @@
+ // This file is part of the vicii-kawari distribution
+ // (https://github.com/randyrossi/vicii-kawari)
+ // Copyright (c) 2022 Randy Rossi.
+-// 
+-// This program is free software: you can redistribute it and/or modify  
+-// it under the terms of the GNU General Public License as published by  
++//
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
+ // the Free Software Foundation, version 3.
+ //
+-// This program is distributed in the hope that it will be useful, but 
+-// WITHOUT ANY WARRANTY; without even the implied warranty of 
+-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU 
++// This program is distributed in the hope that it will be useful, but
++// WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ // General Public License for more details.
+ //
+-// You should have received a copy of the GNU General Public License 
++// You should have received a copy of the GNU General Public License
+ // along with this program. If not, see <http://www.gnu.org/licenses/>.
+ 
+ `timescale 1ns / 1ps
+@@ -125,7 +125,9 @@ module addressgen(
+            output reg [11:0] ado,
+            output ras,
+            output ras_registers,
+-           output cas
++           output cas,
++           output cas_glitch,
++           input cas_glitch_disable
+        );
+ 
+ // Destinations for flattened inputs that need to be sliced back into an array
+@@ -160,6 +162,8 @@ assign sprite_mc[7] = sprite_mc_o[5:0];
+ // DRAM refresh counter
+ reg [7:0] refc;
+ 
++assign cas_glitch = !cas_glitch_disable && (!aec && phi_phase_start[`D4X_CAS_GLITCH_P]);
++
+ always @(posedge clk_dot4x)
+ begin
+     if (rst | refc_hold)
+@@ -247,7 +251,7 @@ begin
+             ado <= {vic_addr[11:8], {2'b11, vic_addr[13:8]}};
+         end else if (~chip[0] && phi_phase_start[`NTSC_D4X_MUX_COL_P]) begin
+             ado <= {vic_addr[11:8], {2'b11, vic_addr[13:8]}};
+-        end else if (phi_phase_start[`D4X_CAS_GLITCH_P]) begin
++        end else if (cas_glitch) begin
+             // This is the post CAS address change glitch. The 8565 would not
+             // do this.  If you want to 'fix' the 6569 bug, remove this block.
+             ado <= {vic_addr_now[11:8], {2'b11, vic_addr_now[13:8]}};
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+index 31435d8..e8f071a 100644
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -92,6 +92,8 @@ module vicii
+            output reg ba_d2, // output a delayed ba signal to match genuine
+            output ras,
+            output cas,
++           output cas_glitch,
++           input cas_glitch_disable,
+            output ls245_data_dir,
+            output ls245_addr_dir,
+            output vic_write_db,
+@@ -424,10 +426,21 @@ always @(posedge clk_dot4x)
+     end else
+         phi_phase_start <= {phi_phase_start[14:0], phi_phase_start[15]};
+ 
+-assign phi2_l = !phi_gen[0] && phi_phase_start[1];
+-assign phi2_p =  phi_gen[0] && phi_phase_start[0];
+-assign phi2_h =  phi_gen[0] && phi_phase_start[7];
+-assign phi2_n =  phi_gen[0] && phi_phase_start[15];
++
++// PHI2 clock generator
++reg phi2_cycle;
++
++assign phi2_l = phi2_cycle && !phi_gen[0] && phi_phase_start[9];  // ~280 ns from negative edge
++assign phi2_p = phi2_cycle &&  phi_gen[0] && phi_phase_start[0];  // positive edge
++assign phi2_h = phi2_cycle &&  phi_gen[0] && phi_phase_start[15]; // end of phi2 positive
++assign phi2_n = phi2_cycle && !phi_gen[0] && phi_phase_start[0];  // negative edge
++
++// ensure we skip one cycle of phi2_l to ensure VIC initializes first
++always @(posedge clk_dot4x)
++    if (rst)
++        phi2_cycle <= 1'b0;
++    else if (clk_phi)
++        phi2_cycle <= 1'b1;
+ 
+ // This is simply raster_x divided by 8.
+ assign cycle_num = raster_x[9:3];
+@@ -865,6 +878,8 @@ addressgen vic_addressgen(
+                .ras(ras),
+                .ras_registers(ras_registers),
+                .cas(cas),
++               .cas_glitch(cas_glitch),
++               .cas_glitch_disable(cas_glitch_disable),
+                .bmm_old(bmm_delayed),
+                .bmm_now(bmm),
+                .ecm_old(ecm_delayed),
+-- 
+2.56.0
+

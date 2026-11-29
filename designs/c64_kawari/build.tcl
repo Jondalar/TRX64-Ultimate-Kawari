@@ -61,11 +61,11 @@ set core_read {
     $core/c64_redip_sid/dc_blocker.v \
     {*}[glob $trxsid/rtl/*.v] \
     {*}[glob $core/usb_hid_host/rtl/*.v] \
-    $kawari/videoram.v $kawari/serration.v $kawari/lumareg.v $kawari/equalization.v $kawari/divide.v \
-    $kawari/colorreg.v $kawari/sprites.v $kawari/registers_scaled.v $kawari/raster.v \
-    $kawari/pixel_sequencer.v $kawari/matrix.v $kawari/lightpen.v $kawari/hires_dvi_sync_scaled.v \
+    $kawari/videoram.v $kawari/videoram_cpu.v $kawari/cpu6502.v $kawari/serration.v $kawari/lumareg.v $kawari/equalization.v $kawari/divide.v \
+    $kawari/colorreg.v $kawari/sprites.v $kawari/registers.v $kawari/raster.v \
+    $kawari/pixel_sequencer.v $kawari/matrix.v $kawari/lightpen.v \
     $kawari/hires_pixel_sequencer.v $kawari/hires_matrix.v $kawari/hires_addressgen.v $kawari/cycles.v \
-    $kawari/comp_sync.v $kawari/bus_access.v $kawari/border.v $kawari/addressgen_spartan.v $kawari/vicii.v ]
+    $kawari/comp_sync.v $kawari/bus_access.v $kawari/border.v $kawari/addressgen.v $kawari/vicii.v ]
 
   read_verilog c64_core.v c64_mem.v cart_slot.v slot_port.v
   read_xdc -mode out_of_context c64_core_ooc.xdc

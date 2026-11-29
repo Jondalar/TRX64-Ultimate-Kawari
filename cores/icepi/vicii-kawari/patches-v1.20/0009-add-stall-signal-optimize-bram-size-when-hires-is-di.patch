@@ -1,0 +1,349 @@
+From 85b4d8e8d1b391dcf0541d71b9f6f285d193e7ef Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Sun, 12 Apr 2026 09:31:57 +0200
+Subject: [PATCH 09/23] add stall signal; optimize bram size when hires is
+ disabled
+
+---
+ hdl/hires_dvi_sync_scaled.v |  2 --
+ hdl/raster.v                | 13 -------
+ hdl/registers_common.vi     | 68 ++++++++++++++++++++-----------------
+ hdl/vicii.v                 | 25 +++++++-------
+ 4 files changed, 48 insertions(+), 60 deletions(-)
+
+diff --git a/hdl/hires_dvi_sync_scaled.v b/hdl/hires_dvi_sync_scaled.v
+index 932d838..4e53580 100644
+--- a/hdl/hires_dvi_sync_scaled.v
++++ b/hdl/hires_dvi_sync_scaled.v
+@@ -148,9 +148,7 @@ endmodule
+         input [9:0] raster_x, // native res counters
+         input [8:0] raster_y, // native res counters
+         input [9:0] xpos,
+-`ifdef HIRES_MODES
+         input [10:0] hires_raster_x,
+-`endif
+         input [3:0] pixel_color3,
+         output reg hsync,             // horizontal sync
+         output reg vsync,             // vertical sync
+diff --git a/hdl/raster.v b/hdl/raster.v
+index 4f95369..29353dc 100644
+--- a/hdl/raster.v
++++ b/hdl/raster.v
+@@ -29,11 +29,9 @@ module raster(
+            input [6:0] cycle_num,
+            input[9:0] raster_x_max,
+            input[8:0] raster_y_max,
+-`ifdef HIRES_MODES
+            output reg [5:0] blink_ctr,
+            output reg [10:0] hires_raster_x,
+            input dot_rising_2,
+-`endif
+            output reg [9:0] xpos,
+            output reg [9:0] raster_x,
+            output reg [9:0] sprite_raster_x,
+@@ -59,9 +57,7 @@ always @(posedge clk_dot4x)
+     if (rst)
+     begin
+         raster_x <= 10'b0;
+-`ifdef HIRES_MODES
+         hires_raster_x <= 11'b0;
+-`endif
+         raster_line <= 9'b0;
+         raster_line_d <= 9'b0;
+         start_of_line = 0;
+@@ -95,9 +91,7 @@ always @(posedge clk_dot4x)
+             begin
+                 // Can advance to next pixel
+                 raster_x <= raster_x + 10'd1;
+-`ifdef HIRES_MODES
+                 hires_raster_x <= hires_raster_x + 10'd1;
+-`endif
+ 
+                 // Handle xpos move but deal with special cases
+                 case(chip)
+@@ -131,10 +125,7 @@ always @(posedge clk_dot4x)
+             begin
+                 // Time to go back to x coord 0
+                 raster_x <= 10'd0;
+-
+-`ifdef HIRES_MODES
+                 hires_raster_x <= 11'd0;
+-`endif
+ 
+                 // xpos also goes back to start value
+                 case(chip)
+@@ -150,10 +141,8 @@ always @(posedge clk_dot4x)
+                 end else begin
+                     raster_line <= 9'd0;
+ 
+-`ifdef HIRES_MODES
+                     // Used for hires blinking attribute
+                     blink_ctr <= blink_ctr + 6'd1;
+-`endif
+                 end
+             end
+ 
+@@ -163,11 +152,9 @@ always @(posedge clk_dot4x)
+                 sprite_raster_x <= 10'd0;
+         end
+ 
+-`ifdef HIRES_MODES
+         if (dot_rising_2) begin
+             hires_raster_x <= hires_raster_x + 11'b1;
+         end
+-`endif
+     end
+ 
+ endmodule
+diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
+index 2d2040f..60e991a 100644
+--- a/hdl/registers_common.vi
++++ b/hdl/registers_common.vi
+@@ -24,7 +24,11 @@
+ `ifdef SCALED_BUILD
+ module rgb_RAM
+        #(
++`ifdef HIRES_MODES
+            parameter addr_width = 11,
++`else
++           parameter addr_width = 10,
++`endif
+            data_width = 36
+        )
+        (
+@@ -1212,10 +1216,10 @@ begin
+                             // reg overlay or video mem
+                             port_selector <= 0;
+                             read_ram(
+-                                .overlay(flag_regs_overlay),
+-                                .ram_lo(port_lo_1),
+-                                .ram_hi(port_hi_1),
+-                                .ram_idx(port_idx_1));
++                                flag_regs_overlay,
++                                port_lo_1,
++                                port_hi_1,
++                                port_idx_1);
+                         end
+                         `VIDEO_MEM_2_HI:
+                             dbo[7:0] <= port_hi_2;
+@@ -1226,10 +1230,10 @@ begin
+                             // reg overlay or video mem
+                             port_selector <= 1;
+                             read_ram(
+-                                .overlay(flag_regs_overlay),
+-                                .ram_lo(port_lo_2),
+-                                .ram_hi(port_hi_2),
+-                                .ram_idx(port_idx_2));
++                                flag_regs_overlay,
++                                port_lo_2,
++                                port_hi_2,
++                                port_idx_2);
+                         end
+                         /* 0x3F */ `VIDEO_MEM_FLAGS:
+                             dbo[7:0] <= { 1'b0,
+@@ -1627,13 +1631,13 @@ begin
+                                     // persistence lock must be open to allow
+                                     port_selector <= 0;
+                                     write_ram(
+-                                        .overlay(flag_regs_overlay),
+-                                        .ram_lo(port_lo_1),
+-                                        .ram_hi(port_hi_1),
+-                                        .ram_idx(port_idx_1),
+-                                        .data(dbi),
+-                                        .from_cpu(1'b1),
+-                                        .do_persist(flag_persist));
++                                        flag_regs_overlay,
++                                        port_lo_1,
++                                        port_hi_1,
++                                        port_idx_1,
++                                        dbi,
++                                        1'b1,
++                                        flag_persist);
+                                 end
+                             end
+                             `VIDEO_MEM_2_HI:
+@@ -1646,13 +1650,13 @@ begin
+                                 // persistence lock must be open to allow
+                                 port_selector <= 1;
+                                 write_ram(
+-                                    .overlay(flag_regs_overlay),
+-                                    .ram_lo(port_lo_2),
+-                                    .ram_hi(port_hi_2),
+-                                    .ram_idx(port_idx_2),
+-                                    .data(dbi),
+-                                    .from_cpu(1'b1),
+-                                    .do_persist(flag_persist));
++                                    flag_regs_overlay,
++                                    port_lo_2,
++                                    port_hi_2,
++                                    port_idx_2,
++                                    dbi,
++                                    1'b1,
++                                    flag_persist);
+                             end
+                             default:;
+                         endcase
+@@ -1857,13 +1861,13 @@ begin
+                 // NOTE: Ability to write into overlay with copy added in 1.16
+                 if (flag_regs_overlay) begin
+                    write_ram(
+-                      .overlay(1'b1),
+-                      .ram_lo(video_ram_copy_dst[7:0]),
+-                      .ram_hi(8'd0),
+-                      .ram_idx(8'd0),
+-                      .data(video_ram_data_out_a),
+-                      .from_cpu(1'b1),
+-                      .do_persist(1'b0));
++                      1'b1,
++                      video_ram_copy_dst[7:0],
++                      8'd0,
++                      8'd0,
++                      video_ram_data_out_a,
++                      1'b1,
++                      1'b0);
+                 end else begin
+                    video_ram_wr_a <= 1'b1;
+                    video_ram_addr_a <= video_ram_copy_dst[ram_width-1:0];
+@@ -2244,9 +2248,9 @@ assign ired = (ired1 + ired2) / 10;
+ wire [10:0] max_scale_raddr;
+ wire [10:0] max_scale_waddr;
+ wire [10:0] start_scale_raddr;
++assign start_scale_raddr = chip[0] ? 11'd48 : (chip[1] ? 11'd90 : 11'd78);
+ assign max_scale_waddr = chip[0] ? 11'd1007 : (chip[1] ? 11'd1023 : 11'd1039);
+ assign max_scale_raddr = chip[0] ? 11'd1026 : (chip[1] ? 11'd1013 : 11'd1015);
+-assign start_scale_raddr = chip[0] ? 11'd48 : (chip[1] ? 11'd90 : 11'd78);
+ `else
+ // Simulator build doesn't handle continuous
+ // assignments properly?
+@@ -2255,9 +2259,9 @@ reg [10:0] max_scale_waddr;
+ reg [10:0] start_scale_raddr;
+ always @(posedge clk_dot4x)
+ begin
+-max_scale_waddr = chip[0] ? 11'd1007 : (chip[1] ? 11'd1023 : 11'd1039);
+-max_scale_raddr = chip[0] ? 11'd1026 : (chip[1] ? 11'd1013 : 11'd1015);
+ start_scale_raddr = chip[0] ? 11'd48 : (chip[1] ? 11'd90 : 11'd78);
++max_scale_waddr = (chip[0] ? 11'd1007 : (chip[1] ? 11'd1023 : 11'd1039));
++max_scale_raddr = (chip[0] ? 11'd1026 : (chip[1] ? 11'd1013 : 11'd1015));
+ end
+ `endif
+ 
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+index 698700f..5e4bf57 100644
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -60,6 +60,7 @@ module vicii
+            output [10:0] h_count_dvi,
+            output [9:0] v_count_dvi,
+ `endif
++           input stall,
+            output clk_phi,
+            output phi2_l,
+            output phi2_p,
+@@ -126,6 +127,7 @@ module vicii
+ 
+ wire [9:0] xpos;
+ wire [9:0] raster_x;
++wire [10:0] hires_raster_x;
+ wire [8:0] raster_line;
+ reg [3:0] pixel_color3;
+ 
+@@ -311,7 +313,6 @@ wire [7:0] hires_cursor_hi;
+ wire [7:0] hires_cursor_lo;
+ wire hires_enabled;
+ wire hires_allow_bad;
+-wire [10:0] hires_raster_x;
+ reg hires_badline;
+ `endif
+ `endif // WITH_EXTENSIONS
+@@ -415,7 +416,7 @@ always @(posedge clk_dot4x)
+ always @(posedge clk_dot4x)
+     if (rst) begin
+         phi_gen <= 32'b00000000000011111111111111110000;
+-    end else begin
++    end else if (!stall) begin
+         phi_gen <= {phi_gen[30:0], phi_gen[31]};
+     end
+ 
+@@ -426,7 +427,7 @@ assign clk_phi = phi_gen[0];
+ always @(posedge clk_dot4x)
+     if (rst) begin
+         phi_phase_start <= 16'b0000000000001000;
+-    end else
++    end else if (!stall)
+         phi_phase_start <= {phi_phase_start[14:0], phi_phase_start[15]};
+ 
+ 
+@@ -457,7 +458,7 @@ always @(posedge clk_dot4x)
+ begin
+     if (rst)
+         allow_bad_lines = `FALSE;
+-    else if (~clk_phi && phi_phase_start[1]) begin
++    else if (~clk_phi && phi_phase_start[1] && !stall) begin
+         // Use raster_line_d here on [1] before it transitions
+         // to the next line in the low cycle so we can catch
+         // den on the last cycle of line 48.  den01-49-1.prg
+@@ -497,7 +498,7 @@ always @(posedge clk_dot4x) begin
+     if (rst) begin
+         irst <= `FALSE;
+         raster_irq_triggered <= `FALSE;
+-    end else begin
++    end else if (!stall) begin
+         if (clk_phi)
+             raster_irq_compare_d <= raster_irq_compare;
+         // To pass rasterirq_hold.prg, we have to make sure raster_irq_compare
+@@ -611,11 +612,9 @@ raster vic_raster(
+            .raster_y_max(raster_y_max),
+            .xpos(xpos),
+            .raster_x(raster_x),
+-`ifdef HIRES_MODES
+            .blink_ctr(blink_ctr),
+            .dot_rising_2(dot_rising[2]),
+            .hires_raster_x(hires_raster_x),
+-`endif
+            .sprite_raster_x(sprite_raster_x),
+            .raster_line(raster_line),
+            .raster_line_d(raster_line_d)
+@@ -695,7 +694,7 @@ end
+ // aec is lowered 3 cycles after ba went low
+ reg ba1,ba2,ba3;
+ always @(posedge clk_dot4x)
+-    if (clk_phi == `TRUE && phi_phase_start[15]) begin
++    if (clk_phi == `TRUE && phi_phase_start[15] && !stall) begin
+         ba1 <= ba;
+         ba2 <= ba1 | ba;
+         ba3 <= ba2 | ba;
+@@ -800,8 +799,10 @@ sprites vic_sprites(
+ reg aec2;
+ always @(posedge clk_dot4x)
+ begin
+-    aec <= ba ? clk_phi : ba3 & clk_phi;
+-    aec2 <= aec;
++    if (!stall) begin
++        aec <= ba ? clk_phi : ba3 & clk_phi;
++        aec2 <= aec;
++    end
+ end
+ 
+ // For reference, on LS245's:
+@@ -1122,7 +1123,7 @@ registers vic_registers(
+ always @(posedge clk_dot4x)
+ begin
+     // must be before badline idle reset in vic_matrix
+-    if (clk_phi && phi_phase_start[0]) begin
++    if (clk_phi && phi_phase_start[0] && !stall) begin
+ `ifdef SIMULATOR_BOARD
+         reg11_delayed <= { raster_line[8], ecm, bmm, den, rsel, yscroll };
+ `endif
+@@ -1349,9 +1350,7 @@ hires_dvi_sync vic_dvi_sync(
+                    .raster_x(raster_x),
+                    .raster_y(raster_line),
+                    .xpos(xpos),
+-`ifdef HIRES_MODES
+                    .hires_raster_x(hires_raster_x),
+-`endif // HIRES_MODES
+                    .chip(chip),
+                    .pixel_color3(pixel_color3),
+                    .hsync(hsync),
+-- 
+2.56.0
+

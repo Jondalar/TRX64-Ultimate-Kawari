@@ -1,0 +1,25 @@
+From fa50a63417bc8fb14f6055d89e22cdf2baa8b1b0 Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Tue, 19 May 2026 11:47:18 +0200
+Subject: [PATCH 15/23] restore phi2_h to the middle of phi cycle
+
+---
+ hdl/vicii.v | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+index 084ac34..729d6ad 100644
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -436,7 +436,7 @@ reg phi2_cycle;
+ 
+ assign phi2_l = phi2_cycle && !phi_gen[0] && phi_phase_start[9];  // ~280 ns from negative edge
+ assign phi2_p = phi2_cycle &&  phi_gen[0] && phi_phase_start[0];  // positive edge
+-assign phi2_h = phi2_cycle &&  phi_gen[0] && phi_phase_start[1];  // ~30 ns from positive edge
++assign phi2_h = phi2_cycle &&  phi_gen[0] && phi_phase_start[9];  // ~280 ns from positive edge
+ assign phi2_n = phi2_cycle && !phi_gen[0] && phi_phase_start[0];  // negative edge
+ 
+ // ensure we skip one cycle of phi2_l to ensure VIC initializes first
+-- 
+2.56.0
+

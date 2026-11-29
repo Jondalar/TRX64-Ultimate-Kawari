@@ -1,0 +1,212 @@
+From 04d0aa611874daf8842bd8fb4993a837b1dc3d05 Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Tue, 6 Oct 2026 10:15:04 +0200
+Subject: [PATCH 18/23] add registered scaler multipliers
+
+---
+ hdl/registers_common.vi  | 42 +++++++++++++++++++++++-
+ hdl/scaler_mul_ecp5.v    | 69 ++++++++++++++++++++++++++++++++++++++++
+ hdl/scaler_mul_generic.v | 28 ++++++++++++++++
+ 3 files changed, 138 insertions(+), 1 deletion(-)
+ create mode 100644 hdl/scaler_mul_ecp5.v
+ create mode 100644 hdl/scaler_mul_generic.v
+
+diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
+index c52ffb4..88cee9f 100644
+--- a/hdl/registers_common.vi
++++ b/hdl/registers_common.vi
+@@ -2208,6 +2208,31 @@ wire [9:0] ired;
+ 
+ wire [17:0] output_color;
+ 
++`ifdef SCALER_USE_MUL
++reg [10:0] iblue_sum_r;
++wire [22:0] iblue_scaled;
++
++reg [10:0] igreen_sum_r;
++wire [22:0] igreen_scaled;
++
++reg [10:0] ired_sum_r;
++wire [22:0] ired_scaled;
++
++`ifdef SCALER_ECP5_DSP_REG
++scaler_mul_ecp5 blue_mul (.clk(clk_dvi), .sum(iblue_sum_r), .product(iblue_scaled));
++scaler_mul_ecp5 green_mul (.clk(clk_dvi), .sum(igreen_sum_r), .product(igreen_scaled));
++scaler_mul_ecp5 red_mul (.clk(clk_dvi), .sum(ired_sum_r), .product(ired_scaled));
++`else
++scaler_mul_generic blue_mul (.clk(clk_dvi), .sum(iblue_sum_r), .product(iblue_scaled));
++scaler_mul_generic green_mul (.clk(clk_dvi), .sum(igreen_sum_r), .product(igreen_scaled));
++scaler_mul_generic red_mul (.clk(clk_dvi), .sum(ired_sum_r), .product(ired_scaled));
++`endif
++
++// Both multiplier implementations include the result-register boundary.
++wire [9:0] iblue_r = iblue;
++wire [9:0] igreen_r = igreen;
++wire [9:0] ired_r = ired;
++`else
+ reg [9:0] iblue1_r;
+ reg [9:0] iblue2_r;
+ 
+@@ -2220,6 +2245,7 @@ reg [9:0] ired2_r;
+ reg [9:0] iblue_r;
+ reg [9:0] igreen_r;
+ reg [9:0] ired_r;
++`endif
+ 
+ reg [5:0] final_red;
+ reg [5:0] final_green;
+@@ -2253,9 +2279,15 @@ assign igreen2 = (linebuf_color[29:24] * weight2);
+ assign ired1 = (linebuf_color[17:12] * weight1);
+ assign ired2 = (linebuf_color[35:30] * weight2);
+ 
++`ifdef SCALER_USE_MUL
++assign iblue = {2'b00, iblue_scaled[22:15]};
++assign igreen = {2'b00, igreen_scaled[22:15]};
++assign ired = {2'b00, ired_scaled[22:15]};
++`else
+ assign iblue  = (iblue1_r + iblue2_r) / 10;
+ assign igreen = (igreen1_r + igreen2_r) / 10;
+ assign ired   = (ired1_r + ired2_r) / 10;
++`endif
+ 
+ // Read this as:
+ // IsPal ? PalVal otherwise is NTSCR56A? NTSCR56AVal otherwise NTSCR8Val
+@@ -2357,6 +2389,14 @@ end
+ 
+ always @(posedge clk_dvi)
+ begin
++`ifdef SCALER_USE_MUL
++    iblue_sum_r <= {1'b0, iblue1} + {1'b0, iblue2};
++
++    igreen_sum_r <= {1'b0, igreen1} + {1'b0, igreen2};
++
++    ired_sum_r <= {1'b0, ired1} + {1'b0, ired2};
++
++`else
+     iblue1_r <= iblue1;
+     iblue2_r <= iblue2;
+ 
+@@ -2365,10 +2405,10 @@ begin
+ 
+     ired1_r <= ired1;
+     ired2_r <= ired2;
+-
+     iblue_r  <= iblue;
+     igreen_r <= igreen;
+     ired_r   <= ired;
++`endif
+ 
+     final_blue  <= iblue_r[5:0];
+     final_green <= igreen_r[5:0];
+diff --git a/hdl/scaler_mul_ecp5.v b/hdl/scaler_mul_ecp5.v
+new file mode 100644
+index 0000000..643d08d
+--- /dev/null
++++ b/hdl/scaler_mul_ecp5.v
+@@ -0,0 +1,69 @@
++// This file is part of the vicii-kawari distribution
++// (https://github.com/randyrossi/vicii-kawari)
++// Copyright (c) 2022 Randy Rossi.
++//
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, version 3.
++//
++// This program is distributed in the hope that it will be useful, but
++// WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
++// General Public License for more details.
++//
++// You should have received a copy of the GNU General Public License
++// along with this program. If not, see <http://www.gnu.org/licenses/>.
++
++`timescale 1ns / 1ps
++`include "common.vh"
++
++// ECP5 reciprocal multiplier with one output-register stage. Input and
++// intermediate registers are bypassed to preserve the scaler's pixel latency.
++`ifdef SCALER_USE_MUL
++`ifdef SCALER_ECP5_DSP_REG
++module scaler_mul_ecp5 (
++    input clk,
++    input [10:0] sum,
++    output [22:0] product
++);
++    wire [17:0] a = {7'b0, sum};
++    wire [17:0] b = 18'd3277;
++
++    MULT18X18D #(
++        .REG_INPUTA_CLK("NONE"),
++        .REG_INPUTB_CLK("NONE"),
++        .REG_INPUTC_CLK("NONE"),
++        .REG_PIPELINE_CLK("NONE"),
++        .REG_OUTPUT_CLK("CLK0"),
++        .REG_OUTPUT_CE("CE0"),
++        .REG_OUTPUT_RST("RST0"),
++        .GSR("DISABLED")
++    ) mul (
++        .CLK0(clk),
++        .CE0(1'b1),
++        .RST0(1'b0),
++        .SIGNEDA(1'b0), .SIGNEDB(1'b0), .SOURCEA(1'b0), .SOURCEB(1'b0),
++        .A0(a[0]), .A1(a[1]), .A2(a[2]), .A3(a[3]),
++        .A4(a[4]), .A5(a[5]), .A6(a[6]), .A7(a[7]),
++        .A8(a[8]), .A9(a[9]), .A10(a[10]), .A11(a[11]),
++        .A12(a[12]), .A13(a[13]), .A14(a[14]), .A15(a[15]),
++        .A16(a[16]), .A17(a[17]), .B0(b[0]), .B1(b[1]),
++        .B2(b[2]), .B3(b[3]), .B4(b[4]), .B5(b[5]),
++        .B6(b[6]), .B7(b[7]), .B8(b[8]), .B9(b[9]),
++        .B10(b[10]), .B11(b[11]), .B12(b[12]), .B13(b[13]),
++        .B14(b[14]), .B15(b[15]), .B16(b[16]), .B17(b[17]),
++        .C0(1'b0), .C1(1'b0), .C2(1'b0), .C3(1'b0),
++        .C4(1'b0), .C5(1'b0), .C6(1'b0), .C7(1'b0),
++        .C8(1'b0), .C9(1'b0), .C10(1'b0), .C11(1'b0),
++        .C12(1'b0), .C13(1'b0), .C14(1'b0), .C15(1'b0),
++        .C16(1'b0), .C17(1'b0), .P0(product[0]), .P1(product[1]),
++        .P2(product[2]), .P3(product[3]), .P4(product[4]), .P5(product[5]),
++        .P6(product[6]), .P7(product[7]), .P8(product[8]), .P9(product[9]),
++        .P10(product[10]), .P11(product[11]), .P12(product[12]), .P13(product[13]),
++        .P14(product[14]), .P15(product[15]), .P16(product[16]), .P17(product[17]),
++        .P18(product[18]), .P19(product[19]), .P20(product[20]), .P21(product[21]),
++        .P22(product[22])
++    );
++endmodule
++`endif
++`endif
+diff --git a/hdl/scaler_mul_generic.v b/hdl/scaler_mul_generic.v
+new file mode 100644
+index 0000000..75c9d94
+--- /dev/null
++++ b/hdl/scaler_mul_generic.v
+@@ -0,0 +1,28 @@
++// This file is part of the vicii-kawari distribution
++// (https://github.com/randyrossi/vicii-kawari)
++// Copyright (c) 2022 Randy Rossi.
++//
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, version 3.
++//
++// This program is distributed in the hope that it will be useful, but
++// WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
++// General Public License for more details.
++//
++// You should have received a copy of the GNU General Public License
++// along with this program. If not, see <http://www.gnu.org/licenses/>.
++
++`timescale 1ns / 1ps
++
++// Portable reciprocal multiplier with the same one-cycle latency as the
++// ECP5 implementation. Synthesis may map the multiplication to a DSP.
++module scaler_mul_generic (
++    input clk,
++    input [10:0] sum,
++    output reg [22:0] product
++);
++    always @(posedge clk)
++        product <= sum * 12'd3277;
++endmodule
+-- 
+2.56.0
+

@@ -1,0 +1,46 @@
+From 4e6bae401e856f3d56dc05546efc1fec600020c8 Mon Sep 17 00:00:00 2001
+From: trx64uk <dkl@trx64.org>
+Date: Sun, 29 Nov 2026 22:49:06 +0100
+Subject: [PATCH 20/23] trx64uk 02: the native pixel stream
+ pix_color/pix_x/pix_y
+
+Our edit on ca8c43dc, carried: the host's scaler, HDMI modes and A/V
+output take Kawari's picture as the 4-bit index pixel_color3 with
+raster_x and raster_line (c64_top.v vic_pix_*). With HIRES_MODES,
+pixel_color3 also changes on dot_rising[1] in a hires mode (two hires
+pixels per native dot); this stream carries only the native rate.
+---
+ hdl/vicii.v | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+index 729d6ad..4a98e08 100644
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -122,7 +122,12 @@ module vicii
+ `endif
+ `endif // WITH_EXTENSIONS
+            output rw_ctl,
+-           output [1:0] chip               // exported from registers
++           output [1:0] chip,              // exported from registers
++           // trx64uk: the native pixel stream (clk_dot4x) for the host's scaler:
++           // colour index, raster x, raster line
++           output [3:0] pix_color,
++           output [9:0] pix_x,
++           output [8:0] pix_y
+        );
+ 
+ wire [9:0] xpos;
+@@ -130,6 +135,9 @@ wire [9:0] raster_x;
+ wire [10:0] hires_raster_x;
+ wire [8:0] raster_line;
+ reg [3:0] pixel_color3;
++assign pix_color = pixel_color3;
++assign pix_x = raster_x;
++assign pix_y = raster_line;
+ 
+ // BA must go low 3 cycles before any dma access on a PHI
+ // HIGH phase.
+-- 
+2.56.0
+

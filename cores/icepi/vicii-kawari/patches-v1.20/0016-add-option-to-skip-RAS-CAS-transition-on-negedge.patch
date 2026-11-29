@@ -1,0 +1,31 @@
+From 6f1cae9bccdc1181a3e4600bd3a81a31473bd25f Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Tue, 19 May 2026 11:47:54 +0200
+Subject: [PATCH 16/23] add option to skip RAS / CAS transition on negedge
+
+---
+ hdl/addressgen.v | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/hdl/addressgen.v b/hdl/addressgen.v
+index 55c3e0d..bc3da55 100644
+--- a/hdl/addressgen.v
++++ b/hdl/addressgen.v
+@@ -384,8 +384,14 @@ end
+ // in the first pulse of the faster clock 'extending' the cas/ras signals
+ // on the rising edges to what we want them to look like.
+ 
++`ifdef RAS_CAS_IGNORE_NEGEDGE
++// m1nl ca8c43d: cas/ras from the clk_dot4x rising-edge registers only
++assign cas = chip[0] ? pal_cas_d4x_p : ntsc_cas_d4x_p;
++assign ras = chip[0] ? pal_ras_d4x_p : ntsc_ras_d4x_p;
++`else
+ assign cas = chip[0] ? (pal_cas_d4x_p | pal_cas_d4x_n | pal_cas_c16x_p) : (ntsc_cas_d4x_p | ntsc_cas_d4x_n | ntsc_cas_c16x_p);
+ assign ras = chip[0] ? (pal_ras_d4x_p | pal_ras_c16x_n) : (ntsc_ras_d4x_p | ntsc_ras_c16x_n);
++`endif
+ 
+ // This goes to the registers module and is only driven by dot4x. Avoids having
+ // to use a synchronizer chain.
+-- 
+2.56.0
+

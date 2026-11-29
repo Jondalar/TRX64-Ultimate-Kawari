@@ -1,0 +1,34 @@
+From 345b3472e61be25a5312ccdf44cc74eaf34fa30f Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Tue, 6 Oct 2026 07:55:18 +0200
+Subject: [PATCH 17/23] turn blocking assignment into blocking to infer LUTRAM
+
+---
+ hdl/bus_access.v | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/hdl/bus_access.v b/hdl/bus_access.v
+index 4f7a1c3..70cbedb 100644
+--- a/hdl/bus_access.v
++++ b/hdl/bus_access.v
+@@ -46,7 +46,7 @@ reg [7:0] sprite_ptr[0:`NUM_SPRITES - 1];
+ 
+ // Internal regs
+ // our character line buffer
+-reg [11:0] char_buf [63:0];
++(* ram_style = "distributed", syn_ramstyle = "distributed" *) reg [11:0] char_buf [63:0];
+ reg [5:0] char_buf_counter;
+ 
+ // Handle flattening outputs here
+@@ -64,7 +64,7 @@ begin
+                     if (!aec) begin
+                         char_next[7:0] = dbi[7:0];
+                     end
+-                    char_buf[char_buf_counter] = char_next;
++                    char_buf[char_buf_counter] <= char_next;
+                 end
+                 `VIC_HRX, `VIC_HGI: // not badline idle (char from cache)
+                     char_next = char_buf[char_buf_counter];
+-- 
+2.56.0
+

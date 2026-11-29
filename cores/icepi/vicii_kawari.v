@@ -23,6 +23,12 @@
 // Copyright (c) 2022 Randy Rossi.
 // ---------------------------------------------------------------------------
 
+// trx64uk: Kawari v1.20 (64bd988) + m1nl 0ca04f4 + our patches
+// (vicii-kawari/PORT.md). The port list towards c64_top.v is the one of the
+// v1.19 wrapper, less snap_ok, plus cpu_reset; the DVI, hsync/vsync group stays
+// so the instance in c64_top.v needs no other change, and drives constants
+// when Kawari's DVI/RGB is not built.
+
 `timescale 1ns/1ps
 
 `include "vicii_kawari.vh"
@@ -36,7 +42,7 @@ module vicii_kawari #(
   input rst_dot4x,
   input standard_sw,   // TRX64 (T40): 1 = PAL 6569, 0 = NTSC 6567R8; change only with reset_req
 
-  input clk_dvi,
+  input clk_dvi,       // used with WITH_DVI only
   input rst_dvi,
 
   // If we are generating luma/chroma, add outputs
@@ -65,6 +71,7 @@ module vicii_kawari #(
 
   output reset,        // for pulling 6510 reset HIGH
   input reset_req,
+  input cpu_reset,     // the 6510's reset as the C64 sees it (HIRES_RESET)
   input stall,
   output clk_phi,      // output phi clock for CPU
   output phi2_l,
@@ -72,10 +79,8 @@ module vicii_kawari #(
   output phi2_h,
   output phi2_n,
   output clk_dot_ext,  // dot clock
-`ifdef NEED_RGB
-  output hsync,        // hsync signal (optional)
-  output vsync,        // vsync signal (optional)
-`endif
+  output hsync,        // NEED_RGB only, else 0
+  output vsync,
 `ifdef GEN_RGB
   output [5:0] red,    // red out for analog RGB
   output [5:0] green,  // green out for analog RGB
@@ -108,12 +113,10 @@ module vicii_kawari #(
   output [3:0] pix_color,
   output [9:0] pix_x,
   output [8:0] pix_y,
-  // $D000-$D02F as a read returns them, without side effects (state bus)
+  // $D000-$D02F as a read returns them, without side effects (c64_turbo.v vic_regs)
   output [383:0] sb_regs,
-  output         snap_ok        // the VIC part of the frame snap condition (c64_core.v)
 
-`ifdef WITH_DVI
-  ,
+  // Kawari's own HDMI encoder (WITH_DVI only, else constants)
   output [9:0] tmds_0,
   output [9:0] tmds_1,
   output [9:0] tmds_2,
@@ -127,30 +130,33 @@ module vicii_kawari #(
   input signed [23:0] audio_sample_word_0,
   input signed [23:0] audio_sample_word_1,
   output audio_sample_en
-`endif
 );
-
-wire active;
-wire rst_dvi_i;
 
 `ifdef WITH_SPI
 assign flash_d1 = 1'b1;
 assign flash_d2 = 1'b1;
 `endif
 
+`ifdef NEED_RGB
+wire active;
+wire vic_hsync;
+wire vic_vsync;
+assign hsync = vic_hsync;
+assign vsync = vic_vsync;
 `ifndef GEN_RGB
 // When we're not exporting these signals, we still need
 // them defined as wires (for DVI for example).
-`ifdef NEED_RGB
 wire [5:0] red;
 wire [5:0] green;
 wire [5:0] blue;
 `endif
+`else
+assign hsync = 1'b0;
+assign vsync = 1'b0;
 `endif
 
 `ifdef WITH_DVI
-`define HAVE_SYNC_MODULE 1
-
+wire rst_dvi_i;
 wire [23:0] rgb = {{red, 2'b00}, {green, 2'b00}, {blue, 2'b00}};
 
 cdc_sync cdc_sync_0 (
@@ -185,8 +191,8 @@ hdmi #(
   .reset(rst_dvi || rst_dvi_i),
 
   .rgb(pixel),
-  .hsync(hsync),
-  .vsync(vsync),
+  .hsync(vic_hsync),
+  .vsync(vic_vsync),
   .cx(h_count_dvi),
   .cy(v_count_dvi),
   .de(active),
@@ -199,7 +205,13 @@ hdmi #(
   .audio_sample_word_1(audio_sample_word_1),
   .audio_sample_en(audio_sample_en)
 );
-
+`else
+assign tmds_0 = 10'd0;
+assign tmds_1 = 10'd0;
+assign tmds_2 = 10'd0;
+assign h_count_dvi = 11'd0;
+assign v_count_dvi = 10'd0;
+assign audio_sample_en = 1'b0;
 `endif
 
 `ifdef OUTPUT_DOT_CLOCK
@@ -223,7 +235,10 @@ vicii vic_inst (
   .rst(reset),
   .rst_req(reset_req || rst_dot4x),
 `ifdef HIRES_RESET
-  .cpu_reset_i(~reset),
+  // HIRES_RESET clears the hires mode while the CPU's reset is held (registers,
+  // outside the VIC's own rst). A C64 reset does not reset the VIC here
+  // (c64_core.v: vic_reset_req is 0), so this is the CPU's line, not ~reset.
+  .cpu_reset_i(~cpu_reset),
 `endif
   .standard_sw(standard_sw), // 1 = pal, 0 = ntsc
 `ifdef WITH_EXTENSIONS
@@ -250,21 +265,28 @@ vicii vic_inst (
   .phi2_p(phi2_p),
   .phi2_h(phi2_h),
   .phi2_n(phi2_n),
+`ifdef GEN_LUMA_CHROMA
+  .luma_sink(luma_sink),
+  .luma(luma),
+  .chroma(chroma),
+  .ntsc_50(),
+`endif
 `ifdef NEED_RGB
   .active(active),
-  .hsync(hsync),
-  .vsync(vsync),
+  .hsync(vic_hsync),
+  .vsync(vic_vsync),
   .red(red),
   .green(green),
   .blue(blue),
 `endif
-`ifdef HAVE_SYNC_MODULE
+`ifdef WITH_DVI
   .clk_dvi(clk_dvi),
   .rst_dvi(rst_dvi || rst_dvi_i),
   .h_count_dvi(h_count_dvi),
   .v_count_dvi(v_count_dvi),
 `endif
   .clk_col16x(1'b0),
+  .clk_col16x_4tm(1'b0),
   .adi(adi),
   .fw_we(fw_we),
   .fw_a(fw_a),
@@ -282,13 +304,16 @@ vicii vic_inst (
   .cas(cas),
   .cas_glitch(cas_glitch),
   .cas_glitch_disable(cas_glitch_disable),
+  .ls245_data_dir(),
+  .ls245_addr_dir(),
   .vic_write_db(vic_write_db),
   .vic_write_ab(vic_write_ab),
+  .rw_ctl(),
+  .chip(),
   .pix_color(pix_color),
   .pix_x(pix_x),
   .pix_y(pix_y),
-  .sb_regs(sb_regs),
-  .snap_ok(snap_ok)
+  .sb_regs(sb_regs)
 );
 
 endmodule

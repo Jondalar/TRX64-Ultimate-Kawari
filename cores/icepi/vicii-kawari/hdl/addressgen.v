@@ -56,37 +56,45 @@
 // CAS falls because it is delayed to RAM.)
 
 `ifndef RAS_CAS_CUSTOM
-// PAL CAS/RAS rise/fall times based on PAL dot4x clock
-`define PAL_RAS_RISE_P 15
-`define PAL_RAS_RISE_N 0
-`define PAL_CAS_RISE_P 15
-`define PAL_CAS_RISE_N 0
-`define PAL_RAS_FALL_P 3
-`define PAL_RAS_FALL_N 4
-`define PAL_MUX_COL 5
-`define PAL_CAS_FALL_P 6
-`define PAL_CAS_FALL_N 7
+// PAL CAS/RAS rise/fall times based on PAL clocks
+`define PAL_D4X_RAS_RISE_P 0
+`define PAL_D4X_CAS_RISE_P 0
+`define PAL_D4X_CAS_RISE_N 1
+`define PAL_D4X_RAS_FALL_P 4
+`define PAL_D4X_CAS_FALL_P 6
+`define PAL_D4X_CAS_FALL_N 7
 
-// NTSC CAS/RAS rise/fall times based on NTSC dot4x clock
-`define NTSC_RAS_RISE_P 15
-`define NTSC_RAS_RISE_N 0
-`define NTSC_CAS_RISE_P 15
-`define NTSC_CAS_RISE_N 0
-`define NTSC_RAS_FALL_P 4
-`define NTSC_RAS_FALL_N 5
-`define NTSC_MUX_COL 6
-`define NTSC_CAS_FALL_P 7
-`define NTSC_CAS_FALL_N 6
+`define PAL_C16X_RAS_RISE_N 1
+`define PAL_C16X_RAS_FALL_N 3
+`define PAL_C16X_CAS_RISE_P 0
+`define PAL_C16X_CAS_FALL_P 2
+
+`define PAL_D4X_MUX_COL_P 5
+
+// NTSC CAS/RAS rise/fall times based on NTSC clocks
+`define NTSC_D4X_RAS_RISE_P 0
+`define NTSC_D4X_CAS_RISE_P 0
+`define NTSC_D4X_CAS_RISE_N 1
+`define NTSC_D4X_RAS_FALL_P 4
+`define NTSC_D4X_CAS_FALL_P 6
+`define NTSC_D4X_CAS_FALL_N 7
+
+`define NTSC_C16X_RAS_RISE_N 1
+`define NTSC_C16X_RAS_FALL_N 3
+`define NTSC_C16X_CAS_RISE_P 0
+`define NTSC_C16X_CAS_FALL_P 2
+
+`define NTSC_D4X_MUX_COL_P 5
 
 // Other:
 // NOTE: CAS_GLITCH [9] has worked the best for emulamer demos. Works well on
 // both DRAM and static RAM. [10] starts to miss pixels on static RAM.  With
 // [11] the characters will completely disappear.
-`define CAS_GLITCH 9
+`define D4X_CAS_GLITCH_P 9
 // This can be this early because we calculate vic_addr in the same process
-// block as where ado is set.  It can't be earlier because cycle type needs
-// to be valid and it doesn't become valid until at least [2].
-`define MUX_ROW 2
+// block as where ado is set.  cycle_type and vc/rc are now updated on
+// phi_phase_start[0] and are therefore valid at [1].
+`define D4X_MUX_ROW_P 1
 `endif
 
 // Address generation
@@ -94,6 +102,7 @@ module addressgen(
            input rst,
            input [1:0] chip,
            input clk_dot4x,
+           input clk_col16x,
            input [3:0] cycle_type,
 `ifdef WITH_RAM
            input dma_done,
@@ -117,6 +126,7 @@ module addressgen(
            input [15:0] phi_phase_start,
            output reg [11:0] ado,
            output ras,
+           output ras_registers,
            output cas,
            output cas_glitch,
            input cas_glitch_disable
@@ -154,7 +164,7 @@ assign sprite_mc[7] = sprite_mc_o[5:0];
 // DRAM refresh counter
 reg [7:0] refc;
 
-assign cas_glitch = !cas_glitch_disable && (!aec && phi_phase_start[`CAS_GLITCH]);
+assign cas_glitch = !cas_glitch_disable && (!aec && phi_phase_start[`D4X_CAS_GLITCH_P]);
 
 always @(posedge clk_dot4x)
 begin
@@ -162,10 +172,11 @@ begin
         refc <= 8'hff;
     case(cycle_type)
         `VIC_LR: begin
+
             vic_addr = {6'b111111, refc};
             vic_addr_now = vic_addr;
 
-            if (phi_phase_start[2] && !refc_hold)
+            if (phi_phase_start[0] && !refc_hold)
                 refc <= refc - 8'h01; // about to leave this cycle
         end
         `VIC_LG: begin
@@ -236,11 +247,11 @@ begin
     // ROW first, COL second
     // This makes ado valid as early as MUX_ROW + 1
     if (!aec) begin
-        if (phi_phase_start[`MUX_ROW]) begin
+        if (phi_phase_start[`D4X_MUX_ROW_P]) begin
             ado <= {vic_addr[11:8], vic_addr[7:0] };
-        end else if (chip[0] && phi_phase_start[`PAL_MUX_COL]) begin
+        end else if (chip[0] && phi_phase_start[`PAL_D4X_MUX_COL_P]) begin
             ado <= {vic_addr[11:8], {2'b11, vic_addr[13:8]}};
-        end else if (~chip[0] && phi_phase_start[`NTSC_MUX_COL]) begin
+        end else if (~chip[0] && phi_phase_start[`NTSC_D4X_MUX_COL_P]) begin
             ado <= {vic_addr[11:8], {2'b11, vic_addr[13:8]}};
         end else if (cas_glitch) begin
             // This is the post CAS address change glitch. The 8565 would not
@@ -262,65 +273,128 @@ end
 reg pal_cas_d4x_p;
 reg pal_cas_d4x_n;
 reg pal_ras_d4x_p;
-reg pal_ras_d4x_n;
 reg ntsc_cas_d4x_p;
 reg ntsc_cas_d4x_n;
 reg ntsc_ras_d4x_p;
-reg ntsc_ras_d4x_n;
+
+reg pal_cas_c16x_p;
+reg pal_ras_c16x_n;
+reg ntsc_cas_c16x_p;
+reg ntsc_ras_c16x_n;
+
+reg [35:0] pal_sr;
+reg [27:0] ntsc_sr;
+
+// See CAS_RAS_CLOCKS.txt for an explanation of what this is.
+always @(posedge clk_col16x)
+begin
+    if (rst) begin
+       pal_sr <= 36'b000000000000000000000000000001000000;
+    end
+    else begin
+       pal_sr <= {pal_sr[34:0], pal_sr[35]};
+    end
+end
+
+always @(posedge clk_col16x)
+begin
+    if (rst) begin
+       ntsc_sr <= 28'b0000000000000000000000100000;
+    end
+    else begin
+       ntsc_sr <= {ntsc_sr[26:0], ntsc_sr[27]};
+    end
+end
 
 // Use dot4x and handle CAS/RAS rise/fall points.
 always @(posedge clk_dot4x)
 begin
-       if (phi_phase_start[`PAL_RAS_RISE_P])
+       if (phi_phase_start[`PAL_D4X_RAS_RISE_P])
            pal_ras_d4x_p <= 1'b1;
-       else if (phi_phase_start[`PAL_RAS_FALL_P])
+       else if (phi_phase_start[`PAL_D4X_RAS_FALL_P])
            pal_ras_d4x_p <= 1'b0;
 
-       if (phi_phase_start[`PAL_CAS_RISE_P])
+       if (phi_phase_start[`PAL_D4X_CAS_RISE_P])
            pal_cas_d4x_p <= 1'b1;
-       else if (phi_phase_start[`PAL_CAS_FALL_P])
+       else if (phi_phase_start[`PAL_D4X_CAS_FALL_P])
            pal_cas_d4x_p <= 1'b0;
 
-       if (phi_phase_start[`NTSC_RAS_RISE_P])
+       if (phi_phase_start[`NTSC_D4X_RAS_RISE_P])
            ntsc_ras_d4x_p <= 1'b1;
-       else if (phi_phase_start[`NTSC_RAS_FALL_P])
+       else if (phi_phase_start[`NTSC_D4X_RAS_FALL_P])
            ntsc_ras_d4x_p <= 1'b0;
 
-       if (phi_phase_start[`NTSC_CAS_RISE_P])
+       if (phi_phase_start[`NTSC_D4X_CAS_RISE_P])
            ntsc_cas_d4x_p <= 1'b1;
-       else if (phi_phase_start[`NTSC_CAS_FALL_P])
+       else if (phi_phase_start[`NTSC_D4X_CAS_FALL_P])
            ntsc_cas_d4x_p <= 1'b0;
 end
 
 always @(negedge clk_dot4x)
 begin
-    if (phi_phase_start[`NTSC_RAS_RISE_N])
-        ntsc_ras_d4x_n <= 1'b1;
-    else if (phi_phase_start[`NTSC_RAS_FALL_N])
-        ntsc_ras_d4x_n <= 1'b0;
-
-    if (phi_phase_start[`PAL_RAS_RISE_N])
-        pal_ras_d4x_n <= 1'b1;
-    else if (phi_phase_start[`PAL_RAS_FALL_N])
-        pal_ras_d4x_n <= 1'b0;
-
-    if (phi_phase_start[`NTSC_CAS_RISE_N])
+    if (phi_phase_start[`NTSC_D4X_CAS_RISE_N])
         ntsc_cas_d4x_n <= 1'b1;
-    else if (phi_phase_start[`NTSC_CAS_FALL_N])
+    else if (phi_phase_start[`NTSC_D4X_CAS_FALL_N])
         ntsc_cas_d4x_n <= 1'b0;
 
-    if (phi_phase_start[`PAL_CAS_RISE_N])
+    if (phi_phase_start[`PAL_D4X_CAS_RISE_N])
         pal_cas_d4x_n <= 1'b1;
-    else if (phi_phase_start[`PAL_CAS_FALL_N])
+    else if (phi_phase_start[`PAL_D4X_CAS_FALL_N])
         pal_cas_d4x_n <= 1'b0;
 end
 
+
+// The rise times from above are not sufficient to
+// accurately reproduce the timing of the real chip.
+// We need to use a higher resolution clock and use
+// it's positive and negative edges to shape our
+// rise times a bit.  These two process blocks
+// calculate a higher resolution pulse that we then
+// OR with the ones above to get the rise times
+// we want.  NOTE: If ras rises too far after cas,
+// static ram modules barf.  DRAM doesn't seem to
+// care though.
+
+
+always @(negedge clk_col16x)
+begin
+   if (pal_sr[`PAL_C16X_RAS_RISE_N])
+           pal_ras_c16x_n <= 1'b1;
+   else if (pal_sr[`PAL_C16X_RAS_FALL_N])
+           pal_ras_c16x_n <= 1'b0;
+   if (ntsc_sr[`NTSC_C16X_RAS_RISE_N])
+           ntsc_ras_c16x_n <= 1'b1;
+   else if (ntsc_sr[`NTSC_C16X_RAS_FALL_N])
+           ntsc_ras_c16x_n <= 1'b0;
+end
+
+always @(posedge clk_col16x)
+begin
+   if (pal_sr[`PAL_C16X_CAS_RISE_P])
+           pal_cas_c16x_p <= 1'b1;
+   else if (pal_sr[`PAL_C16X_CAS_FALL_P])
+           pal_cas_c16x_p <= 1'b0;
+   if (ntsc_sr[`NTSC_C16X_CAS_RISE_P])
+           ntsc_cas_c16x_p <= 1'b1;
+   else if (ntsc_sr[`NTSC_C16X_CAS_FALL_P])
+           ntsc_cas_c16x_p <= 1'b0;
+end
+
+// Use the trick above to OR the two signals together. This results
+// in the first pulse of the faster clock 'extending' the cas/ras signals
+// on the rising edges to what we want them to look like.
+
 `ifdef RAS_CAS_IGNORE_NEGEDGE
+// m1nl ca8c43d: cas/ras from the clk_dot4x rising-edge registers only
 assign cas = chip[0] ? pal_cas_d4x_p : ntsc_cas_d4x_p;
 assign ras = chip[0] ? pal_ras_d4x_p : ntsc_ras_d4x_p;
 `else
-assign cas = chip[0] ? (pal_cas_d4x_p | pal_cas_d4x_n) : (ntsc_cas_d4x_p | ntsc_cas_d4x_n);
-assign ras = chip[0] ? (pal_ras_d4x_p | pal_ras_d4x_n) : (ntsc_ras_d4x_p | ntsc_ras_d4x_n);
+assign cas = chip[0] ? (pal_cas_d4x_p | pal_cas_d4x_n | pal_cas_c16x_p) : (ntsc_cas_d4x_p | ntsc_cas_d4x_n | ntsc_cas_c16x_p);
+assign ras = chip[0] ? (pal_ras_d4x_p | pal_ras_c16x_n) : (ntsc_ras_d4x_p | ntsc_ras_c16x_n);
 `endif
+
+// This goes to the registers module and is only driven by dot4x. Avoids having
+// to use a synchronizer chain.
+assign ras_registers = chip[0] ? pal_ras_d4x_p : ntsc_ras_d4x_p;
 
 endmodule

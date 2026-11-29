@@ -73,7 +73,11 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   build; each cut is Alex's.
 - Q2. ~~The identity~~: decided, D6.
 - Q3. Persistence of Kawari's settings (U25 Q4).
-- Q4. The picture path of the hires modes (U25 Q5).
+- Q4. The picture path of the hires modes (U25 Q5). Read in v1.20 (2026-11-29): the hires modes leave Kawari as 4-bit indices at twice
+  the X rate (`vicii.v` `pixel_color3` on `dot_rising[3]` and `[1]`, `raster.v` `hires_raster_x`), their colours in Kawari's `COLOR_REGS`.
+  Our host takes one index per dot (`vic_scaler.v` ring, `av_out`, `pix_layer`, `udp_stream`): in hires every second pixel shows, in the
+  default palette. Option A: a 2x path in the host (half-dot bit out of Kawari, the scaler's ring doubled, ~+4 RAMB36, Kawari's palette
+  writes into `pal_ram`; estimated, not measured). Option B: Kawari's RGB (`NEED_RGB`, own timing; does not fit the index ring).
 - Q5. MultiCore's Kawari copy (U25 Q6).
 - Q6. U25 part A (Kawari v1.20 without extensions) is needed by trx64u too: built here first and handed to TRX64U-FW, or there first
   (HANDOVER §6).
@@ -101,6 +105,10 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
     `builds` (refs `main` and `v*` tags, secret `BUILDS_TOKEN`); rulesets of `main` and the `v*` tags.
   - The images `ghcr.io/jondalar/trx64u-build`, `-sim`, `-emu` are pulled by digest; ghcr gives an anonymous pull token for all three
     (2026-11-29), so they are public and need no access grant.
+- Q9. The turbo and Kawari's extension registers (`cores/icepi/vicii-kawari/PORT.md`, open points 1 and 2): in turbo mode reads of
+  $D02F-$D03F return $FF and posted writes there reach nothing (`c64_turbo.v`), so unlock, ports, blitter and math are unusable while the
+  turbo runs; and the turbo answers every read of $D030, $D031, $D03C at normal speed too (`c64_turbo.v`, `c64_bus_arbiter.v`), which
+  hides Kawari's math result bytes and VIDEO_MEM_2_LO, while a Kawari write to $D030 toggles the turbo's C128 mode when that is on.
 
 ## 4. Plan
 
@@ -176,3 +184,16 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   `ci/lint.sh bits:c64_kawari`, `core:trx64uk`, `tree` pass. The room it made comes from the next build. Left: `drive_unit`'s debug outputs
   and Gideon patches 0004/0005 stay, unconnected; the text layer stays (TX_VIEW, `c64_text`) although D10 lists it; Q7 (`tools/trxdbg.py`,
   the JTAG board tests, the app's JTAG load into an SRAM bitstream).
+- 2026-11-29: the cut measured by a synthesis-only run on the builder (same image, heavy lock; `synth_design` stops before `opt_design`):
+  bd607aa's tree 29,656 LUT / 64 tiles / 34 DSP after synthesis (routed: 28,538 / 64 / 34), 2efe093 25,004 LUT (76.7 %) / 58 / 32.
+- 2026-11-29: K1.4, U25 A and B in one step (D11): `cores/icepi/vicii-kawari/hdl` is Kawari v1.20 (64bd988) with m1nl's icepi-zero
+  commits dbdc3d9..0ca04f4 and our patches 0019-0023 (`vicii-kawari/patches-v1.20/`, every conflict and its resolution in
+  `vicii-kawari/PORT.md`); our class of edits: `snap_ok` and `sprite_quiet` dropped (D8), `pix_*`, `fw_*` (turbo) and `sb_regs` (the turbo's
+  VIC reads, not only the state bus) carried. Config `cores/icepi/vicii_kawari.vh`: WITH_EXTENSIONS, WITH_RAM, WITH_64K,
+  CONFIGURABLE_RGB, CONFIGURABLE_LUMAS, HIRES_MODES, HIRES_RESET, WITH_MATH, WITH_BLITTER, WITH_CPU_COPROC; not WITH_DVI (Kawari's own
+  HDMI was unused: `c64_core.v` leaves its outputs open), NEED_RGB, GEN_LUMA_CHROMA, HAVE_EEPROM, HAVE_FLASH; `D4X_MUX_ROW_P 1` (5152fbb
+  whole). Wrapper: `snap_ok` out, `cpu_reset` in (HIRES_RESET; a C64 reset does not reset the VIC here). Sources: `registers.v` +
+  `registers_common.vi`, `addressgen.v`, `videoram_cpu.v`, `cpu6502.v` (Arlet Ottens' 6502, his notice in LICENSING.md) in build.tcl and
+  the 14 bench scripts; `registers_scaled.v`, `hires_dvi_sync_scaled.v`, `addressgen_spartan.v`, `luma_rev3.bin` gone. Local: yosys
+  elaborates `c64_core` with it (no port errors, no implicit nets in Kawari); the port agent's iverilog/yosys/verilator checks and a
+  two-frame PAL smoke run in `PORT.md`. Open: Q4 (hires picture), Q9 (turbo vs. extension registers), Q3 (persistence).

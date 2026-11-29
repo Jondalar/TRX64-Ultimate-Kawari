@@ -46,7 +46,7 @@ reg [7:0] sprite_ptr[0:`NUM_SPRITES - 1];
 
 // Internal regs
 // our character line buffer
-reg [11:0] char_buf [63:0];
+(* ram_style = "distributed", syn_ramstyle = "distributed" *) reg [11:0] char_buf [63:0];
 reg [5:0] char_buf_counter;
 
 // Handle flattening outputs here
@@ -64,7 +64,7 @@ begin
                     if (!aec) begin
                         char_next[7:0] = dbi[7:0];
                     end
-                    char_buf[char_buf_counter] = char_next;
+                    char_buf[char_buf_counter] <= char_next;
                 end
                 `VIC_HRX, `VIC_HGI: // not badline idle (char from cache)
                     char_next = char_buf[char_buf_counter];

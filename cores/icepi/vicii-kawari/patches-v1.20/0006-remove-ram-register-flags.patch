@@ -1,0 +1,87 @@
+From 158c6e7d11d1b92fe664a11b1066f2b0340cbe25 Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Mon, 12 Jan 2026 23:26:28 +0100
+Subject: [PATCH 06/23] remove ram register flags
+
+---
+ hdl/colorreg.v              | 20 ++++++++------------
+ hdl/hires_dvi_sync_scaled.v |  7 ++-----
+ hdl/registers_common.vi     |  2 +-
+ 3 files changed, 11 insertions(+), 18 deletions(-)
+
+diff --git a/hdl/colorreg.v b/hdl/colorreg.v
+index 813296d..dce3320 100644
+--- a/hdl/colorreg.v
++++ b/hdl/colorreg.v
+@@ -1,17 +1,17 @@
+ // This file is part of the vicii-kawari distribution
+ // (https://github.com/randyrossi/vicii-kawari)
+ // Copyright (c) 2022 Randy Rossi.
+-// 
+-// This program is free software: you can redistribute it and/or modify  
+-// it under the terms of the GNU General Public License as published by  
++//
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
+ // the Free Software Foundation, version 3.
+ //
+-// This program is distributed in the hope that it will be useful, but 
+-// WITHOUT ANY WARRANTY; without even the implied warranty of 
+-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU 
++// This program is distributed in the hope that it will be useful, but
++// WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ // General Public License for more details.
+ //
+-// You should have received a copy of the GNU General Public License 
++// You should have received a copy of the GNU General Public License
+ // along with this program. If not, see <http://www.gnu.org/licenses/>.
+ 
+ `timescale 1ns / 1ps
+@@ -40,11 +40,7 @@ module COLOR_REGS
+            output reg [data_width-1:0] dout_b
+        );
+ 
+-`ifdef WITH_64K
+-(* ram_style = "distributed" *) reg [data_width-1:0] ram_dual_port[2**addr_width-1:0];
+-`else
+-(* ram_style = "block" *) reg [data_width-1:0] ram_dual_port[2**addr_width-1:0];
+-`endif
++reg [data_width-1:0] ram_dual_port[2**addr_width-1:0];
+ 
+ `ifndef SIMULATOR_BOARD
+   initial $readmemb ("colors.bin", ram_dual_port);
+diff --git a/hdl/hires_dvi_sync_scaled.v b/hdl/hires_dvi_sync_scaled.v
+index 9f1d48a..932d838 100644
+--- a/hdl/hires_dvi_sync_scaled.v
++++ b/hdl/hires_dvi_sync_scaled.v
+@@ -111,11 +111,8 @@ module dvi_linebuf_RAM
+            output reg [data_width-1:0] dout
+        );
+ 
+-`ifdef WITH_64K
+-(* ram_style = "distributed" *) reg [data_width-1:0] ram_single_port[2**addr_width-1:0];
+-`else
+-(* ram_style = "block" *) reg [data_width-1:0] ram_single_port[2**addr_width-1:0];
+-`endif
++
++reg [data_width-1:0] ram_single_port[2**addr_width-1:0];
+ 
+ always @(posedge wclk)
+ begin
+diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
+index 7679ece..d313651 100644
+--- a/hdl/registers_common.vi
++++ b/hdl/registers_common.vi
+@@ -37,7 +37,7 @@ module rgb_RAM
+            output reg [data_width-1:0] dout
+        );
+ 
+-(* ram_style = "distributed" *) reg [data_width-1:0] ram_loc[2**addr_width-1:0];
++reg [data_width-1:0] ram_loc[2**addr_width-1:0];
+ 
+ always @(posedge wclk)
+ begin
+-- 
+2.56.0
+

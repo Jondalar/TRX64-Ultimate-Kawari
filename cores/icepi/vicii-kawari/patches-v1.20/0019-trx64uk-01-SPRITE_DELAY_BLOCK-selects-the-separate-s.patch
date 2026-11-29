@@ -1,0 +1,80 @@
+From cc4a98ccada26579d9fcc1407446d6171f0da37b Mon Sep 17 00:00:00 2001
+From: trx64uk <dkl@trx64.org>
+Date: Sun, 29 Nov 2026 22:45:28 +0100
+Subject: [PATCH 19/23] trx64uk 01: SPRITE_DELAY_BLOCK selects the separate
+ sprite delay block
+
+v1.20 (f13c243) keeps only the Efinix arrangement (delay inside the main
+sprite block) plus a copy of the old Xilinx arrangement under
+SIMULATOR_BOARD (32dde13). Vivado built the separate block until now.
+SPRITE_DELAY_BLOCK selects that block; common.vh sets it for
+SIMULATOR_BOARD so upstream's simulator build is unchanged.
+---
+ hdl/common.vh |  8 ++++++++
+ hdl/sprites.v | 10 ++++++----
+ 2 files changed, 14 insertions(+), 4 deletions(-)
+
+diff --git a/hdl/common.vh b/hdl/common.vh
+index 23a593f..dd57131 100644
+--- a/hdl/common.vh
++++ b/hdl/common.vh
+@@ -85,6 +85,14 @@
+ `define FLASH_OP_WRITE_AND_VERIFY      2'b1;
+ `define FLASH_OP_READ                  2'b2;
+ 
++// The sprite delay pipeline in its own process block (sprites.v): the
++// simulator's arrangement, and the one Xilinx builds took before f13c243.
++`ifdef SIMULATOR_BOARD
++`ifndef SPRITE_DELAY_BLOCK
++`define SPRITE_DELAY_BLOCK 1
++`endif
++`endif
++
+ // Do some sanity checks
+ // If we're exporting RGB signals, we need RGB
+ `ifdef GEN_RGB
+diff --git a/hdl/sprites.v b/hdl/sprites.v
+index 2d08c96..096e423 100644
+--- a/hdl/sprites.v
++++ b/hdl/sprites.v
+@@ -442,7 +442,9 @@ begin
+ // move this logic to either a separate process block as
+ // originally coded for Xilinx or to do it here that seems
+ // to work for Efinix Trion. *sigh*
+-`ifndef SIMULATOR_BOARD
++// SPRITE_DELAY_BLOCK selects the separate block below (common.vh sets it for
++// SIMULATOR_BOARD; a Vivado build sets it in its config).
++`ifndef SPRITE_DELAY_BLOCK
+             // Now delay sprite stuff by 6 pixels so that these
+             // signals are valid by dot_rising[2] in the pixel sequencer.
+             // This ensures things like priority splits happen when
+@@ -477,7 +479,7 @@ begin
+             active_sprite5 <= active_sprite4;
+             active_sprite6 <= active_sprite5;
+             active_sprite_d <= active_sprite6;
+-`endif // SIMULATOR_BOARD
++`endif // SPRITE_DELAY_BLOCK
+         end
+ 
+         // s-access - This must be done here instead of bus_access.v because
+@@ -511,7 +513,7 @@ end
+ // Identical logic as above and below for simulator to work
+ // as expected. Again, not sure why Efinix behaves different
+ // than both xilinx and verilog.
+-`ifdef SIMULATOR_BOARD
++`ifdef SPRITE_DELAY_BLOCK
+ always @(posedge clk_dot4x)
+ begin
+         if (dot_rising_1) begin
+@@ -551,7 +553,7 @@ begin
+             active_sprite_d <= active_sprite6;
+         end
+ end
+-`endif // SIMULATOR_BOARD
++`endif // SPRITE_DELAY_BLOCK
+ 
+ // Sprite to sprite collision logic (m2m)
+ // TODO: This makes sprite-sprite collisions happen on the DELAYED
+-- 
+2.56.0
+

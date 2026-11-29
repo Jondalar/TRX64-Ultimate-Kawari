@@ -1,0 +1,357 @@
+From 9eced0a9767afe080208b096552c24ce3f52e5ba Mon Sep 17 00:00:00 2001
+From: trx64uk <dkl@trx64.org>
+Date: Sun, 29 Nov 2026 22:50:07 +0100
+Subject: [PATCH 21/23] trx64uk 03: the posted register write fw_* (T29 turbo)
+
+Our edit on ca8c43dc, carried: c64_turbo.v posts the turbo CPU's VIC
+register writes (fw_we/fw_a/fw_d). The standard register write case
+leaves the bus's ~rw branch for a block after the r/w block that takes
+either the bus write (same conditions as before: aec, !ce,
+addr_latch_done, !rw, DATA_DAV) or the posted one; the case body is
+v1.20's, unchanged but for dbi/addr_latched -> wd/wa (compared).
+The extension registers' write path stays on the bus only: a posted
+write to $D02F-$D03F reaches nothing (see PORT.md, open points).
+---
+ hdl/registers_common.vi | 279 +++++++++++++++++++++-------------------
+ hdl/vicii.v             |   7 +
+ 2 files changed, 152 insertions(+), 134 deletions(-)
+
+diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
+index 88cee9f..be6b136 100644
+--- a/hdl/registers_common.vi
++++ b/hdl/registers_common.vi
+@@ -84,6 +84,10 @@ module registers
+            input aec,
+            input [5:0] adi,
+            input [7:0] dbi,
++           // trx64uk (T29): the turbo CPU's posted register write
++           input fw_we,
++           input [5:0] fw_a,
++           input [7:0] fw_d,
+            input [8:0] raster_line,
+            input irq,
+            input ilp,
+@@ -244,6 +248,9 @@ reg res;
+ 
+ // Register Read/Write
+ reg [5:0] addr_latched;
++// the register written: the bus's latched address and data, or the turbo CPU's posted write
++wire [5:0] wa = fw_we ? fw_a : addr_latched;
++wire [7:0] wd = fw_we ? fw_d : dbi;
+ reg addr_latch_done;
+ 
+ `ifdef WITH_EXTENSIONS
+@@ -1255,140 +1262,6 @@ begin
+             end
+             // WRITE to register
+             else begin /* ~rw */
+-                if (phi_phase_start[`DATA_DAV]) begin
+-                    last_bus <= dbi;
+-                    case (addr_latched[5:0])
+-                    /* 0x00 */ `REG_SPRITE_X_0:
+-                        sprite_x[0][7:0] <= dbi[7:0];
+-                    /* 0x02 */ `REG_SPRITE_X_1:
+-                        sprite_x[1][7:0] <= dbi[7:0];
+-                    /* 0x04 */ `REG_SPRITE_X_2:
+-                        sprite_x[2][7:0] <= dbi[7:0];
+-                    /* 0x06 */ `REG_SPRITE_X_3:
+-                        sprite_x[3][7:0] <= dbi[7:0];
+-                    /* 0x08 */ `REG_SPRITE_X_4:
+-                        sprite_x[4][7:0] <= dbi[7:0];
+-                    /* 0x0a */ `REG_SPRITE_X_5:
+-                        sprite_x[5][7:0] <= dbi[7:0];
+-                    /* 0x0c */ `REG_SPRITE_X_6:
+-                        sprite_x[6][7:0] <= dbi[7:0];
+-                    /* 0x0e */ `REG_SPRITE_X_7:
+-                        sprite_x[7][7:0] <= dbi[7:0];
+-                    /* 0x01 */ `REG_SPRITE_Y_0:
+-                        sprite_y[0] <= dbi[7:0];
+-                    /* 0x03 */ `REG_SPRITE_Y_1:
+-                        sprite_y[1] <= dbi[7:0];
+-                    /* 0x05 */ `REG_SPRITE_Y_2:
+-                        sprite_y[2] <= dbi[7:0];
+-                    /* 0x07 */ `REG_SPRITE_Y_3:
+-                        sprite_y[3] <= dbi[7:0];
+-                    /* 0x09 */ `REG_SPRITE_Y_4:
+-                        sprite_y[4] <= dbi[7:0];
+-                    /* 0x0b */ `REG_SPRITE_Y_5:
+-                        sprite_y[5] <= dbi[7:0];
+-                    /* 0x0d */ `REG_SPRITE_Y_6:
+-                        sprite_y[6] <= dbi[7:0];
+-                    /* 0x0f */ `REG_SPRITE_Y_7:
+-                        sprite_y[7] <= dbi[7:0];
+-                    /* 0x10 */ `REG_SPRITE_X_BIT_8: begin
+-                        sprite_x[7][8] <= dbi[7];
+-                        sprite_x[6][8] <= dbi[6];
+-                        sprite_x[5][8] <= dbi[5];
+-                        sprite_x[4][8] <= dbi[4];
+-                        sprite_x[3][8] <= dbi[3];
+-                        sprite_x[2][8] <= dbi[2];
+-                        sprite_x[1][8] <= dbi[1];
+-                        sprite_x[0][8] <= dbi[0];
+-                    end
+-                    /* 0x11 */ `REG_SCREEN_CONTROL_1: begin
+-                        yscroll <= dbi[2:0];
+-                        rsel <= dbi[3];
+-`ifdef TEST_PATTERN
+-                        den <= `TRUE;
+-`else
+-                        den <= dbi[4];
+-`endif
+-                        bmm <= dbi[5];
+-                        ecm <= dbi[6];
+-                        raster_irq_compare[8] <= dbi[7];
+-                    end
+-                    /* 0x12 */ `REG_RASTER_LINE: raster_irq_compare[7:0] <= dbi[7:0];
+-                    /* 0x15 */ `REG_SPRITE_ENABLE: sprite_en <= dbi[7:0];
+-                    /* 0x16 */ `REG_SCREEN_CONTROL_2: begin
+-                        xscroll <= dbi[2:0];
+-                        csel <= dbi[3];
+-                        mcm <= dbi[4];
+-                        res <= dbi[5];
+-                    end
+-                    /* 0x17 */ `REG_SPRITE_EXPAND_Y: begin
+-                        // must be handled before end of phase (before reset)
+-                        handle_sprite_crunch <= `TRUE;
+-                        sprite_ye <= dbi[7:0];
+-                    end
+-                    /* 0x18 */ `REG_MEMORY_SETUP: begin
+-                        cb[2:0] <= dbi[3:1];
+-                        vm[3:0] <= dbi[7:4];
+-                    end
+-                    /* 0x19 */ `REG_INTERRUPT_STATUS: begin
+-                        irst_clr <= dbi[0];
+-                        imbc_clr <= dbi[1];
+-                        immc_clr <= dbi[2];
+-                        ilp_clr <= dbi[3];
+-`ifdef WITH_RAM
+-                        idma_clr <= dbi[4];
+-`endif
+-                    end
+-                    /* 0x1a */ `REG_INTERRUPT_CONTROL: begin
+-                        erst <= dbi[0];
+-                        embc <= dbi[1];
+-                        emmc <= dbi[2];
+-                        elp <= dbi[3];
+-`ifdef WITH_RAM
+-                        edma <= dbi[4];
+-`endif
+-                    end
+-                    /* 0x1b */ `REG_SPRITE_PRIORITY:
+-                        sprite_pri <= dbi[7:0];
+-                    /* 0x1c */ `REG_SPRITE_MULTICOLOR_MODE:
+-                        sprite_mmc <= dbi[7:0];
+-                    /* 0x1d */ `REG_SPRITE_EXPAND_X:
+-                        sprite_xe <= dbi[7:0];
+-`ifndef TEST_PATTERN
+-                    /* 0x20 */ `REG_BORDER_COLOR:
+-                        ec <= dbi[3:0];
+-                    /* 0x21 */ `REG_BACKGROUND_COLOR_0:
+-                        b0c <= dbi[3:0];
+-`endif
+-                    /* 0x22 */ `REG_BACKGROUND_COLOR_1:
+-                        b1c <= dbi[3:0];
+-                    /* 0x23 */ `REG_BACKGROUND_COLOR_2:
+-                        b2c <= dbi[3:0];
+-                    /* 0x24 */ `REG_BACKGROUND_COLOR_3:
+-                        b3c <= dbi[3:0];
+-                    /* 0x25 */ `REG_SPRITE_MULTI_COLOR_0:
+-                        sprite_mc0 <= dbi[3:0];
+-                    /* 0x26 */ `REG_SPRITE_MULTI_COLOR_1:
+-                        sprite_mc1 <= dbi[3:0];
+-                    /* 0x27 */ `REG_SPRITE_COLOR_0:
+-                        sprite_col[0] <= dbi[3:0];
+-                    /* 0x28 */ `REG_SPRITE_COLOR_1:
+-                        sprite_col[1] <= dbi[3:0];
+-                    /* 0x29 */ `REG_SPRITE_COLOR_2:
+-                        sprite_col[2] <= dbi[3:0];
+-                    /* 0x2a */ `REG_SPRITE_COLOR_3:
+-                        sprite_col[3] <= dbi[3:0];
+-                    /* 0x2b */ `REG_SPRITE_COLOR_4:
+-                        sprite_col[4] <= dbi[3:0];
+-                    /* 0x2c */ `REG_SPRITE_COLOR_5:
+-                        sprite_col[5] <= dbi[3:0];
+-                    /* 0x2d */ `REG_SPRITE_COLOR_6:
+-                        sprite_col[6] <= dbi[3:0];
+-                    /* 0x2e */ `REG_SPRITE_COLOR_7:
+-                        sprite_col[7] <= dbi[3:0];
+-                    default:;
+-                    endcase
+-                end
+-
+ `ifdef WITH_EXTENSIONS
+                 // We have an extra condition to only do this write
+                 // once for extended registers because we have counters
+@@ -1666,6 +1539,144 @@ begin
+             end // rw or not
+         end // ready to handle r/w
+ 
++        // WRITE to a register: the bus's, in the CPU half at the data-valid phase,
++        // or the turbo CPU's posted write (fw_*, T29: a store at CPU speed; the
++        // arbiter is parked in turbo, so the two never meet)
++        if (fw_we || (aec && !ce && addr_latch_done && !rw && phi_phase_start[`DATA_DAV])) begin
++            last_bus <= wd;
++            case (wa)
++            /* 0x00 */ `REG_SPRITE_X_0:
++                sprite_x[0][7:0] <= wd[7:0];
++            /* 0x02 */ `REG_SPRITE_X_1:
++                sprite_x[1][7:0] <= wd[7:0];
++            /* 0x04 */ `REG_SPRITE_X_2:
++                sprite_x[2][7:0] <= wd[7:0];
++            /* 0x06 */ `REG_SPRITE_X_3:
++                sprite_x[3][7:0] <= wd[7:0];
++            /* 0x08 */ `REG_SPRITE_X_4:
++                sprite_x[4][7:0] <= wd[7:0];
++            /* 0x0a */ `REG_SPRITE_X_5:
++                sprite_x[5][7:0] <= wd[7:0];
++            /* 0x0c */ `REG_SPRITE_X_6:
++                sprite_x[6][7:0] <= wd[7:0];
++            /* 0x0e */ `REG_SPRITE_X_7:
++                sprite_x[7][7:0] <= wd[7:0];
++            /* 0x01 */ `REG_SPRITE_Y_0:
++                sprite_y[0] <= wd[7:0];
++            /* 0x03 */ `REG_SPRITE_Y_1:
++                sprite_y[1] <= wd[7:0];
++            /* 0x05 */ `REG_SPRITE_Y_2:
++                sprite_y[2] <= wd[7:0];
++            /* 0x07 */ `REG_SPRITE_Y_3:
++                sprite_y[3] <= wd[7:0];
++            /* 0x09 */ `REG_SPRITE_Y_4:
++                sprite_y[4] <= wd[7:0];
++            /* 0x0b */ `REG_SPRITE_Y_5:
++                sprite_y[5] <= wd[7:0];
++            /* 0x0d */ `REG_SPRITE_Y_6:
++                sprite_y[6] <= wd[7:0];
++            /* 0x0f */ `REG_SPRITE_Y_7:
++                sprite_y[7] <= wd[7:0];
++            /* 0x10 */ `REG_SPRITE_X_BIT_8: begin
++                sprite_x[7][8] <= wd[7];
++                sprite_x[6][8] <= wd[6];
++                sprite_x[5][8] <= wd[5];
++                sprite_x[4][8] <= wd[4];
++                sprite_x[3][8] <= wd[3];
++                sprite_x[2][8] <= wd[2];
++                sprite_x[1][8] <= wd[1];
++                sprite_x[0][8] <= wd[0];
++            end
++            /* 0x11 */ `REG_SCREEN_CONTROL_1: begin
++                yscroll <= wd[2:0];
++                rsel <= wd[3];
++`ifdef TEST_PATTERN
++                den <= `TRUE;
++`else
++                den <= wd[4];
++`endif
++                bmm <= wd[5];
++                ecm <= wd[6];
++                raster_irq_compare[8] <= wd[7];
++            end
++            /* 0x12 */ `REG_RASTER_LINE: raster_irq_compare[7:0] <= wd[7:0];
++            /* 0x15 */ `REG_SPRITE_ENABLE: sprite_en <= wd[7:0];
++            /* 0x16 */ `REG_SCREEN_CONTROL_2: begin
++                xscroll <= wd[2:0];
++                csel <= wd[3];
++                mcm <= wd[4];
++                res <= wd[5];
++            end
++            /* 0x17 */ `REG_SPRITE_EXPAND_Y: begin
++                // must be handled before end of phase (before reset)
++                handle_sprite_crunch <= `TRUE;
++                sprite_ye <= wd[7:0];
++            end
++            /* 0x18 */ `REG_MEMORY_SETUP: begin
++                cb[2:0] <= wd[3:1];
++                vm[3:0] <= wd[7:4];
++            end
++            /* 0x19 */ `REG_INTERRUPT_STATUS: begin
++                irst_clr <= wd[0];
++                imbc_clr <= wd[1];
++                immc_clr <= wd[2];
++                ilp_clr <= wd[3];
++`ifdef WITH_RAM
++                idma_clr <= wd[4];
++`endif
++            end
++            /* 0x1a */ `REG_INTERRUPT_CONTROL: begin
++                erst <= wd[0];
++                embc <= wd[1];
++                emmc <= wd[2];
++                elp <= wd[3];
++`ifdef WITH_RAM
++                edma <= wd[4];
++`endif
++            end
++            /* 0x1b */ `REG_SPRITE_PRIORITY:
++                sprite_pri <= wd[7:0];
++            /* 0x1c */ `REG_SPRITE_MULTICOLOR_MODE:
++                sprite_mmc <= wd[7:0];
++            /* 0x1d */ `REG_SPRITE_EXPAND_X:
++                sprite_xe <= wd[7:0];
++`ifndef TEST_PATTERN
++            /* 0x20 */ `REG_BORDER_COLOR:
++                ec <= wd[3:0];
++            /* 0x21 */ `REG_BACKGROUND_COLOR_0:
++                b0c <= wd[3:0];
++`endif
++            /* 0x22 */ `REG_BACKGROUND_COLOR_1:
++                b1c <= wd[3:0];
++            /* 0x23 */ `REG_BACKGROUND_COLOR_2:
++                b2c <= wd[3:0];
++            /* 0x24 */ `REG_BACKGROUND_COLOR_3:
++                b3c <= wd[3:0];
++            /* 0x25 */ `REG_SPRITE_MULTI_COLOR_0:
++                sprite_mc0 <= wd[3:0];
++            /* 0x26 */ `REG_SPRITE_MULTI_COLOR_1:
++                sprite_mc1 <= wd[3:0];
++            /* 0x27 */ `REG_SPRITE_COLOR_0:
++                sprite_col[0] <= wd[3:0];
++            /* 0x28 */ `REG_SPRITE_COLOR_1:
++                sprite_col[1] <= wd[3:0];
++            /* 0x29 */ `REG_SPRITE_COLOR_2:
++                sprite_col[2] <= wd[3:0];
++            /* 0x2a */ `REG_SPRITE_COLOR_3:
++                sprite_col[3] <= wd[3:0];
++            /* 0x2b */ `REG_SPRITE_COLOR_4:
++                sprite_col[4] <= wd[3:0];
++            /* 0x2c */ `REG_SPRITE_COLOR_5:
++                sprite_col[5] <= wd[3:0];
++            /* 0x2d */ `REG_SPRITE_COLOR_6:
++                sprite_col[6] <= wd[3:0];
++            /* 0x2e */ `REG_SPRITE_COLOR_7:
++                sprite_col[7] <= wd[3:0];
++            default:;
++            endcase
++        end
++
++
+ `ifdef WITH_EXTENSIONS
+ 
+ `ifdef WITH_RAM
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+index 4a98e08..365ff0c 100644
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -86,6 +86,10 @@ module vicii
+ `endif
+            output [11:0] ado,
+            input [5:0] adi,
++           // trx64uk (T29): the turbo CPU's posted register write
++           input fw_we,
++           input [5:0] fw_a,
++           input [7:0] fw_d,
+            output [7:0] dbo,
+            input [11:0] dbi,
+            input ce,
+@@ -982,6 +986,9 @@ registers vic_registers(
+               .ras(ras_registers),
+               .adi(adi),
+               .dbi(dbi[7:0]),
++              .fw_we(fw_we),
++              .fw_a(fw_a),
++              .fw_d(fw_d),
+               .raster_line(raster_line_d), // advertise the delayed version
+               .irq(irq),
+               .ilp(ilp),
+-- 
+2.56.0
+

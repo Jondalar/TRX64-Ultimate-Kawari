@@ -1,0 +1,79 @@
+From 5a3cbd37e874562365cfcacf6be1c8a0eee6aad9 Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Tue, 28 Apr 2026 18:45:01 +0200
+Subject: [PATCH 02/23] sync raster_x_dvi / raster_y_dvi with h_count / v_count
+
+---
+ hdl/hires_dvi_sync.v        | 21 ++++++++++++---------
+ hdl/hires_dvi_sync_scaled.v |  5 ++++-
+ 2 files changed, 16 insertions(+), 10 deletions(-)
+
+diff --git a/hdl/hires_dvi_sync.v b/hdl/hires_dvi_sync.v
+index 77feaa6..ed50525 100644
+--- a/hdl/hires_dvi_sync.v
++++ b/hdl/hires_dvi_sync.v
+@@ -1,17 +1,17 @@
+ // This file is part of the vicii-kawari distribution
+ // (https://github.com/randyrossi/vicii-kawari)
+ // Copyright (c) 2022 Randy Rossi.
+-// 
+-// This program is free software: you can redistribute it and/or modify  
+-// it under the terms of the GNU General Public License as published by  
++//
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
+ // the Free Software Foundation, version 3.
+ //
+-// This program is distributed in the hope that it will be useful, but 
+-// WITHOUT ANY WARRANTY; without even the implied warranty of 
+-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU 
++// This program is distributed in the hope that it will be useful, but
++// WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ // General Public License for more details.
+ //
+-// You should have received a copy of the GNU General Public License 
++// You should have received a copy of the GNU General Public License
+ // along with this program. If not, see <http://www.gnu.org/licenses/>.
+ 
+ `include "common.vh"
+@@ -236,7 +236,10 @@ always @ (posedge clk_dvi)
+ begin
+     if (!rst_dvi) begin
+         // NOTE: H/W half resolution feature was removed
+-        if (h_count < max_width) begin
++        if (raster_x_dvi == 0 && raster_y_dvi == 0) begin
++            h_count <= 0;
++            v_count <= 0;
++        end else if (h_count < max_width) begin
+             h_count <= h_count + 11'b1;
+         end else begin
+             h_count <= 0;
+@@ -359,7 +362,7 @@ always @(chip)
+                 va_sta=10'd17;  // bporch   5
+                 // 576p = 592-17+1
+                 max_height = 10'd623;
+-                max_width = `PAL_MAX_WIDTH; 
++                max_width = `PAL_MAX_WIDTH;
+                 x_offset = `PAL_OFFSET;
+             end
+             `CHIP6567R8: begin
+diff --git a/hdl/hires_dvi_sync_scaled.v b/hdl/hires_dvi_sync_scaled.v
+index 0823fa1..5060f93 100644
+--- a/hdl/hires_dvi_sync_scaled.v
++++ b/hdl/hires_dvi_sync_scaled.v
+@@ -228,7 +228,10 @@ always @ (posedge clk_dvi)
+ begin
+     if (!rst_dvi) begin
+         // NOTE: Half H/W resolution feature was removed
+-        if (h_count < max_width) begin
++        if (raster_x_dvi == 0 && raster_y_dvi == 0) begin
++            h_count <= 0;
++            v_count <= 0;
++        end else if (h_count < max_width) begin
+             h_count <= h_count + 11'b1;
+         end else begin
+             h_count <= 0;
+-- 
+2.56.0
+

@@ -1,0 +1,65 @@
+From cdb3b8135e3c26e6b7a90af978bb4d8179305c79 Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Tue, 28 Apr 2026 19:44:38 +0200
+Subject: [PATCH 13/23] make config.vh external and do not include it in
+ common.vh
+
+---
+ hdl/common.vh       | 2 --
+ hdl/rev_4G/top.v    | 1 +
+ hdl/rev_4H/top.v    | 1 +
+ hdl/simulator/top.v | 1 +
+ 4 files changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/hdl/common.vh b/hdl/common.vh
+index 879a0b2..23a593f 100644
+--- a/hdl/common.vh
++++ b/hdl/common.vh
+@@ -17,8 +17,6 @@
+ `ifndef common_vh_
+ `define common_vh_
+ 
+-`include "config.vh"
+-
+ // Some defines to get things to synthesize properly
+ // between 4k, 32k and 64k video ram.  Some
+ // concatenations and bit ranges need adjusting.
+diff --git a/hdl/rev_4G/top.v b/hdl/rev_4G/top.v
+index 261d0a5..eb5bd4e 100644
+--- a/hdl/rev_4G/top.v
++++ b/hdl/rev_4G/top.v
+@@ -16,6 +16,7 @@
+ 
+ `timescale 1ns/1ps
+ 
++`include "../config.vh"
+ `include "../common.vh"
+ 
+ module top(
+diff --git a/hdl/rev_4H/top.v b/hdl/rev_4H/top.v
+index 2c81b8d..0026672 100644
+--- a/hdl/rev_4H/top.v
++++ b/hdl/rev_4H/top.v
+@@ -16,6 +16,7 @@
+ 
+ `timescale 1ns/1ps
+ 
++`include "../config.vh"
+ `include "../common.vh"
+ 
+ module top(
+diff --git a/hdl/simulator/top.v b/hdl/simulator/top.v
+index cefeea6..c1d2803 100644
+--- a/hdl/simulator/top.v
++++ b/hdl/simulator/top.v
+@@ -16,6 +16,7 @@
+ 
+ `timescale 1ns/1ps
+ 
++`include "config.vh"
+ `include "common.vh"
+ 
+ // Top level module for the simulator.
+-- 
+2.56.0
+

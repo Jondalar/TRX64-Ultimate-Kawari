@@ -1,0 +1,25 @@
+From 5248c1faf3265d11c3fda34ac979027109daa790 Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Thu, 14 May 2026 00:01:20 +0200
+Subject: [PATCH 14/23] move phi2_h phase to very beginning
+
+---
+ hdl/vicii.v | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+index 5e4bf57..084ac34 100644
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -436,7 +436,7 @@ reg phi2_cycle;
+ 
+ assign phi2_l = phi2_cycle && !phi_gen[0] && phi_phase_start[9];  // ~280 ns from negative edge
+ assign phi2_p = phi2_cycle &&  phi_gen[0] && phi_phase_start[0];  // positive edge
+-assign phi2_h = phi2_cycle &&  phi_gen[0] && phi_phase_start[15]; // end of phi2 positive
++assign phi2_h = phi2_cycle &&  phi_gen[0] && phi_phase_start[1];  // ~30 ns from positive edge
+ assign phi2_n = phi2_cycle && !phi_gen[0] && phi_phase_start[0];  // negative edge
+ 
+ // ensure we skip one cycle of phi2_l to ensure VIC initializes first
+-- 
+2.56.0
+

@@ -15,9 +15,10 @@ TRX64 Ultimate stands on the work of others:
   [reDIP-CIA](https://github.com/daglem/reDIP-CIA)).
 - **Randy Rossi**, for VIC-II Kawari, the VIC-II of this machine
   ([vicii-kawari](https://github.com/randyrossi/vicii-kawari)).
+- **Arlet Ottens**, for the 6502 inside Kawari's co-processor ([verilog-6502](https://github.com/Arlet/verilog-6502)).
 - **Sameer Puri**, for the HDMI encoder ([hdl-util/hdmi](https://github.com/hdl-util/hdmi)).
 - **Mateusz Nalewajski (m1nl)**, for icepi-zero-c64 ([icepi-zero-c64](https://github.com/m1nl/icepi-zero-c64)),
-  the C64 core this one grew from.
+  the C64 core this one grew from, and for Kawari's icepi-zero port.
 - **The VICE team, Groepaz above all**, for the many tools, the test programs and the inspiration
   ([VICE](https://vice-emu.sourceforge.io/)).
 - **My TREX crew**, for the support.

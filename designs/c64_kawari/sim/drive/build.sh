@@ -65,9 +65,9 @@ EOT
   ls $C/hdmi/*.sv $C/*.v $C/cdc/*.v $C/c64_c1541/*.v $C/usb_hid_host/rtl/*.v
   echo $C/hdmi/hdmi.v $C/c64_action_replay/c64_action_replay_pla.v $C/c64_redip_sid/dc_blocker.v
   ls $C/../trx_sid/rtl/*.v
-  for f in videoram serration lumareg equalization divide colorreg sprites registers_scaled raster \
-           pixel_sequencer matrix lightpen hires_dvi_sync_scaled hires_pixel_sequencer hires_matrix \
-           hires_addressgen cycles comp_sync bus_access border addressgen_spartan vicii; do
+  for f in videoram videoram_cpu cpu6502 serration lumareg equalization divide colorreg sprites registers raster \
+           pixel_sequencer matrix lightpen hires_pixel_sequencer hires_matrix \
+           hires_addressgen cycles comp_sync bus_access border addressgen vicii; do
     echo $K/$f.v
   done
   echo $D/c64_core.v $D/c64_mem.v $D/cart_slot.v $D/slot_port.v $out/gen/proc_core.v $out/gen/iecdrv_via6522.v $out/gen/T65.v

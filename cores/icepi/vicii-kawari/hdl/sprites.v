@@ -54,6 +54,9 @@ module sprites(
            input [3:0] cycle_type,
            input dot_rising_1,
            input dot_rising_2,
+`ifdef HIRES_MODES
+           input dot_rising_3,
+`endif
            input phi_phase_start_m2clr,
            input phi_phase_start_1,
            input phi_phase_start_dav,
@@ -93,9 +96,7 @@ module sprites(
            output reg [7:0] sprite_m2d,
            output reg [7:0] sprite_mmc_d,
            output reg [7:0] sprite_pri_d,
-           output reg [3:0] active_sprite_d,
-           // no sprite pixel in the delay pipeline (the snap condition, c64_core.v)
-           output reg sprite_quiet
+           output reg [3:0] active_sprite_d
        );
 
 integer n;
@@ -177,18 +178,6 @@ assign sprite_y[5] = sprite_y_o[23:16];
 assign sprite_y[6] = sprite_y_o[15:8];
 assign sprite_y[7] = sprite_y_o[7:0];
 
-// The frame snap waits until no sprite pixel is on its way (ARCH §5.4)
-integer sq;
-always @(*) begin
-    sprite_quiet = 1'b1;
-    for (sq = 0; sq < `NUM_SPRITES; sq = sq + 1)
-        if (sprite_cur_pixel1[sq] != 2'd0 || sprite_cur_pixel2[sq] != 2'd0 ||
-            sprite_cur_pixel3[sq] != 2'd0 || sprite_cur_pixel4[sq] != 2'd0 ||
-            sprite_cur_pixel5[sq] != 2'd0 || sprite_cur_pixel6[sq] != 2'd0 ||
-            sprite_cur_pixel[sq] != 2'd0)
-            sprite_quiet = 1'b0;
-end
-
 // Handle flattening outputs here
 assign sprite_mc_o = {sprite_mc[0], sprite_mc[1], sprite_mc[2], sprite_mc[3], sprite_mc[4], sprite_mc[5], sprite_mc[6], sprite_mc[7]};
 assign sprite_cur_pixel_o = {sprite_cur_pixel[0], sprite_cur_pixel[1], sprite_cur_pixel[2], sprite_cur_pixel[3], sprite_cur_pixel[4], sprite_cur_pixel[5], sprite_cur_pixel[6], sprite_cur_pixel[7]};
@@ -252,7 +241,7 @@ always @(posedge clk_dot4x)
             end
         end
         // sprite display check
-        if (clk_phi && phi_phase_start_1 && cycle_num == sprite_disp_chk) begin
+        if (clk_phi && phi_phase_start_dav && cycle_num == sprite_disp_chk) begin
             for (n = 0; n < `NUM_SPRITES; n = n + 1) begin
                 sprite_mc[n] <= sprite_mcbase[n];
                 if (sprite_dma[n]) begin
@@ -265,10 +254,15 @@ always @(posedge clk_dot4x)
             end
         end
 
-        // Advance sprite byte offset while dma is happening (at end of cycle)
-        // Need to increment before cycle_type changes for the next half
-        // cycle.
-        if (phi_phase_start_1) begin
+        // Advance sprite byte offset while dma is happening.
+        //
+        // addressgen now latches the s-access row address on
+        // phi_phase_start[1] (D4X_MUX_ROW_P), so sprite_mc must be valid by
+        // then.  Move the increment one tick earlier to phi_phase_start_dav
+        // ([0]); at that phase the pre-edge cycle_type/sprite_cnt still hold
+        // the previous half-cycle's values, which is exactly what
+        // prev_cycle_type/prev_sprite_cnt held at [1] before.
+        if (phi_phase_start_dav) begin
             case (cycle_type)
                 `VIC_HS1,`VIC_LS2,`VIC_HS3:
                     if (sprite_dma[sprite_cnt])
@@ -441,14 +435,16 @@ begin
                 end
             end
 
-// For some reason, EFINIX does not like this delay logic
+// For some reason, efinix does not like this delay logic
 // in a separate process block.  It 'sees' the cur pixel
 // and active_sprite as valid on the same tick which is 
 // not how Xilinx behaves.  So this switch is here to
 // move this logic to either a separate process block as
 // originally coded for Xilinx or to do it here that seems
 // to work for Efinix Trion. *sigh*
-`ifdef EFINIX
+// SPRITE_DELAY_BLOCK selects the separate block below (common.vh sets it for
+// SIMULATOR_BOARD; a Vivado build sets it in its config).
+`ifndef SPRITE_DELAY_BLOCK
             // Now delay sprite stuff by 6 pixels so that these
             // signals are valid by dot_rising[2] in the pixel sequencer.
             // This ensures things like priority splits happen when
@@ -483,8 +479,7 @@ begin
             active_sprite5 <= active_sprite4;
             active_sprite6 <= active_sprite5;
             active_sprite_d <= active_sprite6;
-`endif // EFINIX
-
+`endif // SPRITE_DELAY_BLOCK
         end
 
         // s-access - This must be done here instead of bus_access.v because
@@ -515,7 +510,10 @@ begin
     end
 end
 
-`ifndef EFINIX
+// Identical logic as above and below for simulator to work
+// as expected. Again, not sure why Efinix behaves different
+// than both xilinx and verilog.
+`ifdef SPRITE_DELAY_BLOCK
 always @(posedge clk_dot4x)
 begin
         if (dot_rising_1) begin
@@ -555,7 +553,7 @@ begin
             active_sprite_d <= active_sprite6;
         end
 end
-`endif
+`endif // SPRITE_DELAY_BLOCK
 
 // Sprite to sprite collision logic (m2m)
 // TODO: This makes sprite-sprite collisions happen on the DELAYED
@@ -627,7 +625,22 @@ always @(posedge clk_dot4x)
         // This triggers at the same time the sprite stage of the pixel
         // sequencer works.  So sprite to data collisions happen on the
         // delayed sprite pixels that overwrite any gfx pixels.
+        //
+        // When a hires mode is enabled, there are two hires pixels under
+        // each sprite pixel. The hires sequencer updates its background
+        // flag on dot_rising[2] and dot_rising[0] so we sample one tick
+        // later on each (dot_rising[3] and dot_rising[1]).  These are the
+        // same ticks the two hires pixels overlayed by the current sprite
+        // pixel are latched for output. sprite_cur_pixel does not change
+        // until after dot_rising[1] so both samples are checked against
+        // the same sprite pixel. A sprite pixel collides if either half
+        // is a foreground pixel.
+`ifdef HIRES_MODES
+        if ((!hires_enabled && dot_rising_2) ||
+                (hires_enabled && (dot_rising_3 || dot_rising_1))) begin
+`else
         if (dot_rising_2) begin
+`endif
             for (n = 0; n < `NUM_SPRITES; n = n + 1) begin
                 if (((sprite_mmc_d[n] && sprite_cur_pixel[n] != 0) || // multicolor
                         (!sprite_mmc_d[n] && sprite_cur_pixel[n][1] != 0)) & // non multicolor

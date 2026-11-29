@@ -1,77 +1,96 @@
 `ifndef config_vh_
 `define config_vh_
 
-`define VERSION_MAJOR 8'd0
-`define VERSION_MINOR 8'd0
+// trx64uk: VIC-II Kawari v1.20 (64bd988) + m1nl 0ca04f4 + our patches
+// (cores/icepi/vicii-kawari/PORT.md), with every extension of the
+// template (K1 D10, U25 D2). The picture leaves Kawari as the 4-bit
+// index pix_color at the native dot rate; Kawari's own DVI/RGB/composite
+// outputs are not built.
 
-// Branch
+// Upstream builds set these from boards/*/build.sh (MAJ=1, MIN=20 for
+// v1.20); the Kawari utility reads them (EXT_REG_VERSION_MAJOR/MINOR).
+`define VERSION_MAJOR 8'd1
+`define VERSION_MINOR 8'd20
+
+// Branch (EXT_REG_VARIANT_NAME1-4)
 `define VARIANT_NAME1   8'h4D  // M
 `define VARIANT_NAME2   8'h41  // A
 `define VARIANT_NAME3   8'h49  // I
 `define VARIANT_NAME4   8'h4E  // N
 
-// Board
+// Board (EXT_REG_VARIANT_NAME5-12). The old "+DVS" (DVI, scaled) is gone
+// with WITH_DVI.
 `define VARIANT_SUFFIX_1 8'h4C // L
 `define VARIANT_SUFFIX_2 8'h47 // G
-
-// Variant
-`define VARIANT_SUFFIX_3 8'h2B // -
-`define VARIANT_SUFFIX_4 8'h44 // D
-`define VARIANT_SUFFIX_5 8'h56 // V
-`define VARIANT_SUFFIX_6 8'h53 // S
+`define VARIANT_SUFFIX_3 8'h0
+`define VARIANT_SUFFIX_4 8'h0
+`define VARIANT_SUFFIX_5 8'h0
+`define VARIANT_SUFFIX_6 8'h0
 `define VARIANT_SUFFIX_7 8'h0
 `define VARIANT_SUFFIX_8 8'h0
 
-// `define WITH_EXTENSIONS 1
-// `define WITH_RAM 1
-// `define WITH_4K 1
-`define HAVE_SYNC_MODULE 1
-`define WITH_DVI 1
-// `define HIRES_MODES 1
-// `define HIRES_RESET 1
-`define PAL_27MHZ 1
-`define NTSC_26MHZ 1
+// ---- extensions (the full set) ---------------------------------------------
+`define WITH_EXTENSIONS 1
+`define WITH_RAM 1
+`define WITH_64K 1
+`define CONFIGURABLE_RGB 1
+`define CONFIGURABLE_LUMAS 1
+`define HIRES_MODES 1
+// wrapper: cpu_reset_i comes from the C64's CPU reset (vicii_kawari.v)
+`define HIRES_RESET 1
+`define WITH_MATH 1
+`define WITH_BLITTER 1
+// needs WITH_EXTENSIONS, WITH_RAM and WITH_64K (common.vh CPU_COPROC_ENABLED)
+`define WITH_CPU_COPROC 1
+// The enhanced legacy multicolor mode (5d096ec) has no switch of its own:
+// HIRES_MODES + WITH_EXTENSIONS (pixel_sequencer.v, extended_palettes).
 
+// Not built: WITH_DVI, GEN_LUMA_CHROMA, HAVE_EEPROM, HAVE_FLASH, NEED_RGB,
+// GEN_RGB, TEST_PATTERN, OUTPUT_DOT_CLOCK, LUMACODE.
+// PAL_27MHZ / NTSC_26MHZ select DVI timings only (hires_dvi_sync*.v): not set.
+
+// ---- sprite delay pipeline -------------------------------------------------
+// The separate process block (sprites.v), as Vivado built it before v1.20.
+`define SPRITE_DELAY_BLOCK 1
+
+// ---- RAS/CAS/address timing (addressgen.v, RAS_CAS_CUSTOM) -----------------
+// Indices into phi_phase_start (16 dot4x ticks per PHI half).
 `define RAS_CAS_CUSTOM 1
 
-// No need to change RAS / CAS on negedge for FPGA emulation
+// cas/ras from the dot4x rising-edge registers only: the *_N and *_C16X
+// values below have no consumer.
 `define RAS_CAS_IGNORE_NEGEDGE 1
 
-// PAL CAS/RAS rise/fall times based on PAL dot4x clock
-`define PAL_RAS_RISE_P 15
-`define PAL_CAS_RISE_P 15
-`define PAL_RAS_FALL_P 3
-`define PAL_MUX_COL 4
-`define PAL_CAS_FALL_P 5
+`define PAL_D4X_RAS_RISE_P 15
+`define PAL_D4X_CAS_RISE_P 15
+`define PAL_D4X_RAS_FALL_P 3
+`define PAL_D4X_MUX_COL_P 4
+`define PAL_D4X_CAS_FALL_P 5
+`define PAL_D4X_CAS_RISE_N 0
+`define PAL_D4X_CAS_FALL_N 0
+`define PAL_C16X_RAS_RISE_N 0
+`define PAL_C16X_RAS_FALL_N 0
+`define PAL_C16X_CAS_RISE_P 0
+`define PAL_C16X_CAS_FALL_P 0
 
-// ignored
-`define PAL_RAS_RISE_N 0
-`define PAL_CAS_RISE_N 0
-`define PAL_RAS_FALL_N 0
-`define PAL_CAS_FALL_N 0
+`define NTSC_D4X_RAS_RISE_P 15
+`define NTSC_D4X_CAS_RISE_P 15
+`define NTSC_D4X_RAS_FALL_P 3
+`define NTSC_D4X_MUX_COL_P 4
+`define NTSC_D4X_CAS_FALL_P 5
+`define NTSC_D4X_CAS_RISE_N 0
+`define NTSC_D4X_CAS_FALL_N 0
+`define NTSC_C16X_RAS_RISE_N 0
+`define NTSC_C16X_RAS_FALL_N 0
+`define NTSC_C16X_CAS_RISE_P 0
+`define NTSC_C16X_CAS_FALL_P 0
 
-// NTSC CAS/RAS rise/fall times based on NTSC dot4x clock
-`define NTSC_RAS_RISE_P 15
-`define NTSC_CAS_RISE_P 15
-`define NTSC_RAS_FALL_P 3
-`define NTSC_MUX_COL 4
-`define NTSC_CAS_FALL_P 5
+// The post-CAS address glitch phase; c64_top.v ties cas_glitch_disable high.
+`define D4X_CAS_GLITCH_P 9
 
-// ignored
-`define NTSC_RAS_RISE_N 0
-`define NTSC_CAS_RISE_N 0
-`define NTSC_RAS_FALL_N 0
-`define NTSC_CAS_FALL_N 0
-
-// Other:
-// NOTE: CAS_GLITCH [9] has worked the best for emulamer demos. Works well on
-// both DRAM and static RAM. [10] starts to miss pixels on static RAM.  With
-// [11] the characters will completely disappear.
-`define CAS_GLITCH 9
-
-// This can be this early because we calculate vic_addr in the same process
-// block as where ado is set.  It can't be earlier because cycle type needs
-// to be valid and it doesn't become valid until at least [2].
-`define MUX_ROW 2
+// The row address goes out at [1]: v1.20 (5152fbb) updates cycle_type
+// (cycles.v), vc/rc (matrix.v), sprite_mc (sprites.v) and the refresh
+// counter (addressgen.v) at [0]. Was 2 (MUX_ROW) before v1.20.
+`define D4X_MUX_ROW_P 1
 
 `endif // config_vh_

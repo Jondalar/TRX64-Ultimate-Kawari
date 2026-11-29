@@ -54,7 +54,7 @@ module vicii
            output rst,
            input rst_req,
            input clk_dot4x,
-`ifdef HAVE_SYNC_MODULE
+`ifdef WITH_DVI
            input clk_dvi,
            input rst_dvi,
            output [10:0] h_count_dvi,
@@ -67,13 +67,9 @@ module vicii
            output phi2_h,
            output phi2_n,
            input clk_col16x,
-`ifdef EFINIX
            input clk_col16x_4tm,
-`endif
 `ifdef GEN_LUMA_CHROMA
-`ifndef REV_3_BOARD
            output luma_sink,
-`endif
            output [5:0] luma,
            output [5:0] chroma,
            output ntsc_50,
@@ -90,6 +86,7 @@ module vicii
 `endif
            output [11:0] ado,
            input [5:0] adi,
+           // trx64uk (T29): the turbo CPU's posted register write
            input fw_we,
            input [5:0] fw_a,
            input [7:0] fw_d,
@@ -130,15 +127,14 @@ module vicii
 `endif // WITH_EXTENSIONS
            output rw_ctl,
            output [1:0] chip,              // exported from registers
-           // native pixel stream (clk_dot4x): colour index, raster x, raster line
+           // trx64uk: the native pixel stream (clk_dot4x) for the host's scaler:
+           // colour index, raster x, raster line
            output [3:0] pix_color,
            output [9:0] pix_x,
            output [8:0] pix_y,
-           // $D000-$D02F as a read returns them, without side effects
-           output [383:0] sb_regs,
-           // the VIC part of the frame snap condition (c64_core.v): both border
-           // flip-flops and their delays set, no sprite pixel on its way
-           output snap_ok
+           // trx64uk: $D000-$D02F as a read returns them, without side effects
+           // (c64_turbo.v vic_regs)
+           output [383:0] sb_regs
        );
 
 wire [9:0] xpos;
@@ -313,6 +309,8 @@ wire [9:0] vc; // video counter
 wire [2:0] rc; // row counter
 
 `ifdef WITH_EXTENSIONS
+wire extra_regs_activated;
+wire [127:0] extended_palettes;
 
 `ifdef HIRES_MODES
 wire [ram_width-1:0] video_ram_addr_b;
@@ -597,9 +595,6 @@ begin
     end
 end
 
-wire sprite_quiet;
-assign snap_ok = main_border && top_bot_border && main_border_d5 && top_bot_border_d5 && sprite_quiet;
-
 wire [7:0] lpx;
 wire [7:0] lpy;
 lightpen vic_lightpen(
@@ -644,7 +639,7 @@ matrix vic_matrix(
            .rst(rst),
            .clk_phi(clk_phi),
            .clk_dot4x(clk_dot4x),
-           .phi_phase_start_1(phi_phase_start[1]),
+           .phi_phase_start_0(phi_phase_start[0]),
            .phi_phase_start_14(phi_phase_start[14]),
            .cycle_num(cycle_num),
            .raster_line(raster_line),
@@ -726,7 +721,7 @@ cycles vic_cycles(
            .clk_dot4x(clk_dot4x),
            .clk_phi(clk_phi),
            .chip(chip),
-           .phi_phase_start_1(phi_phase_start[1]),
+           .phi_phase_start_0(phi_phase_start[0]),
            .sprite_dma(sprite_dma),
            .badline(badline),
            .cycle_num(cycle_num),
@@ -764,6 +759,9 @@ sprites vic_sprites(
             .last_bus(last_bus),
             .dot_rising_1(dot_rising[1]),
             .dot_rising_2(dot_rising[2]),
+`ifdef HIRES_MODES
+            .dot_rising_3(dot_rising[3]),
+`endif
             .phi_phase_start_m2clr(phi_phase_start[`M2CLR_CHECK]),
             .phi_phase_start_1(phi_phase_start[1]),
             .phi_phase_start_dav(phi_phase_start[`DATA_DAV]),
@@ -796,7 +794,6 @@ sprites vic_sprites(
             .immc(immc),
             .imbc(imbc),
             .sprite_cur_pixel_o(sprite_cur_pixel_o),
-            .sprite_quiet(sprite_quiet),
             .sprite_mc_o(sprite_mc_o),
             .sprite_dma(sprite_dma),
             .m2m_clr(m2m_clr),
@@ -880,9 +877,7 @@ wire [15:0] dma_addr;
 `endif
 
 // ras signal driven only by dot4x for registers module
-`ifdef EFINIX
 wire ras_registers;
-`endif
 
 // Address generation
 addressgen vic_addressgen(
@@ -890,9 +885,7 @@ addressgen vic_addressgen(
                .chip(chip),
                .cycle_type(cycle_type),
                .clk_dot4x(clk_dot4x),
-`ifdef EFINIX
                .clk_col16x(clk_col16x_4tm),
-`endif
                .cb(cb),
 `ifdef WITH_RAM
                .dma_done(dma_done),
@@ -902,9 +895,7 @@ addressgen vic_addressgen(
                .vm(vm),
                .rc(rc),
                .ras(ras),
-`ifdef EFINIX
                .ras_registers(ras_registers),
-`endif
                .cas(cas),
                .cas_glitch(cas_glitch),
                .cas_glitch_disable(cas_glitch_disable),
@@ -972,18 +963,6 @@ wire [3:0] burst_amplitude;
 `endif
 `endif
 
-`ifdef CONFIGURABLE_TIMING
-wire timing_change;
-wire [7:0] timing_h_blank;
-wire [7:0] timing_h_fporch;
-wire [7:0] timing_h_sync;
-wire [7:0] timing_h_bporch;
-wire [7:0] timing_v_blank;
-wire [7:0] timing_v_fporch;
-wire [7:0] timing_v_sync;
-wire [7:0] timing_v_bporch;
-`endif
-
 registers vic_registers(
               .rst(rst),
               .rst_req(rst_req),
@@ -998,17 +977,16 @@ registers vic_registers(
 `ifdef WITH_DVI
               .clk_dvi(clk_dvi),
               .rst_dvi(rst_dvi),
+`else
+              .clk_dvi(clk_dot4x),
+              .rst_dvi(rst),
 `endif
               .clk_phi(clk_phi),
               .phi_phase_start(phi_phase_start),
               .ce(ce),
               .rw(rw),
               .aec(aec),
-`ifdef EFINIX
               .ras(ras_registers),
-`else
-              .ras(ras),
-`endif
               .adi(adi),
               .dbi(dbi[7:0]),
               .fw_we(fw_we),
@@ -1111,6 +1089,8 @@ registers vic_registers(
 `endif
 
 `ifdef WITH_EXTENSIONS
+              .extra_regs_activated(extra_regs_activated),
+              .extended_palettes(extended_palettes),
 `ifdef HAVE_FLASH
               .flash_s(flash_s),
 `endif
@@ -1125,17 +1105,6 @@ registers vic_registers(
               .blanking_level(blanking_level),
               .burst_amplitude(burst_amplitude),
 `endif
-`endif
-`ifdef CONFIGURABLE_TIMING
-              .timing_change(timing_change),
-              .timing_h_blank(timing_h_blank),
-              .timing_h_fporch(timing_h_fporch),
-              .timing_h_sync(timing_h_sync),
-              .timing_h_bporch(timing_h_bporch),
-              .timing_v_blank(timing_v_blank),
-              .timing_v_fporch(timing_v_fporch),
-              .timing_v_sync(timing_v_sync),
-              .timing_v_bporch(timing_v_bporch),
 `endif
 `ifdef HIRES_MODES
               .video_ram_addr_b(video_ram_addr_b),
@@ -1195,6 +1164,7 @@ TEST_PATTERN vic_testpattern(.clk(clk_dot4x),
 wire [3:0] pixel_color1;
 `ifdef HIRES_MODES
 wire [3:0] hires_pixel_color1;
+wire hires_sprite_active;
 `endif
 
 // According to https://github.com/c0pperdragon/LumaCode/wiki/VIC-II-dizer-(for-the-C64-computer)
@@ -1266,10 +1236,6 @@ begin
 `endif
 end
 
-`ifdef HIRES_MODES
-wire hires_sprite_active;
-`endif
-
 // Pixel sequencer - outputs stage 3 pixel_color3
 pixel_sequencer vic_pixel_sequencer(
                     .clk_dot4x(clk_dot4x),
@@ -1306,6 +1272,12 @@ pixel_sequencer vic_pixel_sequencer(
                     .pixel_color1(pixel_color1),
 `ifdef HIRES_MODES
                     .hires_sprite_active(hires_sprite_active),
+                    .hires_enabled(hires_enabled),
+                    .hires_mode(hires_mode),
+`endif
+`ifdef WITH_EXTENSIONS
+                    .extra_regs_activated(extra_regs_activated),
+                    .extended_palettes(extended_palettes),
 `endif
                     .active_sprite_d(active_sprite_d)
                 );
@@ -1354,9 +1326,7 @@ comp_sync vic_comp_sync(
               .white_line(white_line),
               .ntsc_50(ntsc_50),
               //.pal_60(pal_60),
-`ifndef REV_3_BOARD
               .luma_sink(luma_sink),
-`endif
               .luma_out(luma),
               .chroma_out(chroma),
               .lumareg_o(lumareg_o),
@@ -1377,11 +1347,13 @@ comp_sync vic_comp_sync(
 `ifdef NEED_RGB
 
 // For Efinix boards, the timing for analog RGB and DVI are different
-// so we use a different sync/pixel generator.  NOTE:  ANALOG_RGB_TIMING
-// must NOT be enabled for EFINIX, otherwise the ntsc timing will be
-// unusable.
-`ifdef HAVE_SYNC_MODULE
-`define WITH_DVI 1
+// so we use a different sync/pixel generator.
+`ifdef WITH_DVI
+`ifndef HIRES_MODES
+// Our DVI requires HIRES_MODES, see hires_dvi_sync*.v
+`error "Invalid config. Can't have DVI without HIRES_MODES."
+`endif
+`define HAVE_SYNC_MODULE 1
 hires_dvi_sync vic_dvi_sync(
                    .rst(rst),
                    .rst_dvi(rst_dvi),
@@ -1391,17 +1363,6 @@ hires_dvi_sync vic_dvi_sync(
                    .enable_csync(enable_csync),
                    .hpolarity(hpolarity),
                    .vpolarity(vpolarity),
-`ifdef CONFIGURABLE_TIMING
-                   .timing_change_in(timing_change),
-                   .timing_h_blank(timing_h_blank),
-                   .timing_h_fporch(timing_h_fporch),
-                   .timing_h_sync(timing_h_sync),
-                   .timing_h_bporch(timing_h_bporch),
-                   .timing_v_blank(timing_v_blank),
-                   .timing_v_fporch(timing_v_fporch),
-                   .timing_v_sync(timing_v_sync),
-                   .timing_v_bporch(timing_v_bporch),
-`endif // CONFIGURABLE_TIMING
                    .raster_x(raster_x),
                    .raster_y(raster_line),
                    .xpos(xpos),
@@ -1416,14 +1377,11 @@ hires_dvi_sync vic_dvi_sync(
                    .h_count(h_count_dvi),
                    .v_count(v_count_dvi)
                );
-`endif // HAVE_SYNC_MODULE
+`endif // WITH_DVI
 
-// For Spartan6, we can share the same sync/pixel generator and
-// both analog RGB and DVI can be active at the same time.
-// ANALOG_RGB_TIMING should be enabled to avoid bad ntsc output
-// on some monitors. If we get here for EFINIX builds, then
-// we do not have DVI enabled.
-`ifndef WITH_DVI
+// If we don't have a sync module yet from the config,
+// fallback to vga. 
+`ifndef HAVE_SYNC_MODULE
 hires_vga_sync vic_vga_sync(
                    .rst(rst),
                    .clk_dot4x(clk_dot4x),
@@ -1433,21 +1391,12 @@ hires_vga_sync vic_vga_sync(
                    .enable_csync(enable_csync),
                    .hpolarity(hpolarity),
                    .vpolarity(vpolarity),
-`ifdef CONFIGURABLE_TIMING
-                   .timing_change_in(timing_change),
-                   .timing_h_blank(timing_h_blank),
-                   .timing_h_fporch(timing_h_fporch),
-                   .timing_h_sync(timing_h_sync),
-                   .timing_h_bporch(timing_h_bporch),
-                   .timing_v_blank(timing_v_blank),
-                   .timing_v_fporch(timing_v_fporch),
-                   .timing_v_sync(timing_v_sync),
-                   .timing_v_bporch(timing_v_bporch),
-`endif // CONFIGURABLE_TIMING
                    .raster_x(raster_x),
                    .raster_y(raster_line),
                    .xpos(xpos),
+`ifdef HIRES_MODES
                    .hires_raster_x(hires_raster_x),
+`endif
                    .chip(chip),
                    .pixel_color3(pixel_color3),
                    .hsync(hsync),
@@ -1456,7 +1405,7 @@ hires_vga_sync vic_vga_sync(
                    .pixel_color4(pixel_color4_vga),
                    .half_bright(half_bright)
                );
-`endif // WITH_DVI
+`endif // HAVE_SYNC_MODULE
 
 `endif // NEED_RGB
 

@@ -1,0 +1,160 @@
+From 68996d593576dffa9b62f6bd596502f246ba84ae Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Tue, 28 Apr 2026 19:30:59 +0200
+Subject: [PATCH 05/23] refactor reset, add rst_req; do not make chip ff to
+ avoid high fanout
+
+---
+ hdl/registers_common.vi    |  3 ++-
+ hdl/registers_no_eeprom.vh | 22 +++++++++----------
+ hdl/registers_no_eeprom.vi | 43 +++++++++++++++++++-------------------
+ hdl/vicii.v                |  2 ++
+ 4 files changed, 35 insertions(+), 35 deletions(-)
+
+diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
+index a534f9c..7679ece 100644
+--- a/hdl/registers_common.vi
++++ b/hdl/registers_common.vi
+@@ -61,6 +61,7 @@ module registers
+        )
+        (
+            output reg rst = 1'b1,
++           input rst_req,
+ `ifdef HIRES_RESET
+            input cpu_reset_i,
+ `endif
+@@ -710,7 +711,7 @@ end
+ // Master process block for registers
+ always @(posedge clk_dot4x)
+ begin
+-    handle_persist(rst);
++    handle_persist(rst_req);
+ 
+     if (rst) begin
+ 
+diff --git a/hdl/registers_no_eeprom.vh b/hdl/registers_no_eeprom.vh
+index b0f46eb..c9a22de 100644
+--- a/hdl/registers_no_eeprom.vh
++++ b/hdl/registers_no_eeprom.vh
+@@ -1,25 +1,23 @@
+ // This file is part of the vicii-kawari distribution
+ // (https://github.com/randyrossi/vicii-kawari)
+ // Copyright (c) 2022 Randy Rossi.
+-// 
+-// This program is free software: you can redistribute it and/or modify  
+-// it under the terms of the GNU General Public License as published by  
++//
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
+ // the Free Software Foundation, version 3.
+ //
+-// This program is distributed in the hope that it will be useful, but 
+-// WITHOUT ANY WARRANTY; without even the implied warranty of 
+-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU 
++// This program is distributed in the hope that it will be useful, but
++// WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ // General Public License for more details.
+ //
+-// You should have received a copy of the GNU General Public License 
++// You should have received a copy of the GNU General Public License
+ // along with this program. If not, see <http://www.gnu.org/licenses/>.
+ 
+ // Header for registers_no_eeprom.v
+ 
+-`define RESET_CTR_TOP_BIT 3
+-`define RESET_CTR_INC 4'd1
+-`define RESET_CHIP_SET_POINT 4'b0011
+-`define RESET_LIFT_POINT 4'b0111
++`define RESET_CTR_TOP_BIT 4
++`define RESET_CTR_INC 5'd1
++`define RESET_LIFT_POINT 5'b11111
+ 
+ reg [`RESET_CTR_TOP_BIT:0] rstcntr = 0;
+-wire internal_rst = !rstcntr[`RESET_CTR_TOP_BIT];
+diff --git a/hdl/registers_no_eeprom.vi b/hdl/registers_no_eeprom.vi
+index 1bc83f7..f54eea8 100644
+--- a/hdl/registers_no_eeprom.vi
++++ b/hdl/registers_no_eeprom.vi
+@@ -1,37 +1,36 @@
+ // This file is part of the vicii-kawari distribution
+ // (https://github.com/randyrossi/vicii-kawari)
+ // Copyright (c) 2022 Randy Rossi.
+-// 
+-// This program is free software: you can redistribute it and/or modify  
+-// it under the terms of the GNU General Public License as published by  
++//
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
+ // the Free Software Foundation, version 3.
+ //
+-// This program is distributed in the hope that it will be useful, but 
+-// WITHOUT ANY WARRANTY; without even the implied warranty of 
+-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU 
++// This program is distributed in the hope that it will be useful, but
++// WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ // General Public License for more details.
+ //
+-// You should have received a copy of the GNU General Public License 
++// You should have received a copy of the GNU General Public License
+ // along with this program. If not, see <http://www.gnu.org/licenses/>.
+ 
+ // Init sequence code for board with no EEPROM.
+ 
+ // We only care about the is_reset case.
+-// NOTE: chip must be set before reset is lifted, otherwise we
+-// will leave some state machines configured to the wrong
+-// chip. Make sure chip set point happens before reset lift
+-// point.
+-task handle_persist(input is_reset);
+-    if (is_reset)
+-    begin
+-        if (internal_rst)
+-            rstcntr <= rstcntr + `RESET_CTR_INC;
++// NOTE: chip must be set when is_reset is asserted
++always @(*) begin
+ `ifndef SIMULATOR_BOARD
+-        if (rstcntr == `RESET_CHIP_SET_POINT) begin
+-            chip <= {chip[1], standard_sw ? chip[0] : ~chip[0]};
+-        end
++    chip = {1'b0, standard_sw}; // TODO: support other chip subtypes
+ `endif
+-        if (rstcntr == `RESET_LIFT_POINT)
+-            rst <= 0;
+-    end
++end
++
++always @(*) begin
++    rst = (rstcntr < `RESET_LIFT_POINT);
++end
++
++task handle_persist(input is_reset);
++    if (is_reset)
++        rstcntr <= 0;
++    else if (rstcntr < `RESET_LIFT_POINT)
++        rstcntr <= rstcntr + `RESET_CTR_INC;
+ endtask
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+index 75f6a6b..c408abd 100644
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -52,6 +52,7 @@ module vicii
+ `endif
+            input standard_sw,
+            output rst,
++           input rst_req,
+            input clk_dot4x,
+ `ifdef WITH_DVI
+            input clk_dvi,
+@@ -949,6 +950,7 @@ wire [3:0] burst_amplitude;
+ 
+ registers vic_registers(
+               .rst(rst),
++              .rst_req(rst_req),
+ `ifdef HIRES_RESET
+               .cpu_reset_i(cpu_reset_i),
+ `endif
+-- 
+2.56.0
+

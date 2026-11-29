@@ -12,6 +12,9 @@ fork, branch easyflash-writable), taken with the former tools/vendor_icepi.sh:
 | gateware/usb_hid_host | e49217661b275554807760d4e12097b0f189316a |
 | gateware/vicii-kawari | ca8c43dc69358173e5f0cb632a8c3b91f309cb5a |
 
+vicii-kawari was replaced on 2026-11-29 (trx64uk K1.4) by Kawari v1.20 (64bd988) with m1nl's icepi-zero
+commits dbdc3d9..0ca04f4 and our patches: `vicii-kawari/PORT.md`, `vicii-kawari/patches-v1.20/`.
+
 The former local changes are baked in (they were patches in tools/patches/icepi,
 removed with the commit that wrote this file; see its parent in git history):
 `default_nettype none` commented out in every Verilog file (Vivado 2024.1

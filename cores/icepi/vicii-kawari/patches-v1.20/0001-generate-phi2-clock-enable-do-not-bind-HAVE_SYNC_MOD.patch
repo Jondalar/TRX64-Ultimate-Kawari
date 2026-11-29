@@ -1,0 +1,79 @@
+From 309b9c5858709bde0112614d3fbb0e1db1a66a74 Mon Sep 17 00:00:00 2001
+From: m1nl <mateusz@nalewajski.pl>
+Date: Tue, 16 Dec 2025 01:03:08 +0100
+Subject: [PATCH 01/23] generate phi2 clock enable; do not bind
+ HAVE_SYNC_MODULE to EFINIX
+
+---
+ hdl/vicii.v | 27 +++++++++++++++++----------
+ 1 file changed, 17 insertions(+), 10 deletions(-)
+
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+index 149f128..31435d8 100644
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -58,6 +58,10 @@ module vicii
+            input rst_dvi,
+ `endif
+            output clk_phi,
++           output phi2_l,
++           output phi2_p,
++           output phi2_h,
++           output phi2_n,
+            input clk_col16x,
+            input clk_col16x_4tm,
+ `ifdef GEN_LUMA_CHROMA
+@@ -420,6 +424,11 @@ always @(posedge clk_dot4x)
+     end else
+         phi_phase_start <= {phi_phase_start[14:0], phi_phase_start[15]};
+ 
++assign phi2_l = !phi_gen[0] && phi_phase_start[1];
++assign phi2_p =  phi_gen[0] && phi_phase_start[0];
++assign phi2_h =  phi_gen[0] && phi_phase_start[7];
++assign phi2_n =  phi_gen[0] && phi_phase_start[15];
++
+ // This is simply raster_x divided by 8.
+ assign cycle_num = raster_x[9:3];
+ 
+@@ -430,10 +439,9 @@ assign cycle_num = raster_x[9:3];
+ reg allow_bad_lines;
+ always @(posedge clk_dot4x)
+ begin
+-    //if (rst)
+-    //    allow_bad_lines = `FALSE;
+-    //else
+-    if (~clk_phi && phi_phase_start[1]) begin
++    if (rst)
++        allow_bad_lines = `FALSE;
++    else if (~clk_phi && phi_phase_start[1]) begin
+         // Use raster_line_d here on [1] before it transitions
+         // to the next line in the low cycle so we can catch
+         // den on the last cycle of line 48.  den01-49-1.prg
+@@ -470,11 +478,10 @@ end
+ // Raise raster irq once per raster line
+ reg [8:0] raster_irq_compare_d;
+ always @(posedge clk_dot4x) begin
+-    //if (rst) begin
+-    //    irst <= `FALSE;
+-    //    raster_irq_triggered <= `FALSE;
+-    //end else
+-    begin
++    if (rst) begin
++        irst <= `FALSE;
++        raster_irq_triggered <= `FALSE;
++    end else begin
+         if (clk_phi)
+             raster_irq_compare_d <= raster_irq_compare;
+         // To pass rasterirq_hold.prg, we have to make sure raster_irq_compare
+@@ -1323,7 +1330,7 @@ hires_dvi_sync vic_dvi_sync(
+                    .xpos(xpos),
+ `ifdef HIRES_MODES
+                    .hires_raster_x(hires_raster_x),
+-`endif
++`endif // HIRES_MODES
+                    .chip(chip),
+                    .pixel_color3(pixel_color3),
+                    .hsync(hsync),
+-- 
+2.56.0
+
