@@ -1,0 +1,61 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2024.1 (lin64) Build 5076996 Wed May 22 18:36:09 MDT 2024
+| Date         : Sun Nov 29 12:02:45 2026
+| Host         : da26f5689f2f running 64-bit Ubuntu 22.04.5 LTS
+| Command      : report_utilization -hierarchical -hierarchical_depth 3 -file util_hier.rpt
+| Design       : vicii
+| Device       : xc7a50tfgg484-1
+| Speed File   : -1
+| Design State : Synthesized
+---------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++-----------------------------+-----------------------+------------+------------+---------+------+------+--------+--------+------------+
+|           Instance          |         Module        | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
++-----------------------------+-----------------------+------------+------------+---------+------+------+--------+--------+------------+
+| vicii                       |                 (top) |       4556 |       4163 |     334 |   59 | 2837 |     16 |      0 |          3 |
+|   (vicii)                   |                 (top) |         10 |          6 |       0 |    4 |   81 |      0 |      0 |          0 |
+|   vic_addressgen            |            addressgen |         26 |         24 |       0 |    2 |   71 |      0 |      0 |          0 |
+|   vic_border                |                border |          0 |          0 |       0 |    0 |    3 |      0 |      0 |          0 |
+|   vic_bus_access            |            bus_access |         59 |         47 |      12 |    0 |  102 |      0 |      0 |          0 |
+|   vic_cycles                |                cycles |        140 |        140 |       0 |    0 |   13 |      0 |      0 |          0 |
+|   vic_hires_addressgen      |      hires_addressgen |          0 |          0 |       0 |    0 |   32 |      0 |      0 |          0 |
+|   vic_hires_matrix          |          hires_matrix |         54 |         54 |       0 |    0 |   49 |      0 |      0 |          0 |
+|   vic_hires_pixel_sequencer | hires_pixel_sequencer |         51 |         34 |       0 |   17 |   89 |      0 |      0 |          0 |
+|   vic_lightpen              |              lightpen |          2 |          2 |       0 |    0 |   21 |      0 |      0 |          0 |
+|   vic_matrix                |                matrix |         20 |         20 |       0 |    0 |   24 |      0 |      0 |          0 |
+|   vic_pixel_sequencer       |       pixel_sequencer |         92 |         92 |       0 |    0 |  220 |      0 |      0 |          0 |
+|   vic_raster                |                raster |        237 |        237 |       0 |    0 |   66 |      0 |      0 |          0 |
+|   vic_registers             |             registers |       2638 |       2572 |      66 |    0 | 1336 |     16 |      0 |          3 |
+|     (vic_registers)         |             registers |       1871 |       1871 |       0 |    0 | 1092 |      0 |      0 |          3 |
+|     color_regs              |            COLOR_REGS |         87 |         39 |      48 |    0 |   42 |      0 |      0 |          0 |
+|     luma_regs               |             LUMA_REGS |         34 |         16 |      18 |    0 |   18 |      0 |      0 |          0 |
+|     s_divider               |                divide |        203 |        203 |       0 |    0 |  100 |      0 |      0 |          0 |
+|     u_divider               |              divide_1 |        131 |        131 |       0 |    0 |   84 |      0 |      0 |          0 |
+|     video_ram               |             VIDEO_RAM |        312 |        312 |       0 |    0 |    0 |     16 |      0 |          0 |
+|       (video_ram)           |             VIDEO_RAM |         16 |         16 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       video_ram_0           |          VIDEO_RAM_EF |          1 |          1 |       0 |    0 |    0 |      2 |      0 |          0 |
+|       video_ram_1           |        VIDEO_RAM_EF_2 |          1 |          1 |       0 |    0 |    0 |      2 |      0 |          0 |
+|       video_ram_2           |        VIDEO_RAM_EF_3 |          1 |          1 |       0 |    0 |    0 |      2 |      0 |          0 |
+|       video_ram_3           |        VIDEO_RAM_EF_4 |        279 |        279 |       0 |    0 |    0 |      2 |      0 |          0 |
+|       video_ram_4           |        VIDEO_RAM_EF_5 |          1 |          1 |       0 |    0 |    0 |      2 |      0 |          0 |
+|       video_ram_5           |        VIDEO_RAM_EF_6 |          1 |          1 |       0 |    0 |    0 |      2 |      0 |          0 |
+|       video_ram_6           |        VIDEO_RAM_EF_7 |          1 |          1 |       0 |    0 |    0 |      2 |      0 |          0 |
+|       video_ram_7           |        VIDEO_RAM_EF_8 |         11 |         11 |       0 |    0 |    0 |      2 |      0 |          0 |
+|   vic_sprites               |               sprites |        825 |        789 |       0 |   36 |  659 |      0 |      0 |          0 |
+|   vic_vga_sync              |        hires_vga_sync |        402 |        146 |     256 |    0 |   71 |      0 |      0 |          0 |
+|     (vic_vga_sync)          |        hires_vga_sync |         88 |         88 |       0 |    0 |   63 |      0 |      0 |          0 |
+|     line_buf_0              |           linebuf_RAM |        155 |         27 |     128 |    0 |    4 |      0 |      0 |          0 |
+|     line_buf_1              |         linebuf_RAM_0 |        159 |         31 |     128 |    0 |    4 |      0 |      0 |          0 |
++-----------------------------+-----------------------+------------+------------+---------+------+------+--------+--------+------------+
+
+

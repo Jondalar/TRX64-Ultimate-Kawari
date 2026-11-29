@@ -1,0 +1,211 @@
+`ifndef config_vh_
+`define config_vh_
+`define VARIANT_NAME1 8'h4D
+`define VARIANT_NAME2 8'h41
+`define VARIANT_NAME3 8'h49
+`define VARIANT_NAME4 8'h4E
+`define VARIANT_SUFFIX_1 8'h4C
+`define VARIANT_SUFFIX_2 8'h47
+`define VARIANT_SUFFIX_3 8'h0
+`define VARIANT_SUFFIX_4 8'h0
+`define VARIANT_SUFFIX_5 8'h0
+`define VARIANT_SUFFIX_6 8'h0
+`define VARIANT_SUFFIX_7 8'h0
+`define VARIANT_SUFFIX_8 8'h0
+
+`define VERSION_MAJOR 8'd0
+`define VERSION_MINOR 8'd8
+
+// SIMULATOR_BOARD - For the verilator simulator only
+//`define SIMULATOR_BOARD 1
+
+// If a board has no oscillators and hence no clock multiplexer,
+// this define is necessary for the top.ucf file to be generated
+// properly using GenConstraints.java
+//`define NO_CLOCK_MUX 1
+
+// Change suffix to match board config.
+
+// For the REV_3 board, use all 0 as suffix bytes.
+//`define VARIANT_SUFFIX_1 8'd0;
+//`define VARIANT_SUFFIX_2 8'd0;
+//`define VARIANT_SUFFIX_3 8'd0;
+//`define VARIANT_SUFFIX_4 8'd0;
+
+// Otherwise, use ascii values for
+// SA,SB,LD,LG,LH etc.
+
+// Notes on config permutations:
+//
+// This core can be configured to output video in different ways.
+//    DVI/HDMI (8 differential pairs, from scan doubled RGB values)
+//    VGA (scan doubled RGB + sync + clock signals)
+//    LUMA/CHROMA (luma + chroma, luma needs voltage conv + DAC)
+//
+// LUMA/CHROMA can work simultaneously with any other video output
+// method since it works off of pixel index values coming straight
+// out of the pixel sequencer.  But this video output mode ignores
+// custom RGB palette registers. Instead it uses luma, phase,
+// amplitude for each of the 16 colors.
+
+// WITH_EXTENSIONS
+// ---------------
+// Enables extra registers. Required for the
+// following optional features:
+//    WITH_RAM
+//    CONFIGURABLE_LUMAS 
+//    CONFIGURABLE_RGB 
+//    HAVE_EEPROM
+//    HAVE_FLASH
+//    HIRES_MODES
+`define WITH_EXTENSIONS 1
+
+// WITH_RAM
+// --------
+// Will automatically enable WITH_EXTENSIONS if enabled.
+// Use block ram for video memory. This memory can be
+// accessed through ports A and B in the extra registers.
+`define WITH_RAM 1
+
+// WITH_64K
+// --------
+// Has no effect unless WITH_RAM is enabled.
+// Uncomment to use all block ram for video memory. This makes
+// some dual port ram use distributed mem rather than block
+// ram and will increase LUT usage drammatically.  This will
+// guarantee the core will NOT fit on an X4 or X9.  The most
+// we can get on X9 is 32k.
+// off: WITH_64K
+
+// TEST_PATTERN
+// ------------
+// This shows a test pattern with colors and some text.
+// Useful for testing video output from the device without
+// it being plugged into a C64. This will use approx 16k
+// of block ram for the pixel data.
+// off: TEST_PATTERN
+
+// WITH_DVI
+// --------
+// Uncomment to include TMDS outputs and DVI encoder for video
+// Enabling will automatically enable NEED_RGB.
+// off: WITH_DVI
+
+// GEN_LUMA_CHROMA
+// ---------------
+// Uncomment if we should generate luma and chroma signals.
+// off: GEN_LUMA_CHROMA
+
+// CONFIGURABLE_LUMAS
+// ------------------
+// Will automatically enable WITH_EXTENSIONS if enabled.
+// Uncomment to activate registers 0xa0-0xcf and 0x80,0x81 to
+// control luma(a#), phase(0xb#) and amplitudes(0xc#) for the 16
+// colors as well as blanking level (0x80) and burst amplitude (0x81).
+// off: CONFIGURABLE_LUMAS
+
+// CONFIGURABLE_RGB
+// ------------------
+// Will automatically enable WITH_EXTENSIONS if enabled.
+// Uncomment to activate registers 0x00-0x3f to control
+// 18-bit RGB values for the 16 colors.  If RGB is not
+// configurable, a single static palette is used.
+`define CONFIGURABLE_RGB 1
+
+// HAVE_EEPROM
+// ----------------
+// Will automatically enable WITH_EXTENSIONS if enabled.
+// Uncomment if board has EEPROM for persistence
+// via connected SPI bus.
+// off: HAVE_EEPROM
+
+// HAVE_FLASH
+// Will automatically enable WITH_EXTENSIONS if enabled.
+// Will automatically enable WITH_RAM also.
+// Uncomment if board has FLASH directly connected
+// to FPGA via SPI bus.
+// off: HAVE_FLASH
+
+// NEED_RGB
+// --------
+// Uncomment if RGB signals are needed internally for
+// VGA, DVI or external composite encoder.  This enables
+// hsync, vsync, active, red, green, blue but does not
+// require them to leave the device via any pins.
+`define NEED_RGB 1
+
+// GEN_RGB
+// -------
+// Uncomment if RGB signals are leaving the device via
+// pins (hsync,vsync,active,red,green,blue,clock). Setting
+// GEN_RGB will automatically set NEED_RGB.
+// off: GEN_RGB
+
+// HIRES_MODES
+// -----------
+// Will automatically enable WITH_EXTENSIONS if enabled.
+// Will automatically enable WITH_RAM also.
+// Uncomment to enable hires modes (including 80 column
+// mode).  X resolution will be confined to 1X unless
+// this is enabled.
+`define HIRES_MODES 1
+
+// HIRES_RESET
+// ----------------------
+// Has no effect unless HIRES_MODES is enabled.
+// Uncomment to reset the VIC if it is in hires mode
+// and the board detects the CPU reset line has gone
+// low. For this to work, the reset pin must be connected
+// to the CPU reset pin.  But since the reset pin is pulled
+// high there should be no issue with this enabled even if
+// there is no connection.
+`define HIRES_RESET 1
+
+// WITH_MATH
+// ---------
+// Will automatically enable WITH_EXTENSIONS if enabled.
+// Uncomment to enable 16-bit signed and unsigned
+// math operations on registers 0x2f-0x33.
+`define WITH_MATH 1
+
+// WITH_BLITTER
+// ---------
+// Adds the blitter operations.
+// Requires HIRES_MODES.
+`define WITH_BLITTER 1
+
+// WITH_CPU_COPROC
+// ---------------
+// Adds a 6502 co-processor that executes out of the 64K extended video RAM.
+// The core is Arlet Ottens' 6502 (hdl/cpu6502.v) and it shares video RAM
+// port A with the 6510/DMA/blitter under automatic arbitration, so the
+// legacy side always wins and no software cooperation is required.
+//
+// Controlled from the extra register overlay at 0x20-0x2b:
+//   0x20/0x21  start (reset) vector low/high
+//   0x22       control: b0 reset, b1 irq, b2 nmi, b3 hold
+//   0x23-0x29  read back A, X, Y, SP, P, PC
+//   0x2a       status
+//   0x2b       access rate divider
+//
+// Requires WITH_EXTENSIONS, WITH_RAM and WITH_64K. Cost is roughly 850 LUT4
+// and 140 FF, no additional block RAM. See doc/CPU_COPROCESSOR_FEASIBILITY.md.
+// off: WITH_CPU_COPROC
+
+// OUTPUT_DOT_CLOCK
+// ----------------------
+// Activate the dotclock generation hack which.
+// Mini(LH) boards: repurposes pin 3 that reaches
+// 74LS05 into a dot clock generator.
+// Large(LG) boards: activates the CLK pin on the
+// RGB header for the dot clock. 
+// This can be bodged down to pin 21 of the vic socket
+// and provide a dot clock that will reach pin 6 of the
+// cartridge port. DO NOT activate this for motherboards
+// that have not had their clock circuits disconnected.
+// i.e. 8701 removed.  
+// !!! THIS IS NOT A SUPPORTED FEATURE !!!
+// !!! USE AT YOUR OWN RISK !!!
+// off: OUTPUT_DOT_CLOCK
+
+`endif // config_vh_

@@ -1,0 +1,55 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2024.1 (lin64) Build 5076996 Wed May 22 18:36:09 MDT 2024
+| Date         : Sun Nov 29 11:59:09 2026
+| Host         : ece8cac38121 running 64-bit Ubuntu 22.04.5 LTS
+| Command      : report_utilization -hierarchical -hierarchical_depth 3 -file util_hier.rpt
+| Design       : vicii
+| Device       : xc7a50tfgg484-1
+| Speed File   : -1
+| Design State : Synthesized
+---------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++-----------------------------+-----------------------+------------+------------+---------+------+------+--------+--------+------------+
+|           Instance          |         Module        | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
++-----------------------------+-----------------------+------------+------------+---------+------+------+--------+--------+------------+
+| vicii                       |                 (top) |       5044 |       4651 |     334 |   59 | 3021 |     16 |      0 |          3 |
+|   (vicii)                   |                 (top) |         10 |          6 |       0 |    4 |   81 |      0 |      0 |          0 |
+|   vic_addressgen            |            addressgen |         23 |         21 |       0 |    2 |   71 |      0 |      0 |          0 |
+|   vic_border                |                border |          1 |          1 |       0 |    0 |    3 |      0 |      0 |          0 |
+|   vic_bus_access            |            bus_access |         49 |         37 |      12 |    0 |  102 |      0 |      0 |          0 |
+|   vic_cycles                |                cycles |        212 |        212 |       0 |    0 |   13 |      0 |      0 |          0 |
+|   vic_hires_addressgen      |      hires_addressgen |          1 |          1 |       0 |    0 |   32 |      0 |      0 |          0 |
+|   vic_hires_matrix          |          hires_matrix |         29 |         29 |       0 |    0 |   49 |      0 |      0 |          0 |
+|   vic_hires_pixel_sequencer | hires_pixel_sequencer |         93 |         76 |       0 |   17 |   86 |      0 |      0 |          0 |
+|   vic_lightpen              |              lightpen |          3 |          3 |       0 |    0 |   21 |      0 |      0 |          0 |
+|   vic_matrix                |                matrix |         19 |         19 |       0 |    0 |   24 |      0 |      0 |          0 |
+|   vic_pixel_sequencer       |       pixel_sequencer |         99 |         99 |       0 |    0 |  220 |      0 |      0 |          0 |
+|   vic_raster                |                raster |        206 |        206 |       0 |    0 |   66 |      0 |      0 |          0 |
+|   vic_registers             |             registers |       3096 |       3030 |      66 |    0 | 1530 |     16 |      0 |          3 |
+|     (vic_registers)         |             registers |       1679 |       1679 |       0 |    0 | 1114 |      0 |      0 |          3 |
+|     color_regs              |            COLOR_REGS |         86 |         38 |      48 |    0 |   42 |      0 |      0 |          0 |
+|     luma_regs               |             LUMA_REGS |         34 |         16 |      18 |    0 |   18 |      0 |      0 |          0 |
+|     s_divider               |                divide |        203 |        203 |       0 |    0 |  100 |      0 |      0 |          0 |
+|     u_divider               |              divide_1 |        131 |        131 |       0 |    0 |   84 |      0 |      0 |          0 |
+|     video_ram               |          videoram_cpu |        963 |        963 |       0 |    0 |  172 |     16 |      0 |          0 |
+|       (video_ram)           |          videoram_cpu |          5 |          5 |       0 |    0 |   29 |      0 |      0 |          0 |
+|       cpu_inst              |               cpu6502 |        539 |        539 |       0 |    0 |  143 |      0 |      0 |          0 |
+|       video_ram             |             VIDEO_RAM |        419 |        419 |       0 |    0 |    0 |     16 |      0 |          0 |
+|   vic_sprites               |               sprites |        798 |        762 |       0 |   36 |  659 |      0 |      0 |          0 |
+|   vic_vga_sync              |        hires_vga_sync |        405 |        149 |     256 |    0 |   64 |      0 |      0 |          0 |
+|     (vic_vga_sync)          |        hires_vga_sync |        123 |        123 |       0 |    0 |   56 |      0 |      0 |          0 |
+|     line_buf_0              |           linebuf_RAM |        143 |         15 |     128 |    0 |    4 |      0 |      0 |          0 |
+|     line_buf_1              |         linebuf_RAM_0 |        139 |         11 |     128 |    0 |    4 |      0 |      0 |          0 |
++-----------------------------+-----------------------+------------+------------+---------+------+------+--------+--------+------------+
+
+
