@@ -189,6 +189,11 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   Routed (run 46314753227, `c64uk-61486e4b16d2a740`): 24,246 LUT (74.4 %), 58 of 75 tiles, 32 DSP, WNS +0.082 ns.
   414f0a9 (Kawari v1.20, all extensions) after synthesis: 28,001 LUT (85.9 %), 75 of 75 tiles (63 RAMB36 + 24 RAMB18), 35 DSP;
   Kawari 4,708 LUT and 17 RAMB36 (its video RAM 16).
+- 2026-11-29: the first Kawari build: run 46316725561 (414f0a9) green end to end, bitstream `c64uk-65265df8364e202c`: 27,155 LUT
+  (83.3 %), 75 of 75 block RAM tiles, 35 DSP, WNS +0.075 ns; Kawari 4,620 LUT routed. `trx64uk.cor` pre-released as `uk-main-414f0a93`.
+  Not yet on the board. Room for block RAM without DDR2 (read 2026-11-29, Alex asked what could move to DDR2): the ROM block holds 32 KB
+  for 20 KB (2 tiles), Kawari's COLOR_REGS sits on a RAMB36 (1 tile), the overlay's screen and colour RAM could fetch lines from DDR2
+  like `pix_layer` (~1.5 tiles); C64 RAM, ROMs (the turbo reads both every clk2x edge) and Kawari's video RAM cannot.
 - 2026-11-29: K1.4, U25 A and B in one step (D11): `cores/icepi/vicii-kawari/hdl` is Kawari v1.20 (64bd988) with m1nl's icepi-zero
   commits dbdc3d9..0ca04f4 and our patches 0019-0023 (`vicii-kawari/patches-v1.20/`, every conflict and its resolution in
   `vicii-kawari/PORT.md`); our class of edits: `snap_ok` and `sprite_quiet` dropped (D8), `pix_*`, `fw_*` (turbo) and `sb_regs` (the turbo's
