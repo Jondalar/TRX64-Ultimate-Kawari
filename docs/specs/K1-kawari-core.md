@@ -49,7 +49,8 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   - The builder: its served repositories are the `ROWS` table of `pull/config.py` in `TREX/trx64mc-builder`; the `fw` row (TRX64-Ultimate) is
     fixed to the lane `bits:c64_basic`, one entry `^c64u-[0-9a-f]{16}$`, the key code `pull/keycode-fw.txt`, the command
     `ci/bitstream.sh c64u`. This repository needs its own row (lane `bits:c64_kawari`, entry pattern, key code file, prefix, workflow path) and
-    the builder's `SOURCES`: a change in MultiCore's builder repository, so MultiCore's, after Alex's go.
+    the builder's `SOURCES`: a change in MultiCore's builder repository, so MultiCore's, after Alex's go. **Waits** (Alex, 2026-11-29, on
+    whether to ask MultiCore now: "Aktuell nein bitte. Warte einfach. Das läuft nicht weg.").
   - Alex's credentials: the `trx64-builder` App installed on this repository, the builder's `SRC_API_TOKEN` extended to it.
   - The builds repository stays `Jondalar/trx64mc-builds` (a separate one would be Alex's call); the tag prefix: no register exists, `fw-` is
     TRX64-Ultimate's; proposed `uk-` (MultiCore to avoid `uk-*` branch names there).
