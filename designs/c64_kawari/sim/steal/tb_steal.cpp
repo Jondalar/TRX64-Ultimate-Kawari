@@ -157,7 +157,7 @@ static void init()
     top->cart_type = 0; top->cart_kill_tgl = 0; top->cart_force_tgl = 0;
     top->cart_ack_tgl = 0; top->cart_fill_be = 0;
     top->dma_req = 0; top->dma_addr = 0; top->dma_we = 0; top->dma_wdata = 0; top->ultimax = 0;
-    top->dbg_rom = 0; top->sb_addr = 0; top->cap_every = 0;
+    top->dbg_rom = 0;
     top->cram_addr = 0; top->cram_we = 0; top->cram_wdata = 0;
     for (int i = 0; i < 64; i++) tick();
     top->rst = 0; top->snd_rst = 0;

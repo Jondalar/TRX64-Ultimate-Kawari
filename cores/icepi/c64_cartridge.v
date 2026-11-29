@@ -144,27 +144,7 @@ module c64_cartridge (
   output wire        ram_select,
 
   // the banking registers for the state bus (c64_core.v): {reg_1, reg_0}
-  output wire [15:0] st_bank,
-
-  // a side-effect-free look (TRX64 freeze session, T12 §11 Q2): what a read
-  // of pk_addr with the select pk_roml/pk_romh/pk_io1/pk_io2 (1 = selected)
-  // would return now, from the registers as they are: an IO register value
-  // (pk_io_sel; the EEPROM's DO bit for an IO area read as DEV, the other
-  // bits 0), or the image / RAM address (the AMD responder's status and ID
-  // modes are not shown: the array is). The same descriptor decode as a bus
-  // access; an area the descriptor leaves open selects nothing
-  input  wire [15:0] pk_addr,
-  input  wire        pk_roml,
-  input  wire        pk_romh,
-  input  wire        pk_io1,
-  input  wire        pk_io2,
-  output wire        pk_io_sel,
-  output wire  [7:0] pk_io_dout,
-  output wire  [7:0] pk_io_mask,  // the bits of pk_io_dout the cartridge drives (U13; dout_mask for pk_addr)
-  output wire        pk_rom_sel,
-  output wire [22:0] pk_rom_addr,
-  output wire        pk_ram_sel,
-  output wire [14:0] pk_ram_addr
+  output wire [15:0] st_bank
 );
 
 // byte n of the descriptor (the descriptor is an argument, so that a simulator
@@ -423,23 +403,6 @@ assign flash_evt_0 = {flash_evt_addr[22:21], flash_evt_cmd, flash_evt_chip, flas
 wire flash_override = flash_cs && flash_override_i;
 wire io_select      = !ar_enable && io_serve;
 
-// the look (above): the same decode for pk_addr
-wire        ar_pk_io_sel, ar_pk_rom_sel, ar_pk_ram_sel;
-wire [16:0] ar_pk_rom_addr;
-wire [14:0] ar_pk_ram_addr;
-wire  [7:0] ar_pk_io_dout;
-wire [1:0] pk_io_rd = pk_io1 ? io[1:0] : pk_io2 ? io[3:2] : 2'd0;
-wire       pk_rd2_hit = ext[0] && pk_io1 && ((pk_addr[7:0] ^ db(desc, 40)) & db(desc, 41)) == 8'd0;
-assign pk_io_sel   = ar_enable ? ar_pk_io_sel : (pk_rd2_hit || pk_io_rd == 2'd1 || (pk_io_rd == 2'd3 && ee_cs));
-assign pk_io_dout  = ar_enable ? ar_pk_io_dout :
-                     pk_rd2_hit ? reg_2 :
-                     pk_io_rd == 2'd3 ? (ee_dout ? do_bit : 8'd0) : !pk_addr[0] ? reg_0 : reg_1;
-assign pk_io_mask  = (!ar_enable && !pk_rd2_hit && pk_io_rd == 2'd3) ? do_bit : 8'hFF;
-assign pk_rom_sel  = ar_enable ? ar_pk_rom_sel : (pk_romh || pk_roml);
-assign pk_rom_addr = ar_enable ? {6'b0, ar_pk_rom_addr} : {bank, pk_romh && lay[0], pk_addr[12:0]};
-assign pk_ram_sel  = ar_enable ? ar_pk_ram_sel : pk_io_rd == 2'd2;
-assign pk_ram_addr = ar_enable ? ar_pk_ram_addr : {6'b0, !pk_io2, pk_addr[7:0]};  // IO2 at 0, IO1 at 0x100
-
 assign dout = ar_enable  ? ar_dout  :
               io_select  ? io_dout  :
               flash_override ? flash_dout :
@@ -500,19 +463,7 @@ c64_action_replay c64_action_replay_0 (
   .ram_addr(ar_ram_addr),
   .ram_we(ar_ram_we),
   .ram_dout(ram_dout),
-  .ram_select(ar_ram_select),
-
-  .pk_addr(pk_addr),
-  .pk_roml(pk_roml),
-  .pk_romh(pk_romh),
-  .pk_io1(pk_io1),
-  .pk_io2(pk_io2),
-  .pk_io_sel(ar_pk_io_sel),
-  .pk_io_dout(ar_pk_io_dout),
-  .pk_rom_sel(ar_pk_rom_sel),
-  .pk_rom_addr(ar_pk_rom_addr),
-  .pk_ram_sel(ar_pk_ram_sel),
-  .pk_ram_addr(ar_pk_ram_addr)
+  .ram_select(ar_ram_select)
 );
 
 endmodule
@@ -552,20 +503,7 @@ module c64_action_replay (
   output wire [14:0] ram_addr,
   output wire        ram_we,
   input  wire [7:0]  ram_dout,
-  output wire        ram_select,
-
-  // a side-effect-free look (c64_cartridge's pk_*): the decode below for pk_addr
-  input  wire [15:0] pk_addr,
-  input  wire        pk_roml,
-  input  wire        pk_romh,
-  input  wire        pk_io1,
-  input  wire        pk_io2,
-  output wire        pk_io_sel,
-  output wire  [7:0] pk_io_dout,
-  output wire        pk_rom_sel,
-  output wire [16:0] pk_rom_addr,
-  output wire        pk_ram_sel,
-  output wire [14:0] pk_ram_addr
+  output wire        ram_select
 );
 
 wire reset_n;
@@ -725,24 +663,6 @@ assign dout = io_select  ? io_dout  :  // $DE00 / $DE01 read
 
 assign game  = pla_oe ? o3 : 1'b1;
 assign exrom = pla_oe ? o4 : 1'b1;
-
-// the look: the same decode for pk_addr, no register written
-wire pk_o1, pk_o2;
-c64_action_replay_pla u3_pla_pk (
-  .addr({reset_n && u6b_qn, pk_addr[14], pk_addr[15], pk_addr[13], (!pk_io2 || u4b_q[6]) && !pk_io1,
-         u4a_q[0], u4a_q[1], u4a_q[5]}),
-  .o1(pk_o1),
-  .o2(pk_o2),
-  .o3(),
-  .o4()
-);
-assign pk_io_sel   = pk_io1 && !u4a_q[2] && pk_addr[7:1] == 7'b0;
-assign pk_io_dout  = io_dout;
-assign pk_ram_sel  = (pla_oe ? !pk_o2 : 1'b0) && !pk_io_sel;
-assign pk_rom_sel  = (pla_oe ? !pk_o1 : 1'b0) &&
-                     (pk_romh || pk_roml || (pk_io2 && !u4b_q[6]) || pk_io1) && !pk_io_sel;
-assign pk_rom_addr = {u4a_q[7], u4a_q[4:3], 1'b0, pk_addr[12:0]};
-assign pk_ram_addr = {u4b_q[1] ? u4a_q[4:3] : 2'b00, pk_addr[12:0]};
 
 always @(posedge clk) begin
   if (reset || !enable)

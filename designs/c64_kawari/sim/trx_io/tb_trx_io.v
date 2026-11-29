@@ -4,8 +4,9 @@
 // them, driven as ultimate_sys drives it (one byte access at a time, the
 // next after the ack). Checks: page 0 below 0x100 answers in one clock, the
 // pages in the C64 clock over the handshake; 32-bit registers commit on byte
-// 3 and latch on byte 0; SB_DATA reads the state bus word and increments
-// SB_ADDR; the stop and capture toggles set IRQ_CAUSE b0/b3 and the line.
+// 3 and latch on byte 0, also with two masters' bytes interleaved; the stop
+// toggle sets IRQ_CAUSE b0 and the line; the pages and registers of the
+// state bus, the capture and the engine (K1 D8) read 0.
 `timescale 1ns / 1ps
 module tb_trx_io;
     reg cpu_clk = 0, sys_clk = 0;
@@ -20,7 +21,7 @@ module tb_trx_io;
     wire        rq_tgl, rq_we, rs_tgl;
     wire [15:0] rq_addr;
     wire  [7:0] rq_wdata, rs_rdata;
-    reg         stop_tgl = 0, cap_tgl = 0;
+    reg         stop_tgl = 0;
     wire  [1:0] rom_sel;
     reg         evt_tgl = 1'b0;
     reg  [33:0] evt_word = 34'd0;
@@ -28,7 +29,7 @@ module tb_trx_io;
     trx_io tio (
         .clk(cpu_clk), .we(we), .re(re), .addr(addr), .wdata(wdata), .rdata(rdata), .ack(ack), .irq(irq),
         .rq_tgl(rq_tgl), .rq_addr(rq_addr), .rq_we(rq_we), .rq_wdata(rq_wdata),
-        .rs_tgl(rs_tgl), .rs_rdata(rs_rdata), .stop_tgl(stop_tgl), .cap_tgl(cap_tgl), .eng_tgl(1'b0), .gap_tgl(1'b0),
+        .rs_tgl(rs_tgl), .rs_rdata(rs_rdata), .stop_tgl(stop_tgl),
         .fl_enable(), .fl_magic1(), .fl_magic2(), .fl_mask(), .fl_id(),
         .evt_tgl(evt_tgl), .evt_word(evt_word), .fl_ack_tgl(), .inval_tgl(), .rom_sel(rom_sel), .ee_tgl(1'b0),
         .ee_addr(), .ee_we(), .ee_wdata(), .ee_rdata(8'd0),
@@ -36,24 +37,16 @@ module tb_trx_io;
         .build(32'h6A1B2C3D), .ddr_cal(64'hCAFE0123_C0FFEE45)
     );
 
-    // the state bus: word = {sb_addr, 20'hABCDE}, two clocks after the address
-    wire [11:0] sb_addr;
-    reg  [11:0] sb_q1 = 0;
-    reg  [31:0] sb_rdata = 0;
-    always @(posedge sys_clk) begin sb_q1 <= sb_addr; sb_rdata <= {sb_q1, 20'hABCDE}; end
     wire gate_frz;
-    wire [7:0] cap_every;
     wire [15:0] tx_view;
     trx_sys tsys (
         .clk(sys_clk),
         .rq_tgl(rq_tgl), .rq_addr(rq_addr), .rq_we(rq_we), .rq_wdata(rq_wdata),
         .rs_tgl(rs_tgl), .rs_rdata(rs_rdata),
-        .j_re(1'b0), .j_we(1'b0), .j_addr(12'd0), .j_wdata(32'd0), .j_rdata(), .j_rvalid(),
-        .gate_frz(gate_frz), .cap_every(cap_every),
-        .p2_we(), .p2_re(), .p2_addr(), .p2_wdata(), .p2_rdata(32'd0),
-        .seq_sb_req(1'b0), .seq_sb_addr(12'd0), .seq_sb_gnt(),
-        .sb_addr(sb_addr), .sb_rdata(sb_rdata),
-        .sb_frozen(1'b1), .halted(1'b1), .cap_gen(16'h1234), .cap_nosnap(16'h0005),
+        .gate_frz(gate_frz),
+        .turbo_stat(32'h8A5A0D07), .turbo_w1(32'h12345678), .turbo_w2(32'h0009ABCD), .turbo_ran_clr(),
+        .slot_wr_en(), .slot_status(32'h80000000), .slot_cnt0(32'd0), .slot_cnt1(32'd0), .slot_last(32'd0),
+        .gate_shut(1'b1), .halted(1'b1),
         .tx_view(tx_view)
     );
 
@@ -89,47 +82,47 @@ module tb_trx_io;
     endtask
 
 
-    // Two masters' 32-bit accesses interleaved byte by byte (a firmware task and the ring poll, a task
-    // and an app): each reads or writes its own registers. A, reads DDR_CAL0 (0xC0FFEE45), writes CAP_CTRL
-    // (byte 0 below 0x80); B reads DDR_CAL1 (0xCAFE0123), writes RESUME_PHASE (byte 0 from 0x80). A torn read gives
-    // the other register's bytes 1-3, a torn write the other's bytes 0-2.
+    // Two masters' 32-bit accesses interleaved byte by byte (two firmware tasks, a task and an app): each
+    // reads or writes its own registers. A reads DDR_CAL0 (0xC0FFEE45), writes TX_VIEW (bytes 2, 1 = 0x22,
+    // 0x33, byte 0 below 0x80); B reads DDR_CAL1 (0xCAFE0123), writes GATE_CTRL (bytes 2, 1 = 0x44, 0x55,
+    // byte 0 from 0x80). A torn read gives the other register's bytes 1-3, a torn write the other's bytes
+    // 0-2. GATE_CTRL keeps b0 only, so the word trx_sys commits is checked (its op_wd), every commit.
     integer ia, ib, na, nb, step, ma, mb, torn_r, torn_w, seed, ev_a, ev_b;
     reg [31:0] va, vb, ra, rb;
-    reg [7:0] pcap = 8'h00;
-    reg [19:0] pphase = 20'd0;
-    always @(posedge sys_clk) begin
-        if (cap_every != pcap) begin
-            pcap <= cap_every;
-            if (cap_every >= 8'h80) begin torn_w = torn_w + 1; $display("torn write of CAP_CTRL: %02X", cap_every); end
-            ev_a = ev_a + 1;
+    reg il = 1'b0;                          // the interleave runs
+    always @(posedge sys_clk)
+        if (il && tsys.ost == tsys.O_RUN && tsys.op_we) begin
+            if (tsys.op_a == 14'h140A) begin
+                if (tsys.op_wd[23:8] != 16'h2233 || tsys.op_wd[7]) begin torn_w = torn_w + 1; $display("torn write of TX_VIEW: %08X", tsys.op_wd); end
+                ev_a = ev_a + 1;
+            end
+            if (tsys.op_a == 14'h0040) begin
+                if (tsys.op_wd[23:8] != 16'h4455 || !tsys.op_wd[7]) begin torn_w = torn_w + 1; $display("torn write of GATE_CTRL: %08X", tsys.op_wd); end
+                ev_b = ev_b + 1;
+            end
         end
-        if (tsys.resume_phase != pphase) begin
-            pphase <= tsys.resume_phase;
-            if (!tsys.resume_phase[7]) begin torn_w = torn_w + 1; $display("torn write of RESUME_PHASE: %05X", tsys.resume_phase); end
-            ev_b = ev_b + 1;
-        end
-    end
     task interleave(input integer rounds);
         integer r;
         begin
-            ia = 4; ib = 4; ma = 0; mb = 0; torn_r = 0; torn_w = 0; ev_a = 0; ev_b = 0;
+            ia = 4; ib = 4; ma = 0; mb = 0; torn_r = 0; torn_w = 0; ev_a = 0; ev_b = 0; il = 1'b1;
             for (r = 0; r < rounds * 8; r = r + 1) begin
                 step = $random(seed);
                 if (ia == 4) begin ma = $random(seed) & 1; ia = 0; ra = 0; va = {8'h11, 8'h22, 8'h33, 8'h00} | (($random(seed) & 8'h7F)); end
-                if (ib == 4) begin mb = $random(seed) & 1; ib = 0; rb = 0; vb = {8'h00, 8'h44, 8'h55, 8'h80 | (8'h7F & $random(seed))}; end
+                if (ib == 4) begin mb = $random(seed) & 1; ib = 0; rb = 0; vb = {8'h00, 8'h44, 8'h55, 8'h80} | ($random(seed) & 8'h7F); end
                 if (step[0]) begin                    // A's next byte
-                    if (ma) access(1, 17'h00104 + ia, va[8 * ia +: 8], q);
+                    if (ma) access(1, 17'h05028 + ia, va[8 * ia +: 8], q);
                     else begin access(0, 17'h00020 + ia, 0, q); ra[8 * ia +: 8] = q; end
                     ia = ia + 1;
                     if (ia == 4 && !ma && ra != 32'hC0FFEE45) begin torn_r = torn_r + 1; $display("torn read A: %08X", ra); end
                 end else begin                        // B's
-                    if (mb) access(1, 17'h00110 + ib, vb[8 * ib +: 8], q);
+                    if (mb) access(1, 17'h00100 + ib, vb[8 * ib +: 8], q);
                     else begin access(0, 17'h00024 + ib, 0, q); rb[8 * ib +: 8] = q; end
                     ib = ib + 1;
                     if (ib == 4 && !mb && rb != 32'hCAFE0123) begin torn_r = torn_r + 1; $display("torn read B: %08X", rb); end
                 end
             end
             repeat (40) @(posedge cpu_clk);
+            il = 1'b0;
         end
     endtask
 
@@ -139,9 +132,11 @@ module tb_trx_io;
         $display("ID %08X (%0d clocks for its last byte)", v, clocks);
         check(v == 32'h32585254 && clocks == 1, "ID, one clock");
         access(0, 17'h00004, 0, q);
-        check(q == 8'hFF, "CAPS");
+        check(q == 8'hF1, "CAPS 0xF1: no state bus, engine, debug page");
         access(0, 17'h00005, 0, q);
-        check(q == 8'hF7, "CAPS2: F4 after F3, BUILD, CPU write path, lens unit, APPLY, trace former; b3 (freeze session) is gone, b6 = turbo");
+        check(q == 8'h42, "CAPS2 0x42: BUILD and turbo only");
+        access(0, 17'h00006, 0, q);
+        check(q[1] == 1'b0, "CAPS3 b1: no I/O look");
         rd32(17'h00008, v);
         $display("BUILD %08X", v);
         check(v == 32'h6A1B2C3D, "BUILD: the USR_ACCESS stamp");
@@ -160,8 +155,19 @@ module tb_trx_io;
         check(gate_frz == 1, "GATE_CTRL b0 not set by the byte 3 commit");
         rd32(17'h00100, v);
         check(v == 32'h00000301, "GATE_CTRL read back");
-        rd32(17'h00108, v);
-        check(v == 32'h00051234, "CAP_STAT");
+        // the capture registers are gone (K1 D8): 0x104-0x13F read 0
+        v = 0;
+        for (i = 0; i < 15; i = i + 1) begin rd32(17'h00104 + 4 * i, w); v = v | w; if (w) $display("%03X: %08X", 17'h104 + 4 * i, w); end
+        check(v == 32'd0, "0x104-0x13F (CAP_CTRL etc.) read 0");
+        // T29: the turbo's status words through page 0
+        rd32(17'h00140, v); check(v == 32'h8A5A0D07, "TURBO_STAT");
+        rd32(17'h00148, v); check(v == 32'h12345678, "TURBO_W1");
+        rd32(17'h0014C, v); check(v == 32'h0009ABCD, "TURBO_W2");
+        // T16: page 7, SLOT_CTRL b1 read back, SLOT_STATUS
+        wr32(17'h07000, 32'h000000FF);
+        rd32(17'h07000, v); check(v == 32'h00000002, "SLOT_CTRL: b1 only");
+        wr32(17'h07000, 32'h00000000);
+        rd32(17'h07004, v); check(v == 32'h80000000, "SLOT_STATUS");
         // the freeze session registers are gone (SLIM D1, D3): they read 0 and ignore writes
         v = 0;
         for (i = 0; i < 8; i = i + 1) begin rd32(17'h05000 + 4 * i, w); v = v | w; end
@@ -177,17 +183,13 @@ module tb_trx_io;
         wr32(17'h05028, 32'h0000A5C3);
         rd32(17'h05028, v);
         check(v == 32'h0000A5C3 && tx_view == 16'hA5C3, "TX_VIEW read back and out");
-        // the state bus
+        // the state bus page (1) and the engine and debug pages (2, 3) are gone: they read 0, one clock
         wr32(17'h01000, 32'h00000103);
-        rd32(17'h01004, v);
-        $display("SB_DATA at 103: %08X (%0d clocks for byte 3)", v, clocks);
-        check(v == {12'h103, 20'hABCDE}, "SB_DATA");
-        rd32(17'h01004, v);
-        check(v == {12'h104, 20'hABCDE}, "SB_DATA after the increment");
-        rd32(17'h01000, v);
-        check(v == 32'h105, "SB_ADDR");
+        v = 0;
+        for (i = 1; i < 4; i = i + 1) begin rd32(17'h00000 + 17'h1000 * i, w); v = v | w; rd32(17'h00004 + 17'h1000 * i, w); v = v | w; end
+        check(v == 32'd0 && clocks == 1, "pages 1-3 read 0");
         // interrupt causes
-        wr32(17'h00010, 32'h00000009);          // IRQ_EN b0, b3
+        wr32(17'h00010, 32'h0000000F);          // IRQ_EN b0-b3: b1-b3 have no source any more
         repeat (5) @(posedge cpu_clk);
         check(irq == 0, "irq without a cause");
         stop_tgl = 1;
@@ -197,10 +199,9 @@ module tb_trx_io;
         access(1, 17'h00014, 8'h01, q);
         repeat (5) @(posedge cpu_clk);
         check(irq == 0, "W1C");
-        cap_tgl = 1;
         repeat (40) @(posedge cpu_clk);
         access(0, 17'h00014, 0, q);
-        check(q == 8'h08 && irq == 1, "capture cause");
+        check(q == 8'h00 && irq == 0, "no cause in b1-b3");
         // T60: ROM_SEL (page 4, 0x030): 0 at reset, 2 bits, read back, out to cart_fill
         access(0, 17'h04030, 0, q);
         check(q == 8'h00 && rom_sel == 2'd0, "ROM_SEL reset value 0");
@@ -222,7 +223,7 @@ module tb_trx_io;
         access(0, 17'h04024, 0, q); check(q == 8'h02, "EVT_HI: address 22:21");
         seed = 12345;
         interleave(2000);
-        $display("interleaved: %0d torn reads, %0d torn writes (%0d CAP_CTRL, %0d RESUME_PHASE commits)", torn_r, torn_w, ev_a, ev_b);
+        $display("interleaved: %0d torn reads, %0d torn writes (%0d TX_VIEW, %0d GATE_CTRL commits)", torn_r, torn_w, ev_a, ev_b);
         check(torn_r == 0 && torn_w == 0, "interleaved 32-bit accesses of two masters");
         check(ev_a > 100 && ev_b > 100, "interleave exercised the writes");
         if (fails == 0) $display("PASS"); else $display("%0d FAILED", fails);

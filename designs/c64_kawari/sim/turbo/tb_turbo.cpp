@@ -13,13 +13,12 @@
 //   cfg <en> <prefer>       the app's setting + strobe (page "011" 0x02, 0x2D, 0x2E)
 //   halt | go               halt_req (pauses the machine through the gate), release
 //   stat                    turbo_stat, turbo_on, cycles
+//   words                   turbo_w1, turbo_w2 (TURBO_W1/W2 of trx_sys page 0)
 //   cycles                  C64 cycles since the start of the run
 //   until <addr> <val> <max>   run until the byte equals val (prints the cycles used)
 //   grab <file> [lines]     the VIC pixel stream of the next frame: x y colour per line
 //   vmode <n>               System Mode request (vmode input; the mode_ctl.v handshake is not modelled)
 //   irqcnt                  CIA/VIC independent; print the core's raw time base values
-//   dbgreg <addr>           trx_dbg register read (page 3 words), e.g. 0x402
-//   dbgwr <addr> <val>
 //   reu <0|1>               the REU on or off ($DF00-$DFFF is the REU's with it on)
 //   trace on|off            (trace build) VCD
 // Everything printed starts with "> " so run.py can find it.
@@ -100,7 +99,7 @@ static void init()
     top->cart_fill_be = 0; top->cart_fill_addr = 0; top->cart_fill_data = 0;
     top->dma_req = 0; top->dma_addr = 0; top->dma_we = 0; top->dma_wdata = 0; top->ultimax = 0;
     top->iec_atn_i = 1; top->iec_clk_i = 1; top->iec_data_i = 1;
-    top->halt_req = 0; top->sb_we = 0; top->sb_ldreq = 0; top->sb_addr = 0; top->sb_waddr = 0; top->sb_wdata = 0; top->sb_ldmask = 0;
+    top->halt_req = 0;
     top->turbo_en = 0; top->turbo_prefer = 0x80; top->turbo_upd_tgl = 0; top->turbo_ran_clr = 0;
     for (int i = 0; i < 64; i++) tick();
     top->rst = 0; top->snd_rst = 0;
@@ -217,6 +216,7 @@ int main(int argc, char **argv)
             printf("> stat %08X on=%d cycles=%llu halted_clk=%llu\n", top->turbo_stat, top->turbo_on,
                    (unsigned long long)(clocks / 32), (unsigned long long)halted_clocks);
         }
+        else if (cmd == "words") { printf("> words %08X %08X\n", top->turbo_w1, top->turbo_w2); }
         else if (cmd == "cycles") { printf("> cycles %llu\n", (unsigned long long)(clocks / 32)); }
         else if (cmd == "until") {
             unsigned a, v; uint64_t mx; is >> std::hex >> a >> v >> std::dec >> mx;
@@ -245,11 +245,6 @@ int main(int argc, char **argv)
             printf("> grab done\n");
         }
         else if (cmd == "vmode") { int m; is >> m; top->vmode = m; }
-        else if (cmd == "dbgreg") {
-            unsigned a; is >> std::hex >> a;
-            top->dr_addr = 0x400 | (a & 0x3FF); top->dr_re = 1; tick(); tick(); top->dr_re = 0;
-            printf("> dbgreg %03X = %08X\n", a, top->dr_rdata);
-        }
         else if (cmd == "trace") {
 #ifdef TRACE
             std::string m; is >> m; tracing = m == "on";
@@ -281,16 +276,6 @@ int main(int argc, char **argv)
                    r->c64_core__DOT__c64__DOT__cpu_pc, r->c64_core__DOT__c64__DOT__run2);
 #endif
         }
-        else if (cmd == "sbr") {
-            unsigned a; is >> std::hex >> a;
-            top->sb_addr = a; for (int i = 0; i < 4; i++) tick();
-            printf("> sbr %03X = %08X\n", a, top->sb_rdata);
-        }
-        else if (cmd == "sbw") {
-            unsigned a, v; is >> std::hex >> a >> v;
-            top->sb_waddr = a; top->sb_wdata = v; top->sb_we = 1; tick(); tick(); top->sb_we = 0; tick();
-        }
-        else if (cmd == "sbld") { unsigned m; is >> std::hex >> m; top->sb_ldmask = m; top->sb_ldreq = 1; tick(); tick(); top->sb_ldreq = 0; }
         else if (cmd == "reset") { top->cpu_reset_req = 1; for (int i = 0; i < 200; i++) tick(); top->cpu_reset_req = 0; }
         else if (cmd == "pause") { int v; is >> v; top->cpu_pause_req = v; }
         else if (cmd == "reu") { int v; is >> v; top->reu_en = v; }

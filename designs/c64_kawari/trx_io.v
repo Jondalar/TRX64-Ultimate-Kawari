@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Our IO block for the app (docs/specs/ARCH-lean-state-access.md §10):
 // 0x101A0000-0x101AFFFF in 4 KB pages, plus Gideon's GMod2 EEPROM window
-// 0x1004C000. Pages built so far: 0 (ID, interrupt; from offset 0x100 the
-// gate and capture control), 1 (state bus), 2 (engine, trx_engine.v), 4
-// (cartridge, ARCH §7.4), 3 (debug, trx_dbg.v / drv_dbg.v), 5
-// (lens unit, text layer view), 6 (video, ARCH §7.5: pix_layer.v, which has the page's
-// map) and 7 (expansion port, T16 §13.7, trx_sys.v); the others read 0. In
-// the app's clock; pages 1, 2, 3, 5 and 7 and
-// page 0 from 0x100 live in the C64's clock (trx_sys.v, which has their map):
+// 0x1004C000. Pages built: 0 (ID, interrupt; from offset 0x100 the gate and
+// the turbo's status), 4 (cartridge, ARCH §7.4), 5 (text layer view), 6 (video,
+// ARCH §7.5: pix_layer.v, which has the page's map), 7 (expansion port, T16
+// §13.7, trx_sys.v) and 8 (sampler); the others read 0. In the app's clock;
+// pages 5 and 7 and page 0 from 0x100 live in the C64's clock (trx_sys.v, which has their map):
 // their byte accesses go there over a toggle handshake and ack when the
 // answer is back (some 10 clocks of this one), the others ack one clock after
 // the address.
@@ -24,27 +22,18 @@
 // (offsets inside the page are ours, ARCH leaves them open; page 8 is the sampler's, below):
 //   page 0  0x101A0000
 //     000-003  ID         R    "TRX2"
-//     004      CAPS       R    b0 page 0 gate/capture control, b1 page 1 (state
-//                              bus), b2 page 2 (engine, frame ring), b3 page 3
-//                              (debug, trx_dbg.v / drv_dbg.v), b4 page 4
-//                              (cartridge), b5 page 5 (lens unit, TX_VIEW; the
-//                              freeze session of T12 is gone, SLIM), b6 page 6 (video), b7 the pixel layer
-//                              is RGB565 (PX_CTRL format 1, PX_KEY)
-//     005      CAPS2      R    b0 the drain writes stream 2's F4 only after a
-//                              frame's F3 marker (older bitstreams read 0: an
-//                              F4 also after a block record with $F3 on top),
-//                              b1 BUILD is there; b2 the CPU write path (T21 §5.1.1: state bus
-//                              chip 1 w4/w5 the registers after the pending update, page 3 IPC_SET);
-//                              b3 read 0 (was: the freeze session with commit list, SLIM D1;
-//                              TX_CTRL b31:24 = 2 says the text layer takes TX_VIEW instead);
-//                              b4 the lens unit (page 5 LK_REQ/LK_RES,
-//                              T21 §3.4.1); b5 the engine's APPLY (page 2 AP_*, T20 §17.3);
-//                              b6 the turbo engine (T29): TURBO_STAT and its registers on
-//                              page 0 from 0x140;
-//                              b7 the trace former (page 2 LOG_CTRL b4/b9, LOG_CNT[3], T21 §4.11.1)
+//     004      CAPS       R    0xF1: b0 page 0 gate control (GATE_CTRL), b4 page 4
+//                              (cartridge), b5 page 5 (TX_VIEW), b6 page 6 (video), b7 the
+//                              pixel layer is RGB565 (PX_CTRL format 1, PX_KEY); b1 (state
+//                              bus), b2 (engine, frame ring), b3 (debug) read 0: this
+//                              bitstream has none of them (K1 D8)
+//     005      CAPS2      R    0x42: b1 BUILD is there, b6 the turbo engine (T29): TURBO_STAT
+//                              and its registers on page 0 from 0x140; b0 (the ring's F4
+//                              order), b2 (the CPU write path), b3, b4 (the lens unit),
+//                              b5 (the engine's APPLY), b7 (the trace former) read 0
 //     006      CAPS3      R    b0 the SID is the 8-SID reDIP with the reSID8 filter control below
-//                              (T25.5; bitstreams without it read 0, Gideon's too), b1 the lens unit's
-//                              look classes 2/3 cover the whole I/O page by address (U13)
+//                              (T25.5; bitstreams without it read 0, Gideon's too); b1 (the lens
+//                              unit's I/O look) reads 0
 //     008-00B  BUILD      R    the bitstream's build stamp (USR_ACCESSE2, Vivado
 //                              BITSTREAM.CONFIG.USR_ACCESS TIMESTAMP); the boot
 //                              ROM compares it with the AXSS write of the
@@ -58,11 +47,9 @@
 //                              Final once DDR_CAL0 bit 29 is set (the boot ROM has waited for
 //                              DDR2 before any app code runs); read the bytes of one word in a row
 //     010      IRQ_EN     RW   cause bits below
-//     014      IRQ_CAUSE  R/W1C b0 the machine stopped, b1 an engine job is done,
-//                              b2 the log lost records, b3 a capture loaded the
-//                              shadows (frame or stop), b4 flash operation
+//     014      IRQ_CAUSE  R/W1C b0 the machine stopped, b4 flash operation
 //                              pending, b5 EEPROM written, b6 video frame
-//                              start (vsync), b7 page flip done
+//                              start (vsync), b7 page flip done; b1-b3 read 0
 //     040-04B  RS8       RW   reSID8 filter control (T25.5, 8-SID reDIP only), engine 1 at 040/042/044-047, engine 2 at
 //                              041/043/048-04B: 040/041 filter source b1:0 (0 the chip model's own, 1 own 6581 curve,
 //                              2 own 8580, 3 reserved: acts as 2; no loadable table), 042/043 b0 resonance Auto, b1 digis Auto,
@@ -127,9 +114,6 @@ module trx_io (
     input  wire        rs_tgl,
     input  wire  [7:0] rs_rdata,
     input  wire        stop_tgl,        // the machine stopped (C64 clock)
-    input  wire        cap_tgl,         // a capture (C64 clock)
-    input  wire        eng_tgl,         // an engine job is done (C64 clock)
-    input  wire        gap_tgl,         // the log lost records (C64 clock)
 
     // page 8 (0x10048000-0x100480FF, the sampler's bytes, T25.6; also 0x101A8000): trx_sampler.v in the C64's
     // clock: one toggle per byte access, address and data held, the answer toggles back with the read data
@@ -189,22 +173,17 @@ module trx_io (
                       rs8_auto[1], rs8_auto[0], rs8_fcsel[1], rs8_fcsel[0]};
 
     (* ASYNC_REG = "TRUE" *) reg [2:0] evt_s = 3'b000, ee_s = 3'b000;
-    (* ASYNC_REG = "TRUE" *) reg [2:0] rs_s = 3'b000, stop_s = 3'b000, cap_s = 3'b000;
-    (* ASYNC_REG = "TRUE" *) reg [2:0] eng_s = 3'b000, gap_s = 3'b000;
+    (* ASYNC_REG = "TRUE" *) reg [2:0] rs_s = 3'b000, stop_s = 3'b000;
     always @(posedge clk) begin
         evt_s  <= {evt_s[1:0], evt_tgl};
         ee_s   <= {ee_s[1:0], ee_tgl};
         rs_s   <= {rs_s[1:0], rs_tgl};
         stop_s <= {stop_s[1:0], stop_tgl};
-        cap_s  <= {cap_s[1:0], cap_tgl};
-        eng_s  <= {eng_s[1:0], eng_tgl};
-        gap_s  <= {gap_s[1:0], gap_tgl};
     end
     wire evt_ev  = evt_s[2] != evt_s[1];
     wire ee_ev   = ee_s[2] != ee_s[1];
     wire rs_ev   = rs_s[2] != rs_s[1];
     wire stop_ev = stop_s[2] != stop_s[1];
-    wire cap_ev  = cap_s[2] != cap_s[1];
 
     (* ASYNC_REG = "TRUE" *) reg [2:0] sm_s = 3'b000;
     always @(posedge clk) sm_s <= {sm_s[1:0], sm_rs_tgl};
@@ -213,8 +192,7 @@ module trx_io (
     wire  [3:0] page = addr[15:12];
     wire [11:0] off  = addr[11:0];
     // the C64-clock pages
-    wire        far  = !win && (page == 4'd1 || page == 4'd2 || page == 4'd3 || page == 4'd5 ||
-                                page == 4'd7 || (page == 4'd0 && off[11:8] != 4'd0));
+    wire        far  = !win && (page == 4'd5 || page == 4'd7 || (page == 4'd0 && off[11:8] != 4'd0));
     wire        w0   = we && !win && page == 4'd0 && !far;
     wire        w4   = we && !win && page == 4'd4;
     wire        smp  = !win && page == 4'd8;
@@ -227,10 +205,8 @@ module trx_io (
     reg  [15:0] wr_count = 16'd0;
     reg   [7:0] wr_count_q = 8'd0;
     reg         ee_gid = 1'b0;
-    wire        eng_ev = eng_s[2] != eng_s[1];
-    wire        gap_ev = gap_s[2] != gap_s[1];
     reg   [7:0] irq_en = 8'd0, cause = 8'd0;    // the register bits
-    wire  [7:0] ev = {ev_flip, ev_vsync, ee_ev, evt_ev, cap_ev, gap_ev, eng_ev, stop_ev};
+    wire  [7:0] ev = {ev_flip, ev_vsync, ee_ev, evt_ev, 3'b000, stop_ev};
     reg   [7:0] q = 8'd0;
     reg         q_ee = 1'b0, q_p6 = 1'b0;
     reg         far_busy = 1'b0;
@@ -331,8 +307,8 @@ module trx_io (
             12'h001: q <= "R";
             12'h002: q <= "X";
             12'h003: q <= "2";
-            12'h004: q <= 8'hFF;
-            12'h005: q <= 8'hF7;
+            12'h004: q <= 8'hF1;
+            12'h005: q <= 8'h42;
             12'h006: q <= caps3;
             12'h008: q <= build[7:0];
             12'h009: q <= build[15:8];

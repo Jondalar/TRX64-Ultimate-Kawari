@@ -1,4 +1,4 @@
-# The DDR2 pins of c64_kawari and ddr2_test (read by both builds). The balls and IO standards are Gideon's (constraints/c64u.xdc: HSTL, bank 35, internal
+# The DDR2 pins of c64_kawari. The balls and IO standards are Gideon's (constraints/c64u.xdc: HSTL, bank 35, internal
 # Vref 0.9 V; the pins are those of constraints/mig_ddr2.prj), driven by ddr2_lean (no MIG).
 #   data DQ, DM: HSTL_II_18, strobes DQS: DIFF_HSTL_II_18, CK, CK#, address, control: HSTL_I_18.
 # Fast slew everywhere on the DDR2 pins (the SERDES slots are 1.67 ns). No input termination in the FPGA

@@ -58,7 +58,7 @@ EOF
            hires_addressgen cycles comp_sync bus_access border addressgen_spartan vicii; do
     echo $K/$f.v
   done
-  echo $D/c64_core.v $D/trx_dbg.v $D/c64_mem.v $D/cart_slot.v $D/slot_port.v $out/gen/proc_core.v $out/gen/iecdrv_via6522.v $out/gen/T65.v
+  echo $D/c64_core.v $D/c64_mem.v $D/cart_slot.v $D/slot_port.v $out/gen/proc_core.v $out/gen/iecdrv_via6522.v $out/gen/T65.v
 } > "$out/gen/files.f"
 
 # init files the sources read by bare name, relative to the run directory

@@ -37,10 +37,6 @@ module c64_reu (
   output reg   [7:0] reu_dout,     // register read / DMA write data
   input  wire        reu_we,       // cpu_we
   input  wire        reu_cen,      // chip-select from bus arbiter
-  // a side-effect-free look at a register (TRX64 freeze session, T12 §11 Q2):
-  // what a read of pk_addr would return, without clearing the status
-  input  wire  [3:0] pk_addr,
-  output reg   [7:0] pk_dout,
 
   output reg  [15:0] reu_dma_addr,
   output reg         reu_dma_we,
@@ -219,24 +215,6 @@ always @(*) begin
       default: ;
     endcase
   end
-end
-
-always @(*) begin
-  pk_dout = 8'hff;
-  case (pk_addr)
-    4'h0: pk_dout = {irq, r_int, size_ge_256k, 4'b0000};
-    4'h1: pk_dout = r_cmd;
-    4'h2: pk_dout = r_c64_addr[7:0];
-    4'h3: pk_dout = r_c64_addr[15:8];
-    4'h4: pk_dout = r_exp_addr[7:0];
-    4'h5: pk_dout = r_exp_addr[15:8];
-    4'h6: pk_dout = {5'b11111, r_exp_addr[18:16]};
-    4'h7: pk_dout = r_xfer_len[7:0];
-    4'h8: pk_dout = r_xfer_len[15:8];
-    4'h9: pk_dout = {r_int_mask, 5'h1f};
-    4'ha: pk_dout = {r_addr_ctrl, 6'h3f};
-    default: ;
-  endcase
 end
 
 always @(posedge clk) begin

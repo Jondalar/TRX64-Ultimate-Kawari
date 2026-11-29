@@ -395,25 +395,17 @@ def test_upic(t):
         else:
             check(False, "idx %d bl %d: seven colours on one line" % (idx, bl))
 
-def hexw(l): return int(l.split("=")[1], 16)
-
 def test_state(t):
     t.cmd("run 20000", "cfg 01 89", "run 2000")
     write(t, 0xD031, 0x83)               # 4 MHz, badline timing on
     t.cmd("run 5000", "halt", "run 50000")
     s = t.stat()[0]
-    w1 = hexw(t.cmd("sbr 001")[0])
-    print("stat %08X word %08X" % (s, w1))
-    # {hold[22:8] 31:17, d031 16:9, d030_b0 8, regs_en 7:5, prefer7 4, idx 3:0}
-    check((w1 >> 9) & 0xFF == 0x83 and (w1 >> 5) & 7 == 1 and (w1 >> 8) & 1 == 1 and (w1 >> 4) & 1 == 1 and w1 & 15 == 9 and w1 >> 17 == 0,
-          "state word: d031 83, d030_b0 1 (set by the UPDATE), regs_en 1, prefer 89, hold 0")
-    # restore: other values through the staging, loaded at the next opening edge
-    pack = (0x8C << 9) | (1 << 8) | (5 << 5) | (0 << 4) | 9
-    t.cmd("sbw 001 %x" % pack, "sbld 1", "go", "run 40000")
-    r = reads(t)
-    check(r[1] == 0x8C and r[0] == 0xFF, "restored: $D031 reads 8C, $D030 FF (TurboEnable bit set): %s" % r)
-    st = t.stat()[0]
-    check(((st >> 16) & 0x7F) == 32, "restored: 32 CPU cycles per PHI2 (stat %08X)" % st)
+    w = t.cmd("words")[0].split()
+    w1, w2 = int(w[1], 16), int(w[2], 16)
+    print("stat %08X words %08X %08X" % (s, w1, w2))
+    # TURBO_W1 {$D031 31:24, $D030 bit 11, enable word 10:8, PREFER 7:0}, TURBO_W2 {0, hold 22:0}
+    check(w1 >> 24 == 0x83 and (w1 >> 11) & 1 == 1 and (w1 >> 8) & 7 == 1 and w1 & 0xFF == 0x89 and (w2 >> 8) & 0x7FFF == 0,
+          "TURBO_W1/W2: d031 83, d030_b0 1 (set by the UPDATE), regs_en 1, prefer 89, hold 0")
 
 def test_hold(t):
     t.cmd("run 20000", "cfg 00 8f", "run 2000")        # manual, 63 cycles, badline timing off ($8F)

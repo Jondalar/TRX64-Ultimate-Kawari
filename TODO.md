@@ -11,4 +11,4 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 
 | ID | Status | Title | Open | Details |
 |---|---|---|---|---|
-| K1 | 🔨 | trx64uk: the Kawari core (v1.20 + extensions) on the C64U, without monitor and ring | Q1, Q3-Q8 with Alex; K1.2 builder SOURCES, first run; K1.3 cut | [K1](docs/specs/K1-kawari-core.md) |
+| K1 | 🔨 | trx64uk: the Kawari core (v1.20 + extensions) on the C64U, without monitor and ring | Q1, Q3-Q8 with Alex; K1.2 builder SOURCES; K1.3 the cut's build and numbers | [K1](docs/specs/K1-kawari-core.md) |

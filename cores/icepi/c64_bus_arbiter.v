@@ -155,10 +155,6 @@ module c64_bus_arbiter (
   output reg         roml_select,
   output reg         romh_select,
 
-  // a read cycle of the app's lens unit (T21 §3.4.1): the select the PLA
-  // would have chosen is replaced by this one, 1 ROML, 2 ROMH, 3 I/O (0 off)
-  input  wire  [1:0] force_sel,
-
   // a responder of our own in $DE00-$DFFF (the UCI, c64_core.v): io_ext_sel
   // when the bus master accesses that range with I/O mapped; a read takes
   // io_ext_dout while io_ext_oe, before the REU and the cartridge
@@ -172,13 +168,6 @@ module c64_bus_arbiter (
   // answer a CPU read of the VIC's page 0 while the machine is at normal speed
   input  wire        tr_oe,
   input  wire [7:0]  tr_dout,
-  // U13: the monitor's look at an I/O address: the device io_decode() picks for a read of lk_addr with I/O mapped,
-  // the socket select, whether our own responder's range (io_ext_sel) covers it, and the open bus
-  input  wire [15:0] lk_addr,
-  output wire [3:0]  lk_dev,
-  output wire [1:0]  lk_sock,
-  output wire        lk_xsel,
-  output wire [7:0]  lk_last,
 
   input  wire        cass_sense_n,
   output reg         cass_motor_n,
@@ -455,8 +444,7 @@ c64_pla pla (
   .roml(pla_roml), .romh(pla_romh)
 );
 
-// The I/O decode: the device an I/O-mapped access to a reaches, and the socket select (U13). The bus path below and
-// the monitor's look both call it, so the look cannot pick another device than a read would.
+// The I/O decode: the device an I/O-mapped access to a reaches, and the socket select.
 localparam [3:0] IO_NONE = 4'd0, IO_VIC = 4'd1, IO_SID = 4'd2, IO_CRAM = 4'd3, IO_CIA1 = 4'd4, IO_CIA2 = 4'd5,
                  IO_CART1 = 4'd6, IO_CART2 = 4'd7, IO_REU = 4'd8;
 function [5:0] io_decode(input [15:0] a, input we, input c_present, input r_present, input ci_present,
@@ -505,11 +493,6 @@ function [5:0] io_decode(input [15:0] a, input we, input c_present, input r_pres
 endfunction
 
 reg [3:0] io_dev;
-
-assign {lk_sock, lk_dev} = io_decode(lk_addr, 1'b0, cart_present, reu_present, cart_io_present, cart_io_game,
-                                     cart_io_exrom, cart_io2_we_valid, reu_override, sock_en, sock_base, sock_mask);
-assign lk_xsel = lk_addr[15:9] == 7'b1101111 && lk_sock == 2'b00;
-assign lk_last = last_bus;
 
 // address decoding
 
@@ -606,16 +589,6 @@ always @(*) begin
     rom_char_select   = pla_chr;
     roml_select       = pla_roml;
     romh_select       = pla_romh;
-
-    if (force_sel != 2'd0 && !bus_we) begin
-      ram_select        = 1'b0;
-      rom_basic_select  = 1'b0;
-      rom_kernal_select = 1'b0;
-      rom_char_select   = 1'b0;
-      roml_select       = force_sel == 2'd1;
-      romh_select       = force_sel == 2'd2;
-      io_enable         = force_sel == 2'd3;
-    end
 
     if (io_enable) begin
       {sock_sel, io_dev} = io_decode(bus_addr, bus_we, cart_present, reu_present, cart_io_present, cart_io_game,

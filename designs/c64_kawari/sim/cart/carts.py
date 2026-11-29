@@ -3,9 +3,7 @@
 """Cartridge types in simulation: builds a test .crt per type (asm/boot.asm
 starts asm/runner.asm, which works through a table of bank switches, reads
 and writes), runs build/tb_cart on it and compares what the C64 read with
-what the cartridge should show; at the end the lens unit's look at the
-cartridge (T12 §11 Q2, dma_win.v) is compared with bus reads and the lens unit's forced bus
-cycle (T21 §3.4.1) with the look (tb_cart --peek). Every
+what the cartridge should show. Every
 ROM chip is filled with a pattern P(bank, half, offset), so any read has a
 known answer.
 
@@ -297,17 +295,6 @@ def simons_basic():
 
 @test
 def action_replay():
-    return action_replay_ops(True)
-
-
-@test
-def action_replay_on():
-    """the same, without switching the cartridge off: the freeze session's
-    look (--peek) sees it active"""
-    return action_replay_ops(False)
-
-
-def action_replay_ops(off):
     o = Ops()
     o.w(0xDE00, 0x08)                       # bank 1
     o.r(0x9F00, P(1, 0, 0x1F00))
@@ -321,9 +308,8 @@ def action_replay_ops(off):
     o.r(0x9F10, 0x77)
     o.w(0xDE00, 0x00)
     o.r(0x8900, P(0, 0, 0x900))
-    if off:
-        o.w(0xDE00, 0x04)                   # bit 2: off
-        o.r(0x8100, 0x99)
+    o.w(0xDE00, 0x04)                       # bit 2: off
+    o.r(0x8100, 0x99)
     chips = [(b, 0x8000, chip(b, 0)) for b in range(4)]
     chips[0] = (0, 0x8000, with_boot(chip(0, 0), o, 0x8000))
     return crt("ACTION REPLAY", 1, 0, 1, chips), o, []
@@ -576,7 +562,7 @@ def run(name, fn):
     data, ops, extra = fn()
     path = os.path.join(work, name + ".crt")
     open(path, "wb").write(data)
-    args = [tb, path, "--expect", ops.expect.hex(), "--cycles", "3000000", "--peek"] + extra
+    args = [tb, path, "--expect", ops.expect.hex(), "--cycles", "3000000"] + extra
     for off, val in ops.ddr:
         args += ["--ddr", "%x=%x" % (off, val)]
     r = subprocess.run(args, cwd=run_dir, capture_output=True, text=True)
@@ -586,8 +572,7 @@ def run(name, fn):
         print(r.stdout)
     else:
         for line in r.stdout.splitlines():
-            if line.startswith("ran ") or "DDR2 requests" in line or line.startswith("look: ") \
-                    or line.startswith("real: ") or line.startswith("romh "):
+            if line.startswith("ran ") or "DDR2 requests" in line:
                 print("               " + line)
     return ok
 

@@ -3,7 +3,7 @@
 // the names) behind one arbiter (mig_arb).
 //
 // ddr2_port: one 32-bit access at a time from a clock of its own, for simple
-// clients (JTAG, REU): no cache; a read takes about 0.4 us (measured with the
+// clients (the REU, the sampler): no cache; a read takes about 0.4 us (measured with the
 // MIG; mostly the controller's own latency, ddr2_lean's is about 110 ns + queue), a write is done once mig_arb
 // has handed it to the controller. Hold addr/we/wdata/be stable with req high until ack; ack comes for
 // one clk with rdata (reads). addr is a 16-bit word address (26 bits = 128 MB);
@@ -44,18 +44,16 @@ endmodule
 
 // mig_arb: MIG's app port for three clients with a toggle handshake from
 // their own clocks and one access open at a time each: 0 = cpu_mem_bridge
-// (the RISC-V's bus), 1 = ddr2_port (REU, JTAG), 2 = the drive (drive_mem);
+// (the RISC-V's bus), 1 = ddr2_port (REU, sampler), 2 = the drive (drive_mem);
 // and two that offer MIG commands of their own in ui_clk: cart_fill (c_*: a
 // line is four reads in a row, a byte one write) and the video client
 // pix_layer (v_*: a pixel-layer line is up to 256 reads in a row, a still
 // word one write). Commands go to MIG back to back, one per ui_clk, without
 // waiting for read data (MIG keeps them in order, strict ordering):
 // cart_fill first, then the drive, then the video client and the pair
-// {RISC-V, REU/JTAG} in turn when both wait (the pair itself in turn), or
+// {RISC-V, REU/sampler} in turn when both wait (the pair itself in turn), or
 // the video client before the pair while it says v_urgent (a line fetch that
-// has taken too long). The engine client (trx_engine.v, e_*: one command at a
-// time, the frame ring's records and the mover) goes after the drive and an
-// urgent video client, before the others; its read data comes on c_rd_data. The
+// has taken too long). The
 // pair has one access open per client, so the video client gets at least
 // every other command while it streams; the drive's and the cartridge's
 // latency do not change at the arbiter; they do wait behind the video reads
@@ -106,18 +104,9 @@ module mig_arb #(
     output wire         v_rd_data_valid,    // data on c_rd_data
     input  wire         v_urgent,           // before the pair, not only in turn
 
-    input  wire [26:0]  e_addr,             // trx_engine, as cart_fill
-    input  wire [2:0]   e_cmd,
-    input  wire         e_en,
-    output wire         e_rdy,
-    input  wire [127:0] e_wdf_data,
-    input  wire [15:0]  e_wdf_mask,
-    input  wire         e_wdf_wren,
-    output wire         e_rd_data_valid,    // data on c_rd_data
-
     // U19 (MultiCore T133): toggles for every write into the RISC-V's cacheable window (byte address < 0xEA0000) that is not
     // client 0's (client 0 = the RISC-V and the MAC, WiFi and USB DMA behind it, seen exactly in cpu_clk):
-    // cart_fill, the drive, REU / JTAG window / sampler, the engine, the video client. The data cache
+    // cart_fill, the drive, REU / sampler, the video client. The data cache
     // (rv_dcache) clears itself on every edge.
     output reg          ext_wr_tgl = 1'b0,
 
@@ -149,9 +138,8 @@ module mig_arb #(
     wire       cart = ok && c_en;
     wire       pair = pending[1] | pending[0];
     wire       v_ok = ok && !c_en && !pending[2] && v_en && rq_n < V_READS;
-    wire       eng  = ok && !c_en && !pending[2] && e_en && !(v_ok && v_urgent);
-    wire       vid  = v_ok && !eng && (!pair || vturn || v_urgent);
-    wire       go   = ok && !c_en && pending != 3'b000 && !vid && !eng;
+    wire       vid  = v_ok && (!pair || vturn || v_urgent);
+    wire       go   = ok && !c_en && pending != 3'b000 && !vid;
     wire [1:0] pick = pending[2] ? 2'd2 :
                       (pending[1] && (!pending[0] || !last)) ? 2'd1 : 2'd0;
     wire [25:0] p_addr  = addr[26*pick +: 26];
@@ -160,8 +148,8 @@ module mig_arb #(
     wire [3:0]  p_be    = be[4*pick +: 4];
 
     wire [4:0]  r = rq[rq_rd];
-    wire        take = cart || eng || vid || go;
-    wire [1:0]  src  = cart ? 2'd0 : eng ? 2'd1 : vid ? 2'd2 : 2'd3;
+    wire        take = cart || vid || go;
+    wire [1:0]  src  = cart ? 2'd0 : vid ? 2'd2 : 2'd3;
     reg  [26:0] s_addr;
     reg  [2:0]  s_cmd;
     reg  [127:0] s_data;
@@ -170,7 +158,6 @@ module mig_arb #(
     always @(*)
         case (src)
         2'd0: begin s_addr = c_addr; s_cmd = c_cmd; s_data = c_wdf_data; s_mask = c_wdf_mask; s_tag = 5'b01100; end
-        2'd1: begin s_addr = e_addr; s_cmd = e_cmd; s_data = e_wdf_data; s_mask = e_wdf_mask; s_tag = 5'b01110; end
         2'd2: begin s_addr = v_addr; s_cmd = v_cmd; s_data = v_wdf_data; s_mask = v_wdf_mask; s_tag = 5'b10000; end
         default: begin
             s_addr = {1'b0, p_addr[25:3], 3'b000};
@@ -187,8 +174,6 @@ module mig_arb #(
     assign v_rdy           = vid;
     assign v_wdf_rdy       = vid;
     assign v_rd_data_valid = app_rd_data_valid && r[4];
-    assign e_rdy           = eng;
-    assign e_rd_data_valid = app_rd_data_valid && r == 5'b01110;
 
     always @(posedge ui_clk) begin
         req_s0 <= req_tgl;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // cal_seq: DDR2 init and read calibration through ddr2_lean's register block, without a CPU
-// (in ddr2_test and, inside ddr2_ctrl.v, in c64_kawari: the calibration is hardware in both, OPT-ddr2 §9.1).
+// (inside ddr2_ctrl.v: the calibration is hardware, OPT-ddr2 §9.1).
 //
 //  1. init (JEDEC order, Gideon's calibrator): CK on, CKE, 200 us, PALL, EMR2, EMR3, EMR (DLL on,
 //     AL1, RTT 150, reduced drive), MR (BL8, CL3, WR3, DLL reset), PALL, REF, REF, MR (DLL reset

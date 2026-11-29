@@ -1,20 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The debugger's stop through ultimate_sys (T12 §14.8, T21 monitor; SLIM-state-path.md): tb_us_top.v is
-// tb_dbgs_top (c64_core, trx_dbg, dma_win, trx_sys) with the app's DMA window made by the real
+// The app's window and registers through ultimate_sys: tb_us_top.v is c64_core, dma_win, trx_sys and
+// trx_io as top.v wires them, with the app's DMA window and its accesses to our IO block made by the real
 // ultimate_sys.vhd, whose RISC-V is a bench stand-in (rvlite_bfm.v) that makes the byte accesses the app
-// makes. sim/dbgsess drives dma_* into dma_win directly and so cannot see what ultimate_sys lets through.
+// makes.
 //
 //   tb_ultsys boot <state>   cold start to READY, save
-//   tb_ultsys run <state>    restore, then (C64_STOP is never set in 1-3: the machine is stopped by the debugger):
-//     1. a debugger stop opens the D page ($D000-$DFFF) of the window as bus cycles: it equals the same read
-//        in an app freeze (C64_STOP + Ultimax) on the same clock edge, colour RAM included, and each byte
-//        costs a machine cycle; there is no session (SH_STATUS 0)
-//     2. $DC0D, $D019 looked at over the state bus leave the words as they were; the window's read of
-//        $DC0D is a bus cycle that clears the flag
-//     3. a write to $D020/$D021/$D800 in the stop reaches the chip at once, and the machine goes on at RUN
+//   tb_ultsys run <state>    restore, start program X, then (the app's freeze: GATE_CTRL b0, C64_STOP, Ultimax):
+//     1. the D page ($D000-$DFFF) through the window: ultimate_sys hands over every byte but the SID's, each
+//        a machine cycle; the colour RAM and the chips' registers are there
+//     2. the window's reads of $DC0D are bus cycles: the first sees CIA 1's flag, a later one finds it cleared
+//     3. writes to $D020/$D021/$D800/$DBE7 in the freeze reach the chips and the colour RAM, and the machine
+//        goes on when C64_STOP is cleared
 //     4. MEMONLY: the D page is the RAM under the I/O, no bus cycle
-//     6. the app's freeze through ultimate_sys: C64_STOP + C64_DMA_MEMONLY, RAM and the colour RAM aperture
-//        (0x18F000): the menu is written and read back with no machine cycle at all
+//     6. the app's freeze as C64::freeze_slim makes it: C64_STOP + C64_DMA_MEMONLY, RAM and the colour RAM
+//        aperture (0x18F000): the menu is written and read back with no machine cycle at all
 //     7. T62: U64_RESTORE_REG follows the RESTORE level, C64_SCANLINES reaches scanlines, the debug register
 //        0x10181800 takes the app's writes and the C64's writes to $D7FF (a program of the C64 writes two bytes; the last wins)
 //     5. the menu's own keyboard scan: KEYB_COL / KEYB_ROW give the matrix, KEYB_JOY the selected
@@ -37,7 +36,6 @@ static Vtb_us_top *top;
 static int fails, oks;
 
 static void ck(bool c, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
-#include <cstdarg>
 static void ck(bool c, const char *fmt, ...)
 {
     char b[512];
@@ -49,9 +47,8 @@ static void ck(bool c, const char *fmt, ...)
     else { fails++; printf("FAIL: %s\n", b); }
 }
 #define CHECK(cond, ...) do { if (!(cond)) { fails++; printf("FAIL: " __VA_ARGS__); printf("\n"); } else oks++; } while (0)
-#define CHECK(cond, ...) do { if (!(cond)) { fails++; printf("FAIL: " __VA_ARGS__); printf("\n"); } else oks++; } while (0)
 
-// ---- clocks: C64 31.5278 MHz and the RISC-V's 100 MHz; ui_clk (the cartridge's DDR2 side) stays low ----
+// ---- clocks: C64 31.5278 MHz and the RISC-V's 100 MHz -------------------------------------------
 // The 100 MHz domain (ultimate_sys) runs only while an app access is made (cpu_on): it has nothing to
 // do in between, and a Verilator eval per clock edge of it would make the C64's start 20 times slower.
 static uint64_t now_ps, clk_next, cpu_next, ticks, c2_next = ~0ull;
@@ -77,12 +74,11 @@ static void run_ticks(uint64_t n) { for (uint64_t i = 0; i < n; i++) tick(); }
 static void run_ms(double ms) { run_ticks(uint64_t(ms * 31527.778)); }
 static const uint32_t FRAME = 628992;
 
-// ---- the C64 RAM's second port (JTAG's: it goes first) ----------------------------------
+// ---- the bench's port into the C64 RAM (the clocks the window leaves free) -----------------------
 static uint8_t peek(uint16_t a)
 {
-    top->dbg_addr = a; top->dbg_re = 1;
+    top->dbg_addr = a;
     tick();
-    top->dbg_re = 0;
     uint8_t v = top->dbg_rdata;
     tick();
     return v;
@@ -92,12 +88,6 @@ static void poke(uint16_t a, uint8_t v)
     top->dbg_addr = a; top->dbg_wdata = v; top->dbg_we = 1;
     tick();
     top->dbg_we = 0;
-}
-static std::vector<uint8_t> ram()
-{
-    std::vector<uint8_t> m(65536);
-    for (int a = 0; a < 65536; a++) m[a] = peek(uint16_t(a));
-    return m;
 }
 
 // ---- the app's side: byte accesses on ultimate_sys's I/O bus, made by the BFM -------------
@@ -126,74 +116,21 @@ enum { IO_C64_MODE = 0x040000, IO_C64_STOP = 0x040001, IO_MEMONLY = 0x180003, IO
 static void c64_stop(bool on) { io(IO_C64_STOP, true, on); }
 static void c64_ultimax(bool on) { io(IO_C64_MODE, true, on ? 2 : 0); }
 static void memonly(bool on) { io(IO_MEMONLY, true, on); }
-// the window: what the app's C64 memory accesses are
+// the window: what the app's C64 memory accesses are (0x10050000 + address)
 static uint8_t rd(uint16_t a) { return io(IO_WIN + a, false, 0); }
 static void wr(uint16_t a, uint8_t v) { io(IO_WIN + a, true, v); }
 
-// ---- trx_sys: JTAG words, the app's bytes -----------------------------------------------
-static uint32_t jrd(uint16_t w)
+// ---- our IO block (trx_io, trx_sys) through ultimate_sys, as the app reaches it: 0x101A0000 ----------
+static const uint32_t IO_TRX = 0x1A0000;
+static uint32_t trd(uint16_t off)
 {
-    top->j_addr = w; top->j_re = 1;
-    tick();
-    top->j_re = 0;
-    for (int n = 0; n < 1000; n++) {
-        tick();
-        if (top->j_rvalid) return top->j_rdata;
-    }
-    printf("FAIL: JTAG read %03X\n", w);
-    exit(4);
+    uint32_t v = 0;
+    for (int i = 0; i < 4; i++) v |= uint32_t(io(IO_TRX + off + i, false, 0)) << (8 * i);
+    return v;
 }
-static void jwr(uint16_t w, uint32_t v)
-{
-    top->j_addr = w; top->j_wdata = v; top->j_we = 1;
-    tick();
-    top->j_we = 0;
-    run_ticks(8);
-}
-static uint8_t page_now = 0xFF;
-static void jpage(uint8_t p) { if (p != page_now) { jwr(0x400, p); page_now = p; } }
-static uint32_t treg(uint8_t p, uint16_t off) { jpage(p); return jrd(off >> 2); }
-static void twr(uint8_t p, uint16_t off, uint32_t v) { jpage(p); jwr(off >> 2, v); }
-static const int NWORDS[5] = {1, 3, 12, 5, 5};
-static std::vector<uint32_t> sb_dump()
-{
-    std::vector<uint32_t> w;
-    for (int c = 0; c < 5; c++) {
-        twr(1, 0x000, c << 7);
-        for (int i = 0; i < NWORDS[c]; i++) w.push_back(treg(1, 0x004));
-    }
-    return w;
-}
-static uint32_t sb_word(int chip, int word) { twr(1, 0x000, chip << 7 | word); return treg(1, 0x004); }
-static uint8_t sb_vic(int reg) { return sb_word(2, reg >> 2) >> (8 * (reg & 3)); }
-static uint8_t sb_cia(int cia, int reg) { return sb_word(cia == 1 ? 3 : 4, reg >> 2) >> (8 * (reg & 3)); }
-static const char *WNAME[] = {"glue", "6510", "VIC", "CIA1", "CIA2"};
-static int sb_diff(const std::vector<uint32_t> &a, const std::vector<uint32_t> &b, const char *what, bool skip_glue = true)
-{
-    int d = 0, i = 0;
-    for (int c = 0; c < 5; c++)
-        for (int k = 0; k < NWORDS[c]; k++, i++)
-            if (a[i] != b[i] && !(c == 0 && skip_glue)) {
-                if (d++ < 8) printf("   %s: %s w%d %08X vs %08X\n", what, WNAME[c], k, a[i], b[i]);
-            }
-    return d;
-}
-// ---- the debug registers (trx_dbg.v) and page 5 (dma_win.v, trx_sys.v) ---------------------
-enum { CMD_PAUSE_CB = 1, CMD_PAUSE_IB = 2, CMD_RUN = 3, CMD_STEP_I = 5, CMD_STEP_C = 6 };
-static void dcmd(uint32_t c) { twr(3, 0x000, c); }
-static uint32_t dstat() { return treg(3, 0x008); }
-static unsigned dstops() { return dstat() >> 24; }
-static unsigned dreason() { return (dstat() >> 8) & 15; }
-static uint32_t cycles() { return treg(0, 0x120); }
-static uint32_t instrs() { return treg(0, 0x128); }
-static void own(bool on) { twr(0, 0x118, on); }
-static void bmp_set(uint16_t a)
-{
-    twr(3, 0x040, a >> 5);
-    twr(3, 0x044, 1u << (a & 31));
-    twr(3, 0x048, 1);
-}
-static uint32_t sh_status() { return treg(5, 0x004); }
+static void twr(uint16_t off, uint32_t v) { for (int i = 0; i < 4; i++) io(IO_TRX + off + i, true, uint8_t(v >> (8 * i))); }
+// machine cycles that ran: the C64 clock's edges through the gate, 32 per cycle
+static uint32_t cycles() { return top->gclk_edges / 32; }
 
 // ---- save / restore -----------------------------------------------------------------------
 static void model_reset() { now_ps = 0; clk_next = CLK_HALF; cpu_next = CPU_HALF; cpu_on = false; }
@@ -201,17 +138,16 @@ static void save(const char *name)
 {
     VerilatedSave os;
     os.open(name);
-    os << ticks << page_now << *top;
+    os << ticks << *top;
     os.close();
 }
 static void restore(const char *name)
 {
     VerilatedRestore is;
     is.open(name);
-    is >> ticks >> page_now >> *top;
+    is >> ticks >> *top;
     is.close();
-    top->clk = 0; top->clk2x = 0; c2_next = NEVER; top->ui_clk = 0; top->cpu_clk = 0;
-    top->ign_dbg = getenv("ULTSYS_NEGATIVE") != nullptr;   // control run: the bench must FAIL
+    top->clk = 0; top->clk2x = 0; c2_next = NEVER; top->cpu_clk = 0;
     top->eval();
     model_reset();
 }
@@ -225,10 +161,6 @@ static void wait_halted(bool on)
     }
     printf("FAIL: machine %s\n", on ? "did not stop" : "did not go on");
     exit(4);
-}
-static void run_to_gclk(uint32_t g)
-{
-    while (top->gclk_edges < g) tick();
 }
 static std::string row(int r)
 {
@@ -252,14 +184,12 @@ static void type(const char *t)
 static void init()
 {
     model_reset();
-    top->rst = 1; top->ui_rst = 1; top->cpu_rst = 1;
+    top->rst = 1; top->cpu_rst = 1;
     cpu_on = true;                              // ultimate_sys's reset needs its clock
-    top->dbg_re = 0; top->dbg_addr = 0; top->dbg_we = 0; top->dbg_wdata = 0;
-    top->jtag_halt = 0; top->jtag_cpu_only = 0; top->ign_dbg = 0;
-    top->j_re = 0; top->j_we = 0; top->j_addr = 0; top->j_wdata = 0;
+    top->dbg_addr = 0; top->dbg_we = 0; top->dbg_wdata = 0;
     top->ult_keys = 0; top->ult_joys = 0; top->ult_restore = 0;
     for (int i = 0; i < 64; i++) tick();
-    top->rst = 0; top->ui_rst = 0; top->cpu_rst = 0;
+    top->rst = 0; top->cpu_rst = 0;
     run_ticks(16);
     cpu_on = false;
     io(IO_C64_MODE, true, 0x08);                // the app releases the C64's reset (it is held from power on)
@@ -288,7 +218,7 @@ static int boot(const char *state)
 // ---- the programs ----------------------------------------------------------------------
 // X at $C000: SEI, the CIA 1/2 interrupts masked with their flags read away, the VIC's raster
 // interrupt enabled for line $30 and never acknowledged: CIA 1's ICR flag (timer A) and $D019
-// b0 are set whenever the machine stops, reading them in the stop must not clear them
+// b0 are set whenever the machine stops
 static const uint16_t X_LOOP = 0xC021;
 static const uint8_t PROG_X[] = {
     0x78,                                       // C000 SEI
@@ -301,21 +231,9 @@ static const uint8_t PROG_X[] = {
     0xEE, 0xF0, 0xC0,                                 // C021 loop: INC $C0F0
     0x4C, 0x21, 0xC0,                                 // JMP loop
 };
-// Q: a raster IRQ program. Two interrupts per frame (lines $50 and $C8), the handler at $C100
-// logs {$D012, $DC04} per interrupt into $C200.. and re-arms the other line
 static void install(uint16_t at, const uint8_t *p, size_t n) { for (size_t i = 0; i < n; i++) poke(at + i, p[i]); }
 
-// ---- the machine at a stop -------------------------------------------------------------
-// wait for the next stop record after `stops0` and the debugger's stop being in force
-static void wait_stop(unsigned stops0)
-{
-    for (uint64_t t0 = ticks; !(dstops() != stops0 && top->dbg_stop_o);) {
-        run_ticks(4);
-        if (ticks - t0 > 6ull * FRAME) { printf("FAIL: no stop\n"); exit(4); }
-    }
-}
-static void settle() { run_ticks(40); }
-
+// ---- the app's freeze ---------------------------------------------------------------------
 static const char *MID = "us_mid.state";
 static std::vector<uint8_t> window(uint16_t lo, uint16_t hi)
 {
@@ -323,48 +241,26 @@ static std::vector<uint8_t> window(uint16_t lo, uint16_t hi)
     for (uint32_t a = lo; a <= hi; a++) v.push_back(rd(uint16_t(a)));
     return v;
 }
-// the debugger's stop at the loop of program X; C64_STOP stays 0
-static void dbg_stop_at_loop()
+// program X running, then the app's freeze through ultimate_sys: GATE_CTRL b0 (C64_STOP pauses the whole
+// machine), C64_STOP, C64_MODE Ultimax
+static void app_freeze()
 {
     restore(MID);
-    unsigned s0 = dstops();
-    bmp_set(X_LOOP);
-    wait_stop(s0);
-    CHECK(!top->app_stop_o, "C64_STOP is set in a debugger stop of this bench");
-}
-// what an app freeze (C64_STOP + Ultimax, through ultimate_sys) of the machine at the clock edge g shows
-static void freeze_at(uint32_t g)
-{
-    restore(MID);
-    twr(0, 0x100, 1);                           // GATE_CTRL b0: C64_STOP pauses the whole machine
-    run_to_gclk(g - 16);
+    twr(0x100, 1);
     c64_stop(true);
     wait_halted(true);
-    CHECK(top->gclk_edges == g, "the app's freeze is on clock edge %u, the debugger's stop on %u", top->gclk_edges, g);
     c64_ultimax(true);
 }
 
-// ---- 1. the D page through the window in a debugger stop = the app freeze's -----------------
+// ---- 1. the D page through the window in the app's freeze ----------------------------------
 static void test_window()
 {
-    dbg_stop_at_loop();
-    uint32_t g = top->gclk_edges;
-    ck(sh_status() == 0, "SH_STATUS %08X: no session", sh_status());
+    app_freeze();
     uint32_t cy0 = cycles(), dma0 = top->dma_count;
     std::vector<uint8_t> a = window(0xD000, 0xDFFF);
     uint32_t dma1 = top->dma_count;
     ck(dma1 - dma0 == 3072, "ultimate_sys handed over %u bytes ($D400-$D7FF reads $FF there: no SID)", dma1 - dma0);
-    ck(cycles() - cy0 >= 3072, "window reads of the D page are bus cycles (CYCLES +%u)", cycles() - cy0);
-    freeze_at(g);
-    std::vector<uint8_t> b = window(0xD000, 0xDFFF);
-    int d = 0;
-    for (size_t i = 0; i < a.size(); i++) {
-        // colour RAM is 4 bits wide: the high nibble of a read is the open bus, whatever the mapping left on it;
-        // IO1/IO2 ($DE00-$DFFF) have no cartridge here: the bus floats, and what it shows is the last data on it
-        uint8_t m = (i >= 0x800 && i < 0xC00) ? 0x0F : (i >= 0xE00) ? 0x00 : 0xFF;
-        if ((a[i] & m) != (b[i] & m) && d++ < 6) printf("   $%04zX: stop %02X, freeze %02X\n", 0xD000 + i, a[i], b[i]);
-    }
-    ck(d == 0, "4096 D-page bytes of the debugger's stop equal the app's freeze on the same edge (colour RAM: low nibble, IO1/IO2 open bus left out) (%d differ)", d);
+    ck(cycles() - cy0 >= 3072, "window reads of the D page are bus cycles (+%u machine cycles)", cycles() - cy0);
     int cram_e = 0;
     for (int i = 0; i < 0x400; i++) cram_e += (a[0x800 + i] & 0x0F) == 0x0E;
     printf("   $D800 %02X, $D020 %02X, $D021 %02X, $DC0D %02X, $D012 %02X\n", a[0x800], a[0x020], a[0x021], a[0xC0D], a[0x012]);
@@ -376,65 +272,47 @@ static void test_window()
     ck(distinct > 8, "the window shows chip registers (%d distinct values)", distinct);
 }
 
-// ---- 2. flags and side effects ----------------------------------------------------------
+// ---- 2. a read with a side effect -------------------------------------------------------------
 static void test_flags()
 {
-    dbg_stop_at_loop();
-    std::vector<uint32_t> w0 = sb_dump();
-    uint32_t cy0 = cycles();
-    uint8_t icr_sb = sb_cia(1, 0xD), d019_sb = sb_vic(0x19);
-    for (int i = 0; i < 6; i++) { sb_cia(1, 0xD); sb_vic(0x19); }
-    std::vector<uint32_t> w1 = sb_dump();
-    ck(cycles() == cy0, "state bus looks cost no machine cycle (CYCLES +%u)", cycles() - cy0);
-    ck(sb_diff(w0, w1, "before/after looks") == 0, "$DC0D, $D019 looked at over the state bus: the words are as they were");
-    ck((icr_sb & 1) && (d019_sb & 1), "ICR flag %02X and $D019 flag %02X are there", icr_sb, d019_sb);
+    app_freeze();
     uint32_t c0 = cycles();
     uint8_t o1 = rd(0xDC0D), o2 = rd(0xDC0D), o3 = rd(0xDC0D);
     uint32_t c1 = cycles();
-    printf("   window: ICR reads %02X %02X %02X, CYCLES +%u\n", o1, o2, o3, c1 - c0);
+    printf("   window: ICR reads %02X %02X %02X, +%u machine cycles\n", o1, o2, o3, c1 - c0);
     ck((o1 & 1) && !(o3 & 1), "the window's reads clear the ICR flag (%02X %02X %02X)", o1, o2, o3);
     ck(c1 - c0 >= 3, "window reads of the D page are machine cycles (+%u for 3)", c1 - c0);
 }
 
-// ---- 3. writes in the stop --------------------------------------------------------------
+// ---- 3. writes in the freeze --------------------------------------------------------------
 static void test_writes()
 {
-    dbg_stop_at_loop();
+    app_freeze();
     uint8_t b0 = rd(0xD020), v0 = rd(0xD021);
     uint8_t want20 = uint8_t(b0 + 5) & 0x0F, want21 = uint8_t(v0 + 1) & 0x0F;
     wr(0xD020, want20);
     wr(0xD021, want21);
     wr(0xD800, 0x05);
     wr(0xDBE7, 0x09);
-    ck((sb_vic(0x20) & 0x0F) == want20 && (sb_vic(0x21) & 0x0F) == want21, "$D020/$D021 are in the chip at once (%02X, %02X)", sb_vic(0x20), sb_vic(0x21));
+    uint8_t r20 = rd(0xD020), r21 = rd(0xD021);
+    ck((r20 & 0x0F) == want20 && (r21 & 0x0F) == want21, "$D020/$D021 are in the chip at once (%02X, %02X)", r20, r21);
     ck((rd(0xD800) & 0x0F) == 5 && (rd(0xDBE7) & 0x0F) == 9, "colour RAM $D800/$DBE7 read back ($%02X, $%02X)", rd(0xD800), rd(0xDBE7));
-    CHECK(!top->app_stop_o, "C64_STOP is set");
-    // RUN: the machine goes on
-    twr(3, 0x048, 0);                           // the bitmap off, or the loop stops again at once
-    dcmd(CMD_RUN);
-    bool b6 = false, shut0 = false;
-    for (uint64_t t0 = ticks; ticks - t0 < 3ull * FRAME && !shut0;) {      // the resume waits for frame alignment
-        uint32_t s = dstat();
-        if ((s & 0x41) == 0x41) b6 = true;
-        if (!(s & 1)) shut0 = true;
-    }
-    ck(b6 && shut0, "after RUN the gate stays shut while the hold is off (b6), then opens");
-    run_ticks(4000);
-    ck(!top->dbg_hold_o, "after RUN: no hold");
+    // C64_STOP off: the machine goes on
+    c64_ultimax(false);
+    c64_stop(false);
+    wait_halted(false);
     uint8_t cnt = peek(0xC0F0);
     run_ticks(20000);
-    ck(peek(0xC0F0) != cnt, "the program goes on after RUN");
+    ck(peek(0xC0F0) != cnt, "the program goes on after the freeze");
 }
 
 // ---- 4. MEMONLY ---------------------------------------------------------------------------
 static void test_memonly()
 {
-    dbg_stop_at_loop();
-    CHECK(!top->app_stop_o, "C64_STOP is set");
+    app_freeze();
     uint32_t c0 = cycles();
     uint8_t o1 = rd(0xDC0D);
-    ck(cycles() > c0, "without MEMONLY the D page is a bus cycle (CYCLES +%u, ICR read %02X)", cycles() - c0, o1);
-    ck(top->dbg_stop_o, "the debugger's stop holds through the window's bus cycles");
+    ck(cycles() > c0, "without MEMONLY the D page is a bus cycle (+%u machine cycles, ICR read %02X)", cycles() - c0, o1);
     poke(0xD020, 0xA7);
     memonly(true);
     uint32_t c2 = cycles();
@@ -523,11 +401,11 @@ static void test_t62_regs()
 static void test_freeze_nocycle()
 {
     restore(MID);
-    twr(0, 0x100, 1);                           // GATE_CTRL b0: C64_STOP pauses the whole machine
+    twr(0x100, 1);                              // GATE_CTRL b0: C64_STOP pauses the whole machine
     c64_stop(true);
     wait_halted(true);
     memonly(true);                              // C64::freeze_slim
-    uint32_t g0 = top->gclk_edges, cy0 = cycles();
+    uint32_t g0 = top->gclk_edges;
     std::vector<uint8_t> cb(1024), rb(1024);
     for (int i = 0; i < 1024; i++) cb[i] = io(0x18F000 + i, false, 0);
     for (int i = 0; i < 1024; i++) rb[i] = rd(uint16_t(0x0400 + i));
@@ -538,7 +416,7 @@ static void test_freeze_nocycle()
         bad += rd(uint16_t(0x0400 + i)) != uint8_t(i * 7);
     }
     ck(bad == 0, "the menu through the RAM port and the colour RAM aperture reads back (%d wrong)", bad);
-    ck(top->gclk_edges == g0 && cycles() == cy0, "no machine cycle: C64 clock edges +%u, CYCLES +%u", top->gclk_edges - g0, cycles() - cy0);
+    ck(top->gclk_edges == g0, "no machine cycle: C64 clock edges +%u", top->gclk_edges - g0);
     ck((cb[0] & 0xF0) == 0xF0, "colour RAM read gives $Fx (%02X)", cb[0]);
     for (int i = 0; i < 1024; i++) { io(0x18F000 + i, true, cb[i] & 0x0F); wr(uint16_t(0x0400 + i), rb[i]); }
     memonly(false);
@@ -549,8 +427,8 @@ static void test_freeze_nocycle()
 static int run(const char *state)
 {
     restore(state);
-    uint32_t id = treg(0, 0x000);
-    ck(id == 0x32585254, "ID %08X", id);
+    uint32_t id = trd(0x000);
+    ck(id == 0x32585254, "ID %08X (our IO block through ultimate_sys)", id);
     install(0xC000, PROG_X, sizeof PROG_X);
     type("SYS49152\r");
     run_ms(100);
@@ -560,7 +438,7 @@ static int run(const char *state)
     save(MID);
     const char *only = getenv("ULTSYS_ONLY");
     auto on = [&](char c) { return !only || strchr(only, c); };
-    if (on('1')) { printf("1. D page through ultimate_sys in a debugger stop = the app freeze's\n"); test_window(); }
+    if (on('1')) { printf("1. the D page through ultimate_sys in the app's freeze\n"); test_window(); }
     if (on('2')) { printf("2. flags\n"); test_flags(); }
     if (on('3')) { printf("3. writes\n"); test_writes(); }
     if (on('4')) { printf("4. MEMONLY\n"); test_memonly(); }

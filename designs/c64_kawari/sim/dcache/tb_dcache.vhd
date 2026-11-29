@@ -228,7 +228,7 @@ begin
         end loop;
     end process;
 
-    -- a writer that is only known through the toggle (cart_fill, drive, REU, JTAG, engine, video): writes the
+    -- a writer that is only known through the toggle (cart_fill, drive, REU / sampler, video): writes the
     -- model's memory behind the bus and toggles ext_tgl, ext_delay clocks after the command
     ext_agent: process
         variable seen : std_logic := '0';
@@ -339,7 +339,7 @@ begin
             if dma_done /= want then err("DMA write did not finish"); end if;
         end procedure;
 
-        -- a write by a master the cache is told about only through the toggle (cart_fill, drive, REU, JTAG, engine, video)
+        -- a write by a master the cache is told about only through the toggle (cart_fill, drive, REU / sampler, video)
         procedure ext_post(addr : natural; d : std_logic_vector(31 downto 0); toggle : boolean; delay : natural) is
             variable i : integer := widx(to_unsigned(addr, 26));
         begin
@@ -604,7 +604,7 @@ begin
         a := 16#0700#;
         ld(a, ref(widx(to_unsigned(a, 26))), "S9"); ld(a, ref(widx(to_unsigned(a, 26))), "S9");
         rst <= '1'; clocks(3);
-        ext_write(a, X"00C0DE00", false);                 -- changed while the CPU was in reset (JTAG window)
+        ext_write(a, X"00C0DE00", false);                 -- changed by another master while the CPU was in reset
         clocks(2);
         rst <= '0'; clocks(6);
         ld(a, X"00C0DE00", "S9 stale after a reset");

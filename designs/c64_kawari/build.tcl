@@ -67,10 +67,10 @@ set core_read {
     $kawari/hires_pixel_sequencer.v $kawari/hires_matrix.v $kawari/hires_addressgen.v $kawari/cycles.v \
     $kawari/comp_sync.v $kawari/bus_access.v $kawari/border.v $kawari/addressgen_spartan.v $kawari/vicii.v ]
 
-  read_verilog c64_core.v c64_mem.v cart_slot.v slot_port.v trx_dbg.v
+  read_verilog c64_core.v c64_mem.v cart_slot.v slot_port.v
   read_xdc -mode out_of_context c64_core_ooc.xdc
 }
-set core_files [concat [trx_tree $core] [trx_tree $trxsid/rtl] [trx_tree $trxsid/mem] c64_core.v c64_mem.v cart_slot.v slot_port.v trx_dbg.v c64_core_ooc.xdc [lsort [glob mem/*.mem]]]
+set core_files [concat [trx_tree $core] [trx_tree $trxsid/rtl] [trx_tree $trxsid/mem] c64_core.v c64_mem.v cart_slot.v slot_port.v c64_core_ooc.xdc [lsort [glob mem/*.mem]]]
 # SID: reDIP, 8 SIDs, by default (T25.4). TRX_SID=redip2 in the environment builds the
 # two-SID reDIP (c64_top.v `ifdef SID_REDIP), TRX_SID=1 the T25.1 engine of cores/trx_sid
 # (Alex, 2026-10-02: it did not fit next to T20/T21/T28).
@@ -124,9 +124,9 @@ read_verilog -sv hdmi_gtp.v
 # unforked ones come from the vendor tree. The core's own copy ($core/hdmi, core_read above) is a different synthesis run.
 read_verilog -sv [list {*}[glob hdmi_enc/*.sv] hdmi_enc/hdmi.v $core/hdmi/audio_sample_packet.sv $core/hdmi/audio_info_frame.sv \
   $core/hdmi/source_product_description_info_frame.sv]
-read_verilog $core_stub top.v vic_scaler.v pal_ram.v av_out.v hdmi_timing.v mode_req.v cdce_mode.v tmds_rep.v mode_ctl.v c64u_keyboard.v bling_keyboard.v jtag_dbg.v ddr2_port.v ddr2_ctrl.v ddr2_lean.v cal_seq.v i2s_out.v sock_audio.v \
-  con_ring.v udp_stream.v udp_audio.v stream_mux.v app_i2c.v overlay.v usb_phy.v iec_bus.v \
-  cart_fill.v trx_io.v trx_sys.v dma_win.v pix_layer.v c64_text.v trx_engine.v drv_dbg.v app_input.v rv_dbg.v
+read_verilog $core_stub top.v vic_scaler.v pal_ram.v av_out.v hdmi_timing.v mode_req.v cdce_mode.v tmds_rep.v mode_ctl.v c64u_keyboard.v bling_keyboard.v ddr2_port.v ddr2_ctrl.v ddr2_lean.v cal_seq.v i2s_out.v sock_audio.v \
+  udp_stream.v udp_audio.v stream_mux.v app_i2c.v overlay.v usb_phy.v iec_bus.v \
+  cart_fill.v trx_io.v trx_sys.v dma_win.v pix_layer.v c64_text.v app_input.v
 read_verilog bling_io.v case_leds.v reu_ddr_map.v
 # Gideon's RISC-V and the blocks around it (vendor/gideon), our boot ROM package
 # for his bootrom_8k, his 1541 drive (drive_unit.vhd, drive_mem.vhd), his
@@ -206,15 +206,11 @@ read_xdc pins.xdc
 read_xdc gtp_pins.xdc
 read_xdc usb_pins.xdc
 
-# T46 (Alex 2026-11-13): the JTAG debug master (jtag_dbg, tools/trxdbg.py) only in a dev build. TRX_FEATURES
-# names the optional blocks; here jtag is the only one and it is off unless listed (TRX_FEATURES=jtag).
-# A softload does not need it: the loader that starts a .cfw hands the app over in DDR2 (boot magic at 0xFFFC).
-set top_defs {}
-set trx_on {}
-if {[info exists ::env(TRX_FEATURES)]} { set trx_on [split $::env(TRX_FEATURES) ", "] }
-if {"jtag" ni $trx_on} { lappend top_defs -verilog_define NO_JTAG_DBG; puts "=== JTAG debug: off (TRX_FEATURES without jtag)" } \
-else { puts "=== JTAG debug: on (TRX_FEATURES=jtag)" }
-synth_design -top top -part $part -generic FPGA_TYPE=$fpga_type {*}$top_defs
+# TRX_FEATURES names optional blocks (ci/vivado.env); c64_kawari has none since K1 D8 took the JTAG debug master out.
+if {[info exists ::env(TRX_FEATURES)] && $::env(TRX_FEATURES) ne ""} {
+  error "TRX_FEATURES=$::env(TRX_FEATURES): c64_kawari has no optional block (K1 D8)"
+}
+synth_design -top top -part $part -generic FPGA_TYPE=$fpga_type
 read_checkpoint -cell c64 $core_dcp
 report_utilization -file $bdir/utilization_synth.rpt
 report_utilization -hierarchical -hierarchical_depth 8 -file $bdir/utilization_hier_synth.rpt

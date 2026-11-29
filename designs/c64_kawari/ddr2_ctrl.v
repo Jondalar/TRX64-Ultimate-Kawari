@@ -3,12 +3,11 @@
 //
 //   ddr2_lean  our controller and PHY (ddr2_lean.v), `app_*` as MIG's, ui_clk 75 MHz
 //   cal_seq    init and read calibration in hardware through ddr2_lean's register block
-//              (cal_seq.v: the sequence that ran 4 hours on the board in ddr2_test)
+//              (cal_seq.v: the sequence that ran 4 hours on the board in the former ddr2_test design)
 //
 // `init_calib_complete` rises when cal_seq is done and ok; it stays low for ever when the
 // calibration finds no window (then `cal_done` = 1, `cal_ok` = 0 and `cal_res` shows where it
-// stopped). The calibration result, readable by the app (trx_io page 0, 0x101A0020) and by
-// trxdbg (JTAG 0x100051, tools/trxdbg.py ddr2), is `cal_res`, no registers of its own: cal_seq's
+// stopped). The calibration result, readable by the app (trx_io page 0, 0x101A0020), is `cal_res`, no registers of its own: cal_seq's
 // result registers are final once `cal_done` is set (ui_clk; the readers are in other clock
 // domains and look at the word only after they have seen `cal_done` through their own
 // synchronizer or after the boot ROM has seen DDR2 ready):

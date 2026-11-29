@@ -8,8 +8,8 @@
 // back at 64 MB (as the REU would, and the CPU on top), to load the DDR2.
 // dp_*: the drive port's accesses (sys_clk cycles from request to done).
 // The machine pause as in top.v: c64_core's gate (a BUFGCE model below), the
-// drive halted through a synchronizer; the app's DMA port, the VIC's raster
-// position and the state bus for tb_pause.cpp.
+// drive halted through a synchronizer; the app's DMA port and the VIC's raster
+// position for tb_pause.cpp.
 module tb_drive_top #(
     parameter [22:0] TURBO_HOLD = 23'd5000   // T29: PHI2 cycles at 1 MHz after a reset (the core's 2^22 is longer than a bench boot)
 ) (
@@ -37,8 +37,6 @@ module tb_drive_top #(
     output wire [7:0]  dma_rdata,
     output wire [9:0]  pix_x,
     output wire [8:0]  pix_y,
-    input  wire [11:0] sb_addr,             // state bus (c64_core.v), data 2 clocks later
-    output wire [31:0] sb_rdata,
     // drive (sys_clk)
     input  wire        io_read, io_write,
     input  wire [15:0] io_addr,
@@ -126,8 +124,7 @@ module tb_drive_top #(
         .dma_done(dma_done), .dma_rdata(dma_rdata), .ultimax(1'b0),
         .iec_atn_o(c64_atn_o), .iec_clk_o(c64_clk_o), .iec_data_o(c64_data_o),
         .iec_atn_i(c64_atn), .iec_clk_i(c64_clk), .iec_data_i(c64_data),
-        .sb_addr(sb_addr), .sb_rdata(sb_rdata), .sb_frozen(), .dbg_rom(1'b0),
-        .cap_every(8'd0), .cap_gen(), .cap_tgl(), .cap_nosnap(),
+        .dbg_rom(1'b0), .gate_shut(),
         .cram_addr(10'd0), .cram_we(1'b0), .cram_wdata(4'd0), .cram_rdata()
     );
 
@@ -188,8 +185,6 @@ module tb_drive_top #(
         .c_wdf_wren(1'b0), .c_wdf_rdy(), .c_rd_data(), .c_rd_data_valid(),
         .v_addr(27'd0), .v_cmd(3'b001), .v_en(1'b0), .v_rdy(), .v_wdf_data(128'd0), .v_wdf_mask(16'd0),
         .v_wdf_wren(1'b0), .v_wdf_rdy(), .v_rd_data_valid(), .v_urgent(1'b0),
-        .e_addr(27'd0), .e_cmd(3'd0), .e_en(1'b0), .e_rdy(), .e_wdf_data(128'd0), .e_wdf_mask(16'd0),
-        .e_wdf_wren(1'b0), .e_rd_data_valid(),
         .app_addr(app_addr), .app_cmd(app_cmd), .app_en(app_en), .app_rdy(app_rdy),
         .app_wdf_data(app_wdf_data), .app_wdf_mask(app_wdf_mask), .app_wdf_wren(app_wdf_wren),
         .app_wdf_rdy(app_wdf_rdy), .app_rd_data(app_rd_data), .app_rd_data_valid(app_rd_data_valid)

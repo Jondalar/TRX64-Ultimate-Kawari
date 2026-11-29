@@ -38,10 +38,6 @@ module trx_sampler (
     output reg         oe = 1'b0,
     output reg   [7:0] dout = 8'd0,
     output reg         irq = 1'b0,
-    // U13: the monitor's look: what a read of la would return now ({oe, dout} one clock late on the bus, at once here)
-    input  wire [15:0] la,
-    output wire        l_oe,
-    output wire  [7:0] l_dout,
 
     // the app (trx_io.v page 8): toggle handshake, address and data held until the answer toggles back
     input  wire        a_tgl,
@@ -69,7 +65,7 @@ localparam [7:0] VERSION = 8'h01;
 always @(posedge clk) en_s <= {en_s[0], c64_en};
 wire en = en_s[1];
 reg   [7:0] irq_pend = 8'd0;                // clk2x register, read here (a few ns of mux, a half-rate path)
-// a read of a: {the sampler answers, the byte}; the bus read and the monitor's look (U13) both take it from here.
+// a read of a: {the sampler answers, the byte}, for the bus read.
 // Status (+0) is the pending mask of the voices the C64 can see, bit n = voice n, the same in every window
 // (ADR-0069); voice 7 has no window here, so bit 7 reads 0.
 function [8:0] rd_val(input [15:0] a, input e, input [7:0] ip);
@@ -82,9 +78,6 @@ always @(posedge clk) begin
     dout <= rd_bus[7:0];
     irq  <= en && (irq_pend != 8'd0);
 end
-wire  [8:0] rd_look = rd_val(la, en, irq_pend);
-assign l_oe   = rd_look[8];
-assign l_dout = rd_look[7:0];
 
 reg         tk_tgl = 1'b0, c_tgl = 1'b0;
 reg   [7:0] c_addr = 8'd0, c_data = 8'd0;

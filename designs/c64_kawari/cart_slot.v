@@ -98,26 +98,7 @@ module cart_slot (
     input  wire [10:0] ee_addr,
     input  wire        ee_we,
     input  wire  [7:0] ee_wdata,
-    output reg   [7:0] ee_rdata,
-    // the model's banking registers {reg_1, reg_0} (state bus, c64_core.v)
-    output wire [15:0] st_bank,
-    // its RAM writes as they go into the queue (write log, trx_engine.v)
-    output wire        wtap,
-    output wire [14:0] wtap_addr,
-    output wire  [7:0] wtap_data,
-    // a look without a bus cycle (the lens unit, T12 §11 Q2, T21 §3.4.1): what a
-    // read of pk_addr as ROML (pk_cls 0), ROMH (1), IO1 (2) or IO2 (3) would
-    // return now: nothing (pk_hit 0: open bus), a register value (pk_mem 0:
-    // pk_data), or the image / cartridge RAM byte at pk_maddr (b22 RAM), which
-    // the caller reads from DDR2. Combinational from the model's registers
-    // (stable while the machine is paused); no state changes, no line fetch.
-    input  wire [15:0] pk_addr,
-    input  wire  [1:0] pk_cls,
-    output wire        pk_hit,
-    output wire        pk_mem,
-    output wire [23:0] pk_maddr,
-    output wire  [7:0] pk_data,
-    output wire  [7:0] pk_mask             // U13: the bits of pk_data the cartridge drives (the rest is the open bus)
+    output reg   [7:0] ee_rdata
 );
     // ---- register toggles into this clock --------------------------------------
     (* ASYNC_REG = "TRUE" *) reg [2:0] kill_s = 3'b000, force_s = 3'b000, ack_s = 3'b000;
@@ -155,7 +136,6 @@ module cart_slot (
             cart_en <= 1'b0;
     end
 
-    wire ar = d[8*32 + 4];                      // the Action Replay block
     wire ee = d[8*32 + 3];                      // the 93C86 EEPROM on R0
 
     // ---- the model -------------------------------------------------------------
@@ -167,9 +147,6 @@ module cart_slot (
     wire  [7:0] c_dmask;
     wire        fevt_pulse;
     wire  [7:0] cache_byte, ram_byte;
-    wire        pk_io_sel, pk_rom_sel, pk_ram_sel;
-    wire [22:0] pk_rom_addr;
-    wire [14:0] pk_ram_addr;
 
     // the model arms a freeze whenever it sees the button: one clock per push
     reg frz_d = 1'b0;
@@ -190,10 +167,7 @@ module cart_slot (
         .rom_addr(c_rom_addr), .rom_enable(), .rom_ready(1'b1), .rom_dout(cache_byte), .rom_select(c_rom_sel),
         .ram_addr(c_ram_addr), .ram_enable(), .ram_we(c_ram_we), .ram_wdata(c_ram_wdata),
         .ram_wdata_own(c_ram_own), .ram_ready(1'b1), .ram_dout(ram_byte), .ram_select(c_ram_sel),
-        .st_bank(st_bank),
-        .pk_addr(pk_addr), .pk_roml(pk_cls == 2'd0), .pk_romh(pk_cls == 2'd1), .pk_io1(pk_cls == 2'd2),
-        .pk_io2(pk_cls == 2'd3), .pk_io_sel(pk_io_sel), .pk_io_dout(pk_data), .pk_io_mask(pk_mask), .pk_rom_sel(pk_rom_sel),
-        .pk_rom_addr(pk_rom_addr), .pk_ram_sel(pk_ram_sel), .pk_ram_addr(pk_ram_addr)
+        .st_bank()
     );
 
     assign cart_active  = cart_en;
@@ -202,13 +176,6 @@ module cart_slot (
     assign nmi          = c_nmi && cart_en;
     assign irq          = c_irq && cart_en;
     assign io2_we_valid = c_io2_we_valid && cart_en;
-
-    // the look: as below, for pk_addr (the model's rom_addr is the image
-    // offset; it reads ROM before RAM, the Action Replay RAM before ROM)
-    wire        pk_ram  = pk_ram_sel && (ar || !pk_rom_sel);
-    assign pk_hit   = cart_en && (pk_io_sel || pk_rom_sel || pk_ram_sel);
-    assign pk_mem   = !pk_io_sel;
-    assign pk_maddr = pk_ram ? {9'b010000000, pk_ram_addr} : {pk_rom_addr[22], 1'b0, pk_rom_addr[21:0]};
 
     // what this bus access reads from the cartridge: the image (the model's
     // rom_addr is the offset in it) or RAM through the cache, or the model's
@@ -300,9 +267,6 @@ module cart_slot (
     reg  [4:0] f_set = 5'd0;
     wire       victim = !used0[set] ? 1'b0 : !used1[set] ? 1'b1 : lru[set];
     wire       wr_req = mem_write && !rq_full;
-    assign wtap      = wr_req;
-    assign wtap_addr = c_ram_addr;
-    assign wtap_data = din;
     wire       flush  = reset || force_ || inval;
     wire       start  = mem_read && !(m0 || m1) && !fetching && !rq_full && !wr_req && !flush;
 

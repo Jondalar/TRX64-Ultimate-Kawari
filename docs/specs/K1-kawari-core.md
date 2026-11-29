@@ -1,6 +1,6 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-11-29. Decided: D1-D11 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-11-29. Decided: D1-D12 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`), K1.3's application part and its gateware cut (D7/D8; the build's numbers not
 yet); Kawari not yet.
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
@@ -62,6 +62,9 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   iterieren über nacht heute falls es nicht baut. Dann halt zu erstmal reSID8 auf resid 1 sid reduzieren, Sampler weg usw .."):** the goal
   of the night of 2026-11-29 is a Kawari v1.20 build with its extensions that routes; builds may be iterated without asking; where it does
   not fit, D10's features give way in this order: reSID8 down to one SID, the sampler, then further ones, each recorded here.
+- **D12 (Alex, 2026-11-29: "Bitte ja", on removing designs/ddr2_test and designs/hdmi_test so a build is c64_kawari alone):**
+  `designs/ddr2_test/` and `designs/hdmi_test/` go; `ci/bitstream.sh c64u` (every `designs/*/build.tcl`) builds `designs/c64_kawari`
+  alone. The JTAG debug master `jtag_dbg.v`, whose last user was ddr2_test, goes with them.
 
 ## 3. Questions (Alex, one at a time)
 
@@ -154,3 +157,22 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   and `menu_video` null; the capability `ring`; `pack_cor.sh` (no twfont, no ring/monitor sources), `ci/lint.sh` (lint-src on base and uci, no
   monitor gate), `tools/emu_ops.py` (no ping on TCP 4312). Local: `ci/lint.sh tree` and `core:trx64uk` pass; pack and emulator in the CI.
   Left for Q7: the board tests under `tests/` that use TCP 4312 or the JTAG debug path, `tools/c64re_read.py`.
+- 2026-11-29: K1.3, the gateware's part of D7/D8, and D12. Removed: `trx_engine.v` (and the write-log taps in `c64_mem`, `cart_slot`,
+  `c64_top`), `trx_dbg.v`, `drv_dbg.v`, `rv_dbg.v` (and `rv_tap`), `con_ring.v`, `jtag_dbg.v` with `bk_mem` and the JTAG window, the state
+  bus's staging, restore and SB_LOAD (the cores keep their ports, inputs tied inactive), snapshot and capture (CAP_CTRL, the `cap_tgl` IRQ),
+  STOP_POS/RESUME_PHASE, the look unit (LK_REQ/LK_RES and `lk_*` through `c64_top`, the arbiter, REU, cartridge, SID, sampler, turbo,
+  `dma_win`), the `jtag_tck` constraints; `build.tcl` refuses a non-empty TRX_FEATURES. Kept: `dma_win`'s DMA, TX_VIEW (its reader
+  `c64_text`), the machine pause and freeze (GATE_CTRL frz/halted/shut), the turbo's `sb_vic`/`sb_cia` reads; the drive halts with the
+  machine pause (`drv_halt_s[1]`). No kept feature used the engine's COPY/FILL. CAPS 0xFF -> 0xF1, CAPS2 0xF7 -> 0x42, CAPS3 b1 (the look
+  covers the I/O page) cleared, IRQ b1-b3 read 0; the TOML A follows. D12: `designs/ddr2_test/`, `designs/hdmi_test/`, `tools/ddr2_status.py`
+  removed; the DDR2 benches of the kept controller moved to `designs/c64_kawari/sim/ddr2/` (the `ddr2_test` bench went with its design);
+  `tools/load.sh` and `tools/vivado.sh` default to `c64_kawari`; `PROVENANCE.md`. Benches dropped: ring, dbg, dbgsess, statebus, rvdbg, apply,
+  cart_equiv (needs TRX64-Ultimate's history), ddr2_test; checks dropped from kept benches: cart_unit's look checks, cart's peek and
+  action_replay_on, pause check 4 and the state bus following DMA, turbo's restore through staging, slot's lens and lens_soak (lens_pause is
+  pause_soak over DMA), uci_core's look block, ultsys's debugger-stop control. Local: yosys elaborates `top` and `c64_core` (hierarchy
+  -check), nvc analyses the build's VHDL; PASS: mig_arb, reu_map, trx_io, cart_unit, still60, the six DDR2 benches (iverilog), reu, steal,
+  uci_core, input_core, cart, slot, turbo, dma_io (its bench rot fixed), sampler (Verilator); pixlayer fails as it does at HEAD (frame 4
+  underrun, 49 lines); the GHDL benches (ultsys, pause, drive, drive_mem, uci, dma_bus, eth, usb, dcache, flash_*, rvmul) only in the CI;
+  `ci/lint.sh bits:c64_kawari`, `core:trx64uk`, `tree` pass. The room it made comes from the next build. Left: `drive_unit`'s debug outputs
+  and Gideon patches 0004/0005 stay, unconnected; the text layer stays (TX_VIEW, `c64_text`) although D10 lists it; Q7 (`tools/trxdbg.py`,
+  the JTAG board tests, the app's JTAG load into an SRAM bitstream).

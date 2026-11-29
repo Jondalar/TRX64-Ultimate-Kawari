@@ -67,30 +67,7 @@ module PLLE2_BASE #(
     end
 endmodule
 
-module MMCME2_BASE #(
-    parameter real CLKIN1_PERIOD = 20.0, parameter integer DIVCLK_DIVIDE = 1,
-    parameter real CLKFBOUT_MULT_F = 20.0, parameter real CLKOUT0_DIVIDE_F = 5.0
-) (
-    input  wire CLKIN1, CLKFBIN, PWRDWN, RST,
-    output wire CLKFBOUT, CLKOUT0, CLKOUT0B, CLKOUT1, CLKOUT1B, CLKOUT2, CLKOUT2B, CLKOUT3,
-                CLKOUT3B, CLKOUT4, CLKOUT5, CLKOUT6, CLKFBOUTB,
-    output reg  LOCKED
-);
-    localparam integer HALF = $rtoi(CLKIN1_PERIOD * 1000.0 * DIVCLK_DIVIDE / CLKFBOUT_MULT_F * CLKOUT0_DIVIDE_F / 2.0);
-    reg c0 = 1'b0;
-    always #(HALF) c0 = ~c0;
-    assign CLKOUT0 = LOCKED ? c0 : 1'b0;
-    assign CLKFBOUT = 1'b0;
-    assign {CLKOUT0B, CLKOUT1, CLKOUT1B, CLKOUT2, CLKOUT2B, CLKOUT3, CLKOUT3B, CLKOUT4, CLKOUT5, CLKOUT6, CLKFBOUTB} = 11'd0;
-    initial LOCKED = 1'b0;
-    always @(RST) begin
-        if (RST) LOCKED <= 1'b0;
-        else LOCKED <= #1000000 1'b1;
-    end
-endmodule
-
 module BUFG (input wire I, output wire O); assign O = I; endmodule
-module IBUF (input wire I, output wire O); assign O = I; endmodule
 module OBUF (input wire I, output wire O); assign O = I; endmodule
 module IOBUF (inout wire IO, input wire I, input wire T, output wire O);
     assign IO = T ? 1'bz : I;
@@ -100,12 +77,6 @@ module IOBUFDS (inout wire IO, inout wire IOB, input wire I, input wire T, outpu
     assign IO  = T ? 1'bz : I;
     assign IOB = T ? 1'bz : ~I;
     assign O   = (IO === 1'b1 && IOB !== 1'b1) ? 1'b1 : 1'b0;
-endmodule
-
-module BSCANE2 #(parameter integer JTAG_CHAIN = 1) (
-    output wire CAPTURE, DRCK, RESET, RUNTEST, SEL, SHIFT, TCK, TDI, UPDATE, TMS, input wire TDO
-);
-    assign {CAPTURE, DRCK, RESET, RUNTEST, SEL, SHIFT, TCK, TDI, UPDATE, TMS} = 10'd0;
 endmodule
 
 module IDELAYCTRL (output reg RDY, input wire REFCLK, input wire RST);

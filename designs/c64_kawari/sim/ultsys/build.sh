@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Build the debugger-stop bench THROUGH ultimate_sys (tb_ultsys.cpp, T12 §14.8): tb_dbgs_top
-# (sim/dbgsess) with the app's DMA window made by ultimate_sys.vhd itself (ghdl synth to Verilog, the
-# RISC-V replaced by rvlite_bfm.v), in a Verilator model. Needs ghdl
+# Build the app's window bench THROUGH ultimate_sys (tb_ultsys.cpp): tb_us_top.v (c64_core, dma_win,
+# trx_sys, trx_io) with the app's DMA window and register accesses made by ultimate_sys.vhd itself (ghdl
+# synth to Verilog, the RISC-V replaced by rvlite_bfm.v), in a Verilator model. Needs ghdl
 # (the 6502n and 1541 VIA are VHDL: ghdl synth turns them into Verilog), verilator, 64tass and
 # python3 on PATH, e.g. the OSS CAD Suite. Run it niced: one simulation at a time on the Mac.
 # JOBS = verilator's -j (default 1).
@@ -89,8 +89,8 @@ PY
            hires_addressgen cycles comp_sync bus_access border addressgen_spartan vicii; do
     echo $K/$f.v
   done
-  echo $D/c64_core.v $D/trx_dbg.v $D/c64_mem.v $D/cart_slot.v $D/slot_port.v $D/cart_fill.v $out/gen/proc_core.v $out/gen/iecdrv_via6522.v $out/gen/T65.v
-  echo $D/dma_win.v $D/trx_sys.v $D/ddr2_port.v $D/sim/dbgsess/tb_dbgs_top.v $out/gen/tb_us_top.v $out/gen/ultimate_sys_nostub.v $out/gen/rvlite_bfm.v
+  echo $D/c64_core.v $D/c64_mem.v $D/cart_slot.v $D/slot_port.v $out/gen/proc_core.v $out/gen/iecdrv_via6522.v $out/gen/T65.v
+  echo $D/dma_win.v $D/trx_sys.v $D/trx_io.v $out/gen/tb_us_top.v $out/gen/ultimate_sys_nostub.v $out/gen/rvlite_bfm.v
 } > "$out/gen/files.f"
 
 # init files the sources read by bare name, relative to the run directory

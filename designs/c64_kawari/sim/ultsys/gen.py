@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # gen.py <ultimate_sys_gen.v> <out dir>: from the ghdl-synthesized Verilog,
 #  - tb_us_inst.vh: the instance of ultimate_sys with every input idle (1 for the ones that idle high)
-#    and the C64 side's wires bound by name,
+#    and the wires of tb_us_top.v (the window, C64_MODE/C64_STOP, trx_io's bus) bound by name,
 #  - rvlite_bfm.v: the RISC-V stand-in module in place of the stub's, same name and ports,
 #  - ultimate_sys_nostub.v: the generated file without the stub module.
 import re, sys
@@ -57,8 +57,9 @@ bound = {
     'clock': 'cpu_clk', 'reset': 'cpu_rst', 'eth_clock': 'cpu_clk', 'eth_reset': 'cpu_rst', 'c64_clock': 'clk',
     'dma_req_tgl': 'dma_req_tgl', 'dma_addr': 'dma_addr', 'dma_we': 'dma_we', 'dma_wdata': 'dma_wdata',
     'dma_bus': 'dma_bus', 'dma_rom': 'dma_rom', 'dma_done_tgl': 'dma_done_tgl', 'dma_rdata': 'dma_rdata',
-    'dbg_stop': 'dbg_stop_o', 'c64_pause_req': 'app_stop', 'c64_ultimax_req': 'app_ultimax',
-    'c64_reset_req': 'app_reset',
+    'c64_pause_req': 'app_stop', 'c64_ultimax_req': 'app_ultimax', 'c64_reset_req': 'app_reset',
+    'cw_we': 'cw_we', 'cw_re': 'cw_re', 'cw_addr': 'cw_addr', 'cw_wdata': 'cw_wdata', 'cw_rdata': 'cw_rdata',
+    'cw_ack': 'cw_ack', 'cw_irq': 'cw_irq',
 }
 bound['keys'] = 'ult_keys'
 bound['joys'] = 'ult_joys'
@@ -66,7 +67,6 @@ bound['restore_pin'] = 'ult_restore'
 bound['scanlines'] = 'ult_scan_o'
 bound['c64_dbg_tgl'] = 'ult_dbg_tgl'
 bound['c64_dbg_data'] = 'ult_dbg_data'
-bound['dbg_stop'] = '(dbg_stop_o & ~ign_dbg)'   # ign_dbg: control run, the old behaviour (ultimate_sys never sees the stop)
 high = {'ddr_ready', 'uart_rxd', 'wifi_rxd', 'sd_miso', 'sd_detectn', 'flash_miso', 'mdio_i', 'hdmi_hpd',
         'iec_atn_i', 'iec_clk_i', 'iec_data_i', 'iec_reset_n'}
 lines = []

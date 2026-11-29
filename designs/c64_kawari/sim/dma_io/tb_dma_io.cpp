@@ -41,12 +41,19 @@ static bool grab;
 
 static void tick()
 {
-    top->clk = 1; top->gclk = 1; top->snd_clk = 1; top->cart_wclk = 1;
+    // the BUFGCE: gclk's edge passes if the enable was high before it; clk2x (the CPU and c64_mem's
+    // second port) rises with every clk edge and falls halfway
+    bool pass = top->gate_ce;
+    top->clk = 1; top->gclk = pass; top->snd_clk = 1; top->cart_wclk = 1; top->clk2x = 1;
+    top->eval();
+    top->clk2x = 0;
     top->eval();
 #ifdef TRACE
     if (tracing) tfp->dump(clocks * 2);
 #endif
-    top->clk = 0; top->gclk = 0; top->snd_clk = 0; top->cart_wclk = 0;
+    top->clk = 0; top->gclk = 0; top->snd_clk = 0; top->cart_wclk = 0; top->clk2x = 1;
+    top->eval();
+    top->clk2x = 0;
     top->eval();
 #ifdef TRACE
     if (tracing) { tfp->dump(clocks * 2 + 1); tracing--; }
@@ -59,23 +66,32 @@ static void run_cycles(uint64_t n) { for (uint64_t i = 0; i < n * 32; i++) tick(
 
 #define CHECK(cond, ...) do { if (!(cond)) { fails++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
 
-// c64_mem's debug port: the RAM itself, no bus cycle; with dbg_rom the ROM
-// block (byte offset: char 0x0000, KERNAL 0x2000, BASIC 0x4000)
-static uint8_t peek(uint16_t a) { top->dbg_addr = a; tick(); tick(); return top->dbg_rdata; }
+// c64_mem's second port (dbg_req: a request for it in this clock): the RAM itself, no bus cycle;
+// with dbg_rom the ROM block (byte offset: char 0x0000, KERNAL 0x2000, BASIC 0x4000)
+static uint8_t peek(uint16_t a)
+{
+    top->dbg_addr = a; top->dbg_req = 1;
+    tick(); tick();
+    top->dbg_req = 0;
+    uint8_t v = top->dbg_rdata;
+    tick();
+    return v;
+}
 static uint8_t peek_rom(uint16_t a)
 {
-    top->dbg_rom = 1; top->dbg_addr = a; tick();
-    uint8_t v = top->dbg_rdata;                 // the lane select holds for this clock
-    top->dbg_rom = 0; tick();
+    top->dbg_rom = 1;
+    uint8_t v = peek(a);
+    top->dbg_rom = 0;
     return v;
 }
 // the colour RAM's second port (c64_core cram_*): low nibble
 static uint8_t peek_color(uint16_t i) { top->cram_addr = i; tick(); tick(); return top->cram_rdata; }
 static void poke(uint16_t a, uint8_t v)
 {
-    top->dbg_addr = a; top->dbg_wdata = v; top->dbg_we = 1;
+    top->dbg_addr = a; top->dbg_wdata = v; top->dbg_we = 1; top->dbg_req = 1;
+    tick(); tick();
+    top->dbg_we = 0; top->dbg_req = 0;
     tick();
-    top->dbg_we = 0;
 }
 
 // the app's DMA window: one C64 bus cycle
@@ -125,13 +141,13 @@ static void init()
 {
     top->rst = 1; top->snd_rst = 1; top->audio_sample_en = 0;
     top->keys = 0; top->joy1 = 0; top->joy2 = 0; top->restore = 0;
-    top->dbg_addr = 0; top->dbg_we = 0; top->dbg_wdata = 0;
+    top->dbg_addr = 0; top->dbg_we = 0; top->dbg_wdata = 0; top->dbg_req = 0;
     top->reu_en = 1; top->reu_size = 5; top->reu_cmd_ready = 1; top->reu_rdata = 0; top->reu_rdata_valid = 0;
     top->cpu_reset_req = 0; top->cpu_pause_req = 0;
     top->cart_type = 0; top->cart_kill_tgl = 0; top->cart_force_tgl = 0;
     top->cart_ack_tgl = 0; top->cart_fill_be = 0;
     top->dma_req = 0; top->dma_addr = 0; top->dma_we = 0; top->dma_wdata = 0; top->ultimax = 0;
-    top->dbg_rom = 0; top->sb_addr = 0; top->cap_every = 0;
+    top->dbg_rom = 0;
     top->cram_addr = 0; top->cram_we = 0; top->cram_wdata = 0;
     for (int i = 0; i < 64; i++) tick();
     top->rst = 0; top->snd_rst = 0;

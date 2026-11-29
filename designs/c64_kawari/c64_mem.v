@@ -10,7 +10,7 @@
 // later with rdata_valid and stays until the next read. The second port runs
 // on the falling edge of clk2x (T29), which keeps going while the machine
 // pause stops clk. Two users share it, one access per falling edge: the
-// outside (dbg_*: JTAG, the app's DMA window, the text
+// outside (dbg_*: the app's DMA window, the text
 // layer; a request is dbg_req, staged on dbg_clk's edge, takes the first falling
 // edge after it, and its data is held in dbg_rdata) and the turbo CPU
 // (c64_turbo.v, tb_*, every falling edge the outside leaves it; tb_took
@@ -47,19 +47,13 @@ module c64_mem (
     output wire        wdata_ready,
     output reg  [15:0] rdata,
     output reg         rdata_valid,
-    // second port into the C64 RAM, one byte per access (debug over JTAG)
+    // second port into the C64 RAM or the ROM block, one byte per access (top.v: the app's DMA
+    // window, the text layer)
     input  wire [15:0] dbg_addr,
     input  wire        dbg_rom,
     input  wire        dbg_we,
     input  wire  [7:0] dbg_wdata,
-    output wire  [7:0] dbg_rdata,
-    // port A's RAM writes for the write log (trx_engine.v): wl_we in the clock
-    // before the edge that writes, wl_old the byte that edge overwrote
-    // (read-first), valid after it
-    output wire        wl_we,
-    output wire [15:0] wl_addr,
-    output wire  [7:0] wl_new,
-    output wire  [7:0] wl_old
+    output wire  [7:0] dbg_rdata
 );
     assign cmd_ready   = 1'b1;
     assign wdata_ready = 1'b1;
@@ -155,19 +149,12 @@ module c64_mem (
     assign tb_took   = took;
     wire [7:0] tb_rdata_ram = b_lane_ram ? b_ram_hi : b_ram_lo;
     wire [7:0] tb_rdata_rom = b_lane_rom ? b_rom_hi : b_rom_lo;
-    // the outside's data: the byte the served access read (a write's old byte: read-first, which
-    // the write log wants), copied on the first clk2x edge after the falling edge
+    // the outside's data: the byte the served access read, copied on the first clk2x edge after
+    // the falling edge
     reg  [7:0] e_hold = 8'd0;
     always @(posedge clk2x)
         if (took) e_hold <= b_ext_rom ? tb_rdata_rom : tb_rdata_ram;
     assign dbg_rdata = e_hold;
-
-    reg wl_lane = 1'b0;
-    always @(posedge clk) wl_lane <= wdata_we[1];
-    assign wl_we   = cmd_valid && cmd_we && is_ram && wdata_we != 2'b00;
-    assign wl_addr = {waddr[14:0], wdata_we[1]};
-    assign wl_new  = wdata_we[1] ? wdata[15:8] : wdata[7:0];
-    assign wl_old  = wl_lane ? ram_hi_q : ram_lo_q;
 
     always @(posedge clk) begin
         if (cmd_valid && is_ram) begin

@@ -30,7 +30,7 @@ module sm_io_top (
     trx_io tio (
         .clk(cpu_clk), .we(we), .re(re), .addr(addr), .wdata(wdata), .rdata(rdata), .ack(ack), .irq(),
         .rq_tgl(), .rq_addr(), .rq_we(), .rq_wdata(), .rs_tgl(1'b0), .rs_rdata(8'd0),
-        .stop_tgl(1'b0), .cap_tgl(1'b0), .eng_tgl(1'b0), .gap_tgl(1'b0),
+        .stop_tgl(1'b0),
         .sm_tgl(sm_tgl), .sm_addr(sm_addr), .sm_we(sm_we), .sm_wdata(sm_wdata), .sm_rs_tgl(sm_rs_tgl), .sm_rdata(sm_rdata),
         .p6_we(), .p6_re(), .p6_rdata(8'd0), .ev_vsync(1'b0), .ev_flip(1'b0),
         .fl_enable(), .fl_magic1(), .fl_magic2(), .fl_mask(), .fl_id(), .cart_desc(),

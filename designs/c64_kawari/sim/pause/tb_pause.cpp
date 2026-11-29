@@ -14,10 +14,6 @@
 //        only by the cycles the reads took (CIA 1 timer A, TOD, SID voice 3,
 //        VIC raster); each read after the first costs one C64 cycle; bus and
 //        RAM-port writes land; the machine goes on after the resume
-//     4. (inside 2 and 3) the state bus while paused: the 6510, VIC and CIA
-//        words do not move over P frames and cost no C64 clock; after bus DMA
-//        cycles they follow the machine (CIA 1 timer A 5 below what the
-//        first of five DMA reads saw)
 //
 // The test loop at $C000 blanks the screen (no bad lines: every bus DMA gets
 // its cycle at once), sets SID voice 3 to sawtooth at $FFFF, starts the TOD,
@@ -175,20 +171,6 @@ static void halt(bool on)
     exit(4);
 }
 static uint32_t drive_cycles() { return top->drv_dbg[7] & 0xFFFF; }
-// a state bus word (c64_core.v's map), read without side effects
-static uint32_t sb(int chip, int word)
-{
-    top->sb_addr = chip << 7 | word;
-    clk_tick(); clk_tick(); clk_tick();
-    return top->sb_rdata;
-}
-static std::vector<uint32_t> sb_all()
-{
-    std::vector<uint32_t> w;
-    static const int n[5] = {1, 3, 12, 5, 5};
-    for (int c = 1; c < 5; c++) for (int i = 0; i < n[c]; i++) w.push_back(sb(c, i));
-    return w;
-}
 static uint32_t raster() { return top->pix_y << 10 | top->pix_x; }
 static uint16_t counter() { return peek(0xC100) | peek(0xC101) << 8; }
 // gclk edges left out so far, modulo a frame
@@ -324,13 +306,7 @@ static int run(const char *state)
     run_us(5);                          // the drive's synchronizer and its last tick
     uint32_t g1 = top->gclk_edges, r1 = raster(), d1 = drive_cycles();
     uint16_t k1 = counter();
-    std::vector<uint32_t> sb1 = sb_all();
     for (unsigned f = 0; f < P; f++) run_clks(FRAME);
-    std::vector<uint32_t> sb2 = sb_all();
-    printf("4. state bus while paused: PC %04X A %02X, CIA 1 timer A %04X; %s after %u frames, C64 clocks +%u\n",
-           sb1[1] & 0xFFFF, sb1[0] & 0xFF, sb1[3 + 12 + 1] & 0xFFFF, sb1 == sb2 ? "the same" : "MOVED", P,
-           top->gclk_edges - g1);
-    CHECK(sb1 == sb2, "state bus words moved while paused");
     printf("2. paused %u frames at raster %u/%u: C64 clocks +%u, raster %u/%u, counter %04X -> %04X,"
            " drive cycles %u -> %u\n", P, r1 >> 10, r1 & 0x3FF, top->gclk_edges - g1, raster() >> 10,
            raster() & 0x3FF, k1, counter(), d1, drive_cycles());
@@ -372,10 +348,6 @@ static int run(const char *state)
     for (unsigned f = 0; f < P; f++) run_clks(FRAME);
     CHECK(top->gclk_edges == g2, "C64 clock ran while paused between DMAs");
     Io b = io_dma(e);
-    uint16_t sb_ta = sb(3, 1) & 0xFFFF;
-    // $DC04 was the first of the five reads: the timer has counted 5 cycles since
-    printf("   state bus after the five DMA reads: CIA 1 timer A %04X ($DC04 read %04X)\n", sb_ta, b.timer);
-    CHECK((uint16_t)(b.timer - sb_ta) == 5, "state bus does not follow the DMA cycles");
     printf("   after %u frames: timer %04X osc3 %02X tenths %X raster %u\n", P, b.timer, b.osc3, b.tenths, b.d012);
     // five reads, one cycle each, between a value and the same value again
     CHECK((uint16_t)(a.timer - b.timer) == 5, "CIA 1 timer A moved by %u, not 5", (uint16_t)(a.timer - b.timer));

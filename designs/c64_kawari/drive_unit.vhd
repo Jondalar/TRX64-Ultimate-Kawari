@@ -56,7 +56,7 @@ port (
     dirty_led_n     : out std_logic;
     audio_sample    : out signed(12 downto 0);
 
-    -- for the JTAG debug map: last GCR fetch address; GCR fetches and their
+    -- status words (no reader since K1 D8: ultimate_sys leaves dbg and cpu_trace open): last GCR fetch address; GCR fetches and their
     -- answers; the drive CPU's last bus cycle {0, ATN, DATA, CLK, SYNC, SO,
     -- IRQ, read, data, address}; SYNC and byte-ready (SO) edges, last GCR byte;
     -- {c1541_drive's dbg_status: half track, step, motor, mode, write_prot_n,
@@ -67,7 +67,7 @@ port (
     dbg             : out std_logic_vector(255 downto 0);
     -- the drive CPU's cycles as they complete (cpu_part_1541's debug stream,
     -- one clock after the cycle): {opcode fetch (patch 0004), ATN, DATA, CLK,
-    -- disk SYNC, SO, IRQ, read, data, address}, for drv_dbg.v
+    -- disk SYNC, SO, IRQ, read, data, address}
     cpu_trace       : out std_logic_vector(31 downto 0);
     cpu_trace_valid : out std_logic );
 end entity;

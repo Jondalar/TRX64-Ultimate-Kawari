@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The real mig_arb (designs/c64_kawari/ddr2_port.v) with all its clients in front of ddr2_lean and the
-// DDR2 model, a mixed load: cpu_mem_bridge (RISC-V), ddr2_port (REU/JTAG), the drive's toggle port,
-// cart_fill's line reads, the video client (streams of reads, sometimes urgent) and the engine
-// client, all at once from their own clocks, each checked: reads of a region preloaded in the
-// DRAM model (cart, video, engine, drive lines), read-after-write of private regions against a
+// DDR2 model, a mixed load: cpu_mem_bridge (RISC-V), ddr2_port (REU / sampler), the drive's toggle port,
+// cart_fill's line reads and the video client (streams of reads, sometimes urgent), all at once
+// from their own clocks, each checked: reads of a region preloaded in the
+// DRAM model (cart, video, drive lines), read-after-write of private regions against a
 // shadow memory (cpu, port, drive). First the functional list of designs/c64_kawari/sim/tb_mig_arb.v.
 //
 //   iverilog -g2012 -o tb.vvp tb_mig_arb_lean.v ../cal_seq.v ../../c64_kawari/ddr2_lean.v \
@@ -101,7 +101,6 @@ module tb #(
     endtask
 
     reg [26:0] v_addr = 0; reg v_en = 0, v_urgent = 0; wire v_rdy, v_wdf_rdy, v_valid;
-    reg [26:0] e_addr = 0; reg e_en = 0; wire e_rdy, e_valid;
 
     reg request = 0, rwn = 1; reg [7:0] tag = 8'h21; reg [25:0] address; reg [3:0] be; reg [31:0] wdata;
     wire [31:0] rdata; wire rack; wire [7:0] rack_tag, dack_tag;
@@ -125,8 +124,6 @@ module tb #(
         .c_rd_data_valid(c_valid),
         .v_addr(v_addr), .v_cmd(3'b001), .v_en(v_en), .v_rdy(v_rdy), .v_wdf_data(128'd0), .v_wdf_mask(16'd0),
         .v_wdf_wren(1'b0), .v_wdf_rdy(v_wdf_rdy), .v_rd_data_valid(v_valid), .v_urgent(v_urgent),
-        .e_addr(e_addr), .e_cmd(3'b001), .e_en(e_en), .e_rdy(e_rdy), .e_wdf_data(128'd0), .e_wdf_mask(16'd0),
-        .e_wdf_wren(1'b0), .e_rd_data_valid(e_valid),
         .app_addr(app_addr), .app_cmd(app_cmd), .app_en(app_en), .app_rdy(app_rdy),
         .app_wdf_data(app_wdf_data), .app_wdf_mask(app_wdf_mask), .app_wdf_wren(app_wdf_wren),
         .app_wdf_rdy(app_wdf_rdy), .app_rd_data(app_rd_data), .app_rd_data_valid(app_rd_data_valid));
@@ -174,20 +171,15 @@ module tb #(
     function [31:0] rnd(input dummy);
         begin rng = rng ^ (rng << 13); rng = rng ^ (rng >> 17); rng = rng ^ (rng << 5); rnd = rng; end
     endfunction
-    integer n_cpu = 0, n_port = 0, n_drv = 0, n_cart = 0, n_vid = 0, n_eng = 0;
+    integer n_cpu = 0, n_port = 0, n_drv = 0, n_cart = 0, n_vid = 0;
     reg load_on = 0;
 
-    // monitors of the shared read bus: expected addresses queued per client
+    // monitor of the shared read bus: the video client's expected addresses, queued
     reg [22:0] vq [0:255]; integer vq_w = 0, vq_r = 0;
-    reg [22:0] eq [0:255]; integer eq_w = 0, eq_r = 0;
     always @(posedge ui_clk) begin
         if (v_valid) begin
             if (c_rd !== ro_word(vq[vq_r % 256])) begin errors = errors + 1; $display("FAIL video read %0h", vq[vq_r % 256]); end
             vq_r = vq_r + 1; n_vid = n_vid + 1;
-        end
-        if (e_valid) begin
-            if (c_rd !== ro_word(eq[eq_r % 256])) begin errors = errors + 1; $display("FAIL engine read %0h", eq[eq_r % 256]); end
-            eq_r = eq_r + 1; n_eng = n_eng + 1;
         end
     end
 
@@ -289,21 +281,6 @@ module tb #(
             end
         end
     endtask
-    // engine: one read at a time, the frame ring's records
-    task engine_load;
-        reg [22:0] b;
-        begin
-            while (load_on) begin
-                b = rnd(0) % 900;
-                @(posedge ui_clk); e_en <= 1; e_addr <= {b, 3'b000};
-                @(posedge ui_clk); while (!e_rdy) @(posedge ui_clk);
-                eq[eq_w % 256] = b; eq_w = eq_w + 1;
-                e_en <= 0;
-                repeat (rnd(0) % 30) @(posedge ui_clk);
-                while (eq_r != eq_w) @(posedge ui_clk);
-            end
-        end
-    endtask
 
     integer cnt;
     initial begin
@@ -350,15 +327,15 @@ module tb #(
         // everything at once
         load_on = 1;
         fork
-            cpu_load; port_load; drive_load; cart_load; video_load; engine_load;
+            cpu_load; port_load; drive_load; cart_load; video_load;
             begin repeat (LOADCYC) @(posedge ui_clk); load_on = 0; end
         join
         cnt = 0;
-        while ((vq_r != vq_w || eq_r != eq_w) && cnt < 5000) begin @(posedge ui_clk); cnt = cnt + 1; end
+        while (vq_r != vq_w && cnt < 5000) begin @(posedge ui_clk); cnt = cnt + 1; end
         repeat (200) @(posedge ui_clk);
-        $display("LOAD: cpu %0d port %0d drive %0d cart lines %0d video reads %0d engine reads %0d; DRAM refreshes %0d reads %0d writes %0d, longest refresh gap %0d ns",
-                 n_cpu, n_port, n_drv, n_cart, n_vid, n_eng, board.dram.n_ref, board.dram.n_rd, board.dram.n_wr, board.dram.max_ref_gap / 1000);
-        if (vq_r != vq_w || eq_r != eq_w) begin errors = errors + 1; $display("FAIL: reads outstanding"); end
+        $display("LOAD: cpu %0d port %0d drive %0d cart lines %0d video reads %0d; DRAM refreshes %0d reads %0d writes %0d, longest refresh gap %0d ns",
+                 n_cpu, n_port, n_drv, n_cart, n_vid, board.dram.n_ref, board.dram.n_rd, board.dram.n_wr, board.dram.max_ref_gap / 1000);
+        if (vq_r != vq_w) begin errors = errors + 1; $display("FAIL: reads outstanding"); end
         if (board.dram.errors != 0 || board.contention != 0) begin errors = errors + 1; $display("FAIL: DRAM errors %0d, contention %0d", board.dram.errors, board.contention); end
         if (errors) $display("FAILED %0d", errors); else $display("PASS mig_arb on ddr2_lean: functional list and mixed load, 0 errors");
         $finish;

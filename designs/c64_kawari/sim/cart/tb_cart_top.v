@@ -56,38 +56,10 @@ module tb_cart_top (
 
     output wire        wait_cpu,
     output wire        fill_req,
-    output wire        fill_done,
-
-    // the lens unit (dma_win.v LK, T21 §3.4.1), driven from C++ like
-    // trx_sys would: the machine paused (a BUFGCE model as in sim/statebus),
-    // c64_core's look (T12 §11 Q2) or a REAL bus cycle with the select forced,
-    // cart_fill's DDR2 read; and the app's bus DMA (one cycle per byte while
-    // paused, ultimax as C64_MODE) to compare with
-    input  wire        halt,
-    output wire        halted,
-    input  wire        lk_go,
-    input  wire [18:0] lk_req,
-    output wire [31:0] lk_res,
-    input  wire        dma_req,
-    input  wire [15:0] dma_addr,
-    input  wire        ultimax,
-    output wire        dma_done,
-    output wire  [7:0] dma_rdata
+    output wire        fill_done
 );
+    // top.v's BUFGCE (the machine is never paused here)
     wire gate_ce, gclk;
-    wire [15:0] pk_addr;
-    wire  [1:0] pk_cls;
-    wire        pk_hit, pk_mem, pk_ext;
-    wire [23:0] pk_maddr;
-    wire  [7:0] pk_data;
-    wire        pkd_tgl, pkd_ack_tgl;
-    wire [23:0] pkd_addr;
-    wire  [7:0] pkd_data;
-    wire        rsp_cyc_req, rsp_cyc_we, core_ultimax;
-    wire [15:0] rsp_cyc_addr;
-    wire  [7:0] rsp_cyc_wdata;
-    wire  [1:0] rsp_force;
-    wire        lens_use = lk_res[31];
     reg  gate_l = 1'b1;
     always @(negedge clk) gate_l <= gate_ce;
     assign gclk = clk & gate_l;
@@ -101,7 +73,7 @@ module tb_cart_top (
     c64_core c64 (
         .dbg_req(1'b1), .clk2x(clk2x),            // T29: the outside port is wanted in every clock here
         .vmode(2'd0),                   // T40: PAL
-        .clk(clk), .gclk(gclk), .gate_ce(gate_ce), .rst(rst), .halt_req(halt), .halted(halted),
+        .clk(clk), .gclk(gclk), .gate_ce(gate_ce), .rst(rst), .halt_req(1'b0), .halted(),
         .snd_clk(clk), .snd_rst(rst),
         .audio_sample_en(1'b0), .audio_l(), .audio_r(),
         .pix_color(pix_color), .pix_x(pix_x), .pix_y(pix_y), .leds(),
@@ -120,33 +92,12 @@ module tb_cart_top (
         .cart_fl_mask(fl_mask), .cart_fl_id(fl_id), .cart_desc(cart_desc), .cart_evt_tgl(evt_tgl), .cart_evt_word(evt_word),
         .cart_fl_ack_tgl(fl_ack_tgl), .cart_inval_tgl(inval_tgl), .cart_ee_tgl(),
         .cart_ee_clk(clk), .cart_ee_addr(11'd0), .cart_ee_we(1'b0), .cart_ee_wdata(8'd0), .cart_ee_rdata(),
-        .dma_req(dma_req || rsp_cyc_req), .dma_addr(lens_use ? rsp_cyc_addr : dma_addr),
-        .dma_we(lens_use ? rsp_cyc_we : 1'b0), .dma_wdata(lens_use ? rsp_cyc_wdata : 8'd0),
-        .dma_done(dma_done), .dma_rdata(dma_rdata), .ultimax(core_ultimax), .dma_force(rsp_force),
+        .dma_req(1'b0), .dma_addr(16'd0), .dma_we(1'b0), .dma_wdata(8'd0),
+        .dma_done(), .dma_rdata(), .ultimax(1'b0),
         .iec_atn_o(), .iec_clk_o(), .iec_data_o(),
         .iec_atn_i(1'b1), .iec_clk_i(1'b1), .iec_data_i(1'b1),
-        .sb_addr(12'd0), .sb_rdata(), .sb_frozen(), .dbg_rom(1'b0),
-        .cap_every(8'd0), .cap_gen(), .cap_tgl(), .cap_nosnap(),
-        .cram_addr(10'd0), .cram_we(1'b0), .cram_wdata(4'd0), .cram_rdata(),
-        .pk_addr(pk_addr), .pk_cls(pk_cls), .pk_hit(pk_hit), .pk_mem(pk_mem), .pk_maddr(pk_maddr),
-        .pk_data(pk_data), .pk_ext(pk_ext)
-    );
-    // the responder's lens unit (no window, no session: sh_mode 0)
-    // the DMA window's lens unit (no window traffic)
-    dma_win win (
-        .clk(clk),
-        .dma_req_tgl(1'b0), .dma_addr(16'd0), .dma_we(1'b0), .dma_wdata(8'd0),
-        .dma_bus(1'b0), .dma_rom(1'b0), .dma_done_tgl(), .dma_rdata(),
-        .dbg_busy(1'b0), .port_use(), .port_addr(), .port_rom(), .port_we(), .port_wdata(),
-        .port_rdata(8'd0),
-        .cyc_req(rsp_cyc_req), .cyc_addr(rsp_cyc_addr), .cyc_we(rsp_cyc_we), .cyc_wdata(rsp_cyc_wdata),
-        .cyc_done(dma_done), .cyc_rdata(dma_rdata), .cyc_force(rsp_force),
-        .cram_addr(), .cram_we(), .cram_wdata(), .cram_rdata(4'd0), .cram_use(),
-        .halted(halted), .app_ultimax(ultimax), .core_ultimax(core_ultimax),
-        .pk_addr(pk_addr), .pk_cls(pk_cls), .pk_hit(pk_hit), .pk_mem(pk_mem), .pk_maddr(pk_maddr),
-        .pk_data(pk_data), .cart_ext(pk_ext),
-        .lk_go(lk_go), .lk_req(lk_req), .lk_res(lk_res),
-        .pkd_tgl(pkd_tgl), .pkd_addr(pkd_addr), .pkd_ack_tgl(pkd_ack_tgl), .pkd_data(pkd_data)
+        .dbg_rom(1'b0), .gate_shut(),
+        .cram_addr(10'd0), .cram_we(1'b0), .cram_wdata(4'd0), .cram_rdata()
     );
     assign wait_cpu = c64.xc_wait;
     assign fill_req  = req_tgl;          // a request (fetch or write) begins
@@ -170,8 +121,6 @@ module tb_cart_top (
         .c_rd_data(c_rd_data), .c_rd_data_valid(c_rd_valid),
         .v_addr(27'd0), .v_cmd(3'b001), .v_en(1'b0), .v_rdy(), .v_wdf_data(128'd0), .v_wdf_mask(16'd0),
         .v_wdf_wren(1'b0), .v_wdf_rdy(), .v_rd_data_valid(), .v_urgent(1'b0),
-        .e_addr(27'd0), .e_cmd(3'd0), .e_en(1'b0), .e_rdy(), .e_wdf_data(128'd0), .e_wdf_mask(16'd0),
-        .e_wdf_wren(1'b0), .e_rd_data_valid(),
         .app_addr(app_addr), .app_cmd(app_cmd), .app_en(app_en), .app_rdy(app_rdy),
         .app_wdf_data(app_wdf_data), .app_wdf_mask(app_wdf_mask), .app_wdf_wren(app_wdf_wren),
         .app_wdf_rdy(app_wdf_rdy), .app_rd_data(app_rd_data), .app_rd_data_valid(app_rd_data_valid)
@@ -186,8 +135,6 @@ module tb_cart_top (
         .c_be(fill_be), .c_addr(fill_addr), .c_data(fill_data),
         .app_addr(c_addr), .app_cmd(c_cmd), .app_en(c_en), .app_rdy(c_rdy),
         .app_wdf_data(c_wdf_data), .app_wdf_mask(c_wdf_mask), .app_wdf_wren(c_wdf_wren),
-        .app_wdf_rdy(c_wdf_rdy), .app_rd_data(c_rd_data), .app_rd_data_valid(c_rd_valid),
-        .rbw(1'b0), .ob_v(), .ob_addr(), .ob_old(),
-        .pk_tgl(pkd_tgl), .pk_addr(pkd_addr), .pk_ack_tgl(pkd_ack_tgl), .pk_data(pkd_data)
+        .app_wdf_rdy(c_wdf_rdy), .app_rd_data(c_rd_data), .app_rd_data_valid(c_rd_valid)
     );
 endmodule

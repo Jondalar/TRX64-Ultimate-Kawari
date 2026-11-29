@@ -44,7 +44,6 @@ begin
         mem_dack_tag => mem_dack_tag,
         ddr_ready => '1',
         uart_txd => open, uart_rxd => '1',
-        con_valid => open, con_data => open,
         eth_clock => clock, eth_reset => reset,
         eth_tx_data => open, eth_tx_eof => open, eth_tx_valid => open, eth_tx_ready => '0',
         eth_rx_data => X"00", eth_rx_sof => '0', eth_rx_eof => '0', eth_rx_valid => '0',
@@ -69,7 +68,12 @@ begin
         ulpi_data_i => ulpi_data_i, ulpi_data_o => ulpi_data_o, ulpi_data_t => ulpi_data_t,
         ulpi_reset_req => ulpi_reset_req, hub_reset_n => hub_reset_n,
         drv_mem_tgl => open, drv_mem_addr => open, drv_mem_we => open, drv_mem_wdata => open,
-        drv_mem_be => open, drv_mem_done => '0', drv_mem_rdata => (others => '0') );
+        drv_mem_be => open, drv_mem_done => '0', drv_mem_rdata => (others => '0'),
+        -- the inputs added since this bench was written, idle (as tb_dma_bus.vhd ties them)
+        c64_reset_sense => '0', hdmi_hpd => '1', drive_halt => '0',
+        cw_rdata => (others => '0'), cw_ack => '0', cw_irq => '0',
+        c64_clock => clock, uci_bus_addr => (others => '0'), uci_ev => '0', uci_ev_addr => (others => '0'),
+        uci_ev_data => (others => '0'), uci_ev_we => '0', uci_ev_io => '0' );
 
     -- memory: every request taken at once, reads answered the next clock
     process(clock)

@@ -2,18 +2,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Benches of ddr2_lean (designs/c64_kawari/ddr2_lean.v) in iverilog, one process at a time, niced:
 #
-#   sh designs/ddr2_test/sim/run.sh cal       init and calibration at five board delays, light traffic
-#   sh designs/ddr2_test/sim/run.sh traffic   100k random read/write/mask commands against a reference memory
-#   sh designs/ddr2_test/sim/run.sh refresh   refresh every 0.53 us under back-to-back load
-#   sh designs/ddr2_test/sim/run.sh arb       the real mig_arb with all its clients, mixed load
-#   sh designs/ddr2_test/sim/run.sh test      the ddr2_test design: cal_seq, tester and JTAG register map
-#   sh designs/ddr2_test/sim/run.sh ctrl      ddr2_ctrl, the block c64_kawari instantiates: calibration result word, 600 words
-#                                             written and read back; and with no DRAM on the pins: calibration fails, never ready
-#   sh designs/ddr2_test/sim/run.sh equiv     cal_seq against the frozen board version cal_seq_ref, 240 random calibrations
+#   sh designs/c64_kawari/sim/ddr2/run.sh cal       init and calibration at five board delays, light traffic
+#   sh designs/c64_kawari/sim/ddr2/run.sh traffic   100k random read/write/mask commands against a reference memory
+#   sh designs/c64_kawari/sim/ddr2/run.sh refresh   refresh every 0.53 us under back-to-back load
+#   sh designs/c64_kawari/sim/ddr2/run.sh arb       the real mig_arb with all its clients, mixed load
+#   sh designs/c64_kawari/sim/ddr2/run.sh ctrl      ddr2_ctrl, the block c64_kawari instantiates: calibration result word, 600 words
+#                                                   written and read back; and with no DRAM on the pins: calibration fails, never ready
+#   sh designs/c64_kawari/sim/ddr2/run.sh equiv     cal_seq against the frozen board version cal_seq_ref, 240 random calibrations
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
-D=$here/../../c64_kawari
-T=$here/..
+D=$here/../..
 out=$here/build
 mkdir -p "$out"
 what=${1:-cal}
@@ -38,9 +36,6 @@ case "$what" in
   arb)
     iv -o "$out/arb.vvp" "$here/tb_mig_arb_lean.v" $D/cal_seq.v $D/ddr2_lean.v $D/ddr2_port.v $here/xilinx_models.v $here/ddr2_model.v
     vv "$out/arb.vvp" ;;
-  test)
-    iv -o "$out/test.vvp" "$here/tb_ddr2_test.v" $T/top.v $D/cal_seq.v $T/ddr2_tester.v $D/ddr2_lean.v $D/jtag_dbg.v $here/xilinx_models.v $here/ddr2_model.v
-    vv "$out/test.vvp" ;;
   ctrl)
     iv -o "$out/ctrl.vvp" "$here/tb_ddr2_ctrl.v" $D/cal_seq.v $D/ddr2_lean.v $D/ddr2_ctrl.v $here/xilinx_models.v $here/ddr2_model.v
     vv "$out/ctrl.vvp"

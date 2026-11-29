@@ -70,7 +70,7 @@ EOT
            hires_addressgen cycles comp_sync bus_access border addressgen_spartan vicii; do
     echo $K/$f.v
   done
-  echo $D/c64_core.v $D/trx_dbg.v $D/c64_mem.v $D/cart_slot.v $D/slot_port.v $out/gen/proc_core.v $out/gen/iecdrv_via6522.v $out/gen/T65.v
+  echo $D/c64_core.v $D/c64_mem.v $D/cart_slot.v $D/slot_port.v $out/gen/proc_core.v $out/gen/iecdrv_via6522.v $out/gen/T65.v
   echo $out/gen/drive_flat.v $D/iec_bus.v $D/ddr2_port.v $D/sim/mig_ui_model.v $drv/tb_drive_top.v
 } > "$out/gen/files.f"
 

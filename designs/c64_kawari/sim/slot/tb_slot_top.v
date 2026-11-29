@@ -50,12 +50,9 @@ module tb_slot_top (
     input  wire        dbg_we,
     input  wire [7:0]  dbg_wdata,
     output wire [7:0]  dbg_rdata,
-    // the lens unit (dma_win.v LK, T21 §3.4.1): the app's request and result, and the app's Ultimax
+    // the app's Ultimax (C64_MODE b1; top.v feeds c64_core's ultimax with it), its CPU pause and bus DMA
     input  wire        app_ultimax,
     input  wire        cpu_pause_req,
-    input  wire        lk_go,
-    input  wire [18:0] lk_req,
-    output wire [31:0] lk_res,
     input  wire        dma_req,
     input  wire [15:0] dma_addr,
     input  wire        dma_we,
@@ -105,16 +102,6 @@ module tb_slot_top (
     wire [23:0] reu_cmd_addr; wire reu_cmd_we, reu_cmd_valid; wire [15:0] reu_wdata; wire [1:0] reu_wdata_we;
     wire signed [23:0] audio_l, audio_r;
     wire gate_ce, gclk;
-    wire [15:0] pk_addr;
-    wire  [1:0] pk_cls;
-    wire        pk_hit, pk_mem, pk_ext, pkd_tgl;
-    wire [23:0] pk_maddr, pkd_addr;
-    wire  [7:0] pk_data;
-    wire        rsp_cyc_req, rsp_cyc_we, core_ultimax;
-    wire [15:0] rsp_cyc_addr;
-    wire  [7:0] rsp_cyc_wdata;
-    wire  [1:0] rsp_force;
-    wire        lens_use = lk_res[31];
     reg  gate_l = 1'b1;
     always @(negedge clk) gate_l <= gate_ce;
     assign gclk = clk & gate_l;
@@ -150,25 +137,14 @@ module tb_slot_top (
         .cart_ee_tgl(),
         .cart_ee_clk(clk), .cart_ee_addr(11'd0), .cart_ee_we(1'b0), .cart_ee_wdata(8'd0), .cart_ee_rdata(),
         .cart_fill_be(8'd0), .cart_fill_addr(9'd0), .cart_fill_data(64'd0),
-        .dma_req(dma_req || rsp_cyc_req), .dma_addr(lens_use ? rsp_cyc_addr : dma_addr),
-        .dma_we(lens_use ? rsp_cyc_we : dma_we), .dma_wdata(lens_use ? rsp_cyc_wdata : dma_wdata),
-        .dma_done(dma_done), .dma_rdata(dma_rdata), .ultimax(core_ultimax), .dma_force(rsp_force),
-        .pk_addr(pk_addr), .pk_cls(pk_cls), .pk_hit(pk_hit), .pk_mem(pk_mem), .pk_maddr(pk_maddr),
-        .pk_data(pk_data), .pk_ext(pk_ext),
+        .dma_req(dma_req), .dma_addr(dma_addr), .dma_we(dma_we), .dma_wdata(dma_wdata),
+        .dma_done(dma_done), .dma_rdata(dma_rdata), .ultimax(app_ultimax),
         .iec_atn_o(), .iec_clk_o(), .iec_data_o(),
         .iec_atn_i(1'b1), .iec_clk_i(1'b1), .iec_data_i(1'b1),
-        .sb_addr(12'd0), .sb_rdata(), .sb_frozen(), .dbg_rom(1'b0),
-        .cap_every(8'd0), .cap_gen(), .cap_tgl(), .cap_nosnap(),
-        .log_on(1'b0), .cap_block(1'b0),
-        .sb_we(1'b0), .sb_waddr(12'd0), .sb_wdata(32'd0), .sb_ldreq(1'b0), .sb_ldmask(5'd0),
-        .pos_set(1'b0), .pos_arm_in(1'b0), .pos_cyc(6'd0), .pos_release(1'b0),
-        .resume_phase(20'd0), .rp_set(1'b0),
+        .dbg_rom(1'b0), .gate_shut(),
         .cram_addr(10'd0), .cram_we(1'b0), .cram_wdata(4'd0), .cram_rdata(),
         .bus_addr(), .io_ev(), .io_ev_addr(), .io_ev_data(),
         .io_ev_we(), .io_ev_io(), .io_oe(1'b0), .io_dout(8'd0), .io_irq(1'b0),
-        .dr_we(1'b0), .dr_re(1'b0), .dr_addr(11'd0), .dr_wdata(32'd0), .dr_rdata(),
-        .dbg_own(), .dbg_ev(), .fw_stop(1'b0), .drv_stop(1'b0), .drv_done(1'b0),
-        .dbg_log_put(), .dbg_log_rec(),
         .slot_int(bus_int), .slot_ext(bus_ext), .slot_wr_en(rom_wr_en),
         .slot_status(slot_status), .slot_cnt0(slot_cnt0), .slot_cnt1(slot_cnt1), .slot_last(),
         .slot_a(s_a), .slot_ahi_t(s_ahi_t), .slot_rw(s_rw), .slot_d_o(s_d_o), .slot_d_t(s_d_t),
@@ -179,23 +155,6 @@ module tb_slot_top (
         .slot_rst_i(c_rst_i),
         .sock_en(sock_en), .sock_base(sock_base), .sock_mask(sock_mask), .stereo_sel(stereo_sel),
         .slot_sid1(s_sid1), .slot_sid2(s_sid2), .slot_sid_a(s_sid_a)
-    );
-    // the responder's lens unit (no window, no session: sh_mode 0)
-    // the DMA window's lens unit (no window traffic)
-    dma_win win (
-        .clk(clk),
-        .dma_req_tgl(1'b0), .dma_addr(16'd0), .dma_we(1'b0), .dma_wdata(8'd0),
-        .dma_bus(1'b0), .dma_rom(1'b0), .dma_done_tgl(), .dma_rdata(),
-        .dbg_busy(1'b0), .port_use(), .port_addr(), .port_rom(), .port_we(), .port_wdata(),
-        .port_rdata(8'd0),
-        .cyc_req(rsp_cyc_req), .cyc_addr(rsp_cyc_addr), .cyc_we(rsp_cyc_we), .cyc_wdata(rsp_cyc_wdata),
-        .cyc_done(dma_done), .cyc_rdata(dma_rdata), .cyc_force(rsp_force),
-        .cram_addr(), .cram_we(), .cram_wdata(), .cram_rdata(4'd0), .cram_use(),
-        .halted(halted), .app_ultimax(app_ultimax), .core_ultimax(core_ultimax),
-        .pk_addr(pk_addr), .pk_cls(pk_cls), .pk_hit(pk_hit), .pk_mem(pk_mem), .pk_maddr(pk_maddr),
-        .pk_data(pk_data), .cart_ext(pk_ext),
-        .lk_go(lk_go), .lk_req(lk_req), .lk_res(lk_res),
-        .pkd_tgl(pkd_tgl), .pkd_addr(pkd_addr), .pkd_ack_tgl(pkd_tgl), .pkd_data(8'hEE)
     );
     assign cpu_pdir = c64.c64.st_pdir;
     assign cpu_pout = c64.c64.st_pout;

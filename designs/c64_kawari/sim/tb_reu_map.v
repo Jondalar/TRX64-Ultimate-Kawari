@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// T60: the REU's 16 MB through reu_ddr_map, ddr2_port (the REU/JTAG port of top.v) and mig_arb against the MIG
+// T60: the REU's 16 MB through reu_ddr_map, ddr2_port (the REU / sampler port of top.v) and mig_arb against the MIG
 // model: iverilog -g2012 -o tb_reu_map.vvp tb_reu_map.v ../reu_ddr_map.v ../ddr2_port.v mig_ui_model.v
 // c64_top hands the REU's byte address b as the 16-bit word address {1'b0, b[23:1]} with the byte lane in
 // wdata_we; every command mig_arb gives the controller must be at (0x800000 + b/2)/8 * 8 (128-bit words, in
@@ -40,8 +40,6 @@ module tb;
         .c_wdf_wren(1'b0), .c_wdf_rdy(), .c_rd_data(), .c_rd_data_valid(),
         .v_addr(27'd0), .v_cmd(3'b001), .v_en(1'b0), .v_rdy(), .v_wdf_data(128'd0), .v_wdf_mask(16'd0),
         .v_wdf_wren(1'b0), .v_wdf_rdy(), .v_rd_data_valid(), .v_urgent(1'b0),
-        .e_addr(27'd0), .e_cmd(3'd0), .e_en(1'b0), .e_rdy(), .e_wdf_data(128'd0), .e_wdf_mask(16'd0),
-        .e_wdf_wren(1'b0), .e_rd_data_valid(),
         .app_addr(app_addr), .app_cmd(app_cmd), .app_en(app_en), .app_rdy(app_rdy),
         .app_wdf_data(app_wdf_data), .app_wdf_mask(app_wdf_mask), .app_wdf_wren(app_wdf_wren),
         .app_wdf_rdy(app_wdf_rdy), .app_rd_data(app_rd_data), .app_rd_data_valid(app_rd_data_valid));

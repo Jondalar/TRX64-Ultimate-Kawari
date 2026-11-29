@@ -3,7 +3,7 @@
 # Fetch a bitstream the NAS runner built and load it into the C64 Ultimate's
 # FPGA SRAM through the USB-Blaster (nothing is written to flash).
 #
-#   tools/load.sh [design] [version]      # defaults: hdmi_test, main-latest
+#   tools/load.sh [design] [version]      # defaults: c64_kawari, main-latest
 #   tools/load.sh path/to/file.bit        # load a local file
 #
 # Back to the flashed image: unplug the Blaster's USB, power off, power on.
@@ -16,7 +16,7 @@ TOKEN="${GITEA_TOKEN:-$(awk '/token:/{print $2; exit}' "$TEA_CONFIG" 2>/dev/null
 if [[ "${1:-}" == *.bit ]]; then
     bit="$1"
 else
-    design="${1:-hdmi_test}"; version="${2:-main-latest}"
+    design="${1:-c64_kawari}"; version="${2:-main-latest}"
     [ -n "$GITEA" ] || { echo "no Gitea server: set GITEA_URL (or log in with tea)" >&2; exit 1; }
     bit="$(mktemp -d)/$design.bit"
     curl -sf -H "Authorization: token $TOKEN" -o "$bit" \

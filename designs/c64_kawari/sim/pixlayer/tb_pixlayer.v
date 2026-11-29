@@ -17,7 +17,7 @@
 // buffer's pixel (565 widened by bit replication; the picture below where it
 // is the key and the key is on) over the picture below (exact), outside the layer against
 // the picture itself. A-D and F: no line may be missing (underrun), with the
-// RISC-V, REU/JTAG port, drive and cart_fill at full load. Then the still
+// RISC-V, REU / sampler port, drive and cart_fill at full load. Then the still
 // slot STILL_STATUS names is compared with the VIC pattern.
 // U23, the A/V port's copy, on the synthetic VIC's raster as av_out drives it (6569, tv_hc = dot x 4 + clock): every
 // pixel of every frame against the average of the buffer's source pixels at floor(j W / clocks) on lines
@@ -56,14 +56,12 @@ module tb;
         .c_wdf_mask(16'hFFFF), .c_wdf_wren(1'b0), .c_wdf_rdy(), .c_rd_data(k_data), .c_rd_data_valid(k_valid),
         .v_addr(v_addr), .v_cmd(v_cmd), .v_en(v_en), .v_rdy(v_rdy), .v_wdf_data(v_wdf_data),
         .v_wdf_mask(v_wdf_mask), .v_wdf_wren(v_wdf_wren), .v_wdf_rdy(v_wdf_rdy), .v_rd_data_valid(v_valid), .v_urgent(v_urgent),
-        .e_addr(27'd0), .e_cmd(3'd0), .e_en(1'b0), .e_rdy(), .e_wdf_data(128'd0), .e_wdf_mask(16'd0),
-        .e_wdf_wren(1'b0), .e_rd_data_valid(),
         .app_addr(app_addr), .app_cmd(app_cmd), .app_en(app_en), .app_rdy(app_rdy),
         .app_wdf_data(app_wdf_data), .app_wdf_mask(app_wdf_mask), .app_wdf_wren(app_wdf_wren),
         .app_wdf_rdy(app_wdf_rdy), .app_rd_data(app_rd_data), .app_rd_data_valid(app_rd_data_valid));
 
     // the toggle clients, from 6 MB up (16-bit word addresses): RISC-V (writes
-    // and reads, as LVGL drawing), REU/JTAG port, the drive (reads)
+    // and reads, as LVGL drawing), REU / sampler port, the drive (reads)
     reg load = 0;
     tgl_client #(.SEED(32'h1234567), .BASE(26'h0300000), .WE_PCT(60)) c0 (.clk(cpu_clk), .en(load && calib),
         .req_tgl(req_tgl[0]), .addr(cl_addr[25:0]), .we(cl_we[0]), .wdata(cl_wdata[31:0]), .be(cl_be[3:0]),
@@ -112,7 +110,7 @@ module tb;
     wire [7:0]  s_rdata, p6_rdata; wire irq, p6_we, p6_re, ev_vsync, ev_flip;
     trx_io tio (.clk(cpu_clk), .we(s_we), .re(s_re), .addr(s_addr), .wdata(s_wdata), .rdata(s_rdata), .irq(irq),
         .ack(), .rq_tgl(), .rq_addr(), .rq_we(), .rq_wdata(), .rs_tgl(1'b0), .rs_rdata(8'd0),
-        .stop_tgl(1'b0), .cap_tgl(1'b0), .eng_tgl(1'b0), .gap_tgl(1'b0),
+        .stop_tgl(1'b0),
         .fl_enable(), .fl_magic1(), .fl_magic2(), .fl_mask(), .fl_id(), .evt_tgl(1'b0), .evt_word(32'd0),
         .fl_ack_tgl(), .inval_tgl(), .ee_tgl(1'b0), .ee_addr(), .ee_we(), .ee_wdata(), .ee_rdata(8'd0),
         .p6_we(p6_we), .p6_re(p6_re), .p6_rdata(p6_rdata), .ev_vsync(ev_vsync), .ev_flip(ev_flip), .build(32'd0), .ddr_cal(64'd0));
@@ -378,7 +376,7 @@ module tb;
         while (!calib) @(posedge ui_clk);
         load = 1;
         rd32(P0, r); check(r == "2XRT", "ID");
-        rd8(P0 + 4, c8); check(c8 == 8'hFF, "CAPS pages 0-6, RGB565 layer");
+        rd8(P0 + 4, c8); check(c8 == 8'hF1, "CAPS: pages 0, 4-6, RGB565 layer");
         rd32(P6 + 12'h080, r); check(r == 32'h0, "PX_CTRL reads 0 (write-only)");
         rd32(P6 + 12'h090, r); check(r == 32'h0, "PX_SIZE reads 0 (write-only)");
         rd32(P6 + 12'h094, r); check(r == 32'h0, "PX_STRIDE reads 0 (write-only)");

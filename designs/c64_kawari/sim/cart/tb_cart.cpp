@@ -22,12 +22,6 @@
 //     --cycles N        C64 cycles to run at most (default 2000000)
 //     --screen          print the text screen at the end
 //     --ppm FILE        save the last frame
-//     --peek            at the end, pause the machine and look at ROML, ROMH,
-//                       IO1 and IO2 as the freeze session does (c64_core pk_*,
-//                       cart_fill's DDR2 read: T12 §11 Q2), then read the same
-//                       addresses with bus DMA cycles (Ultimax): equal where
-//                       the look says the cartridge or the REU answers; the
-//                       machine's clock and cartridge state do not move for it
 // Exit code 0 = all checks passed.
 #include <cstdio>
 #include <cstdlib>
@@ -238,136 +232,6 @@ static void clocks(uint64_t n) { uint64_t e = c64_clocks + n; while (c64_clocks 
 
 static uint8_t peek(uint16_t a) { top->dbg_addr = a; clocks(3); return top->dbg_rdata; }
 
-// ---- the lens unit (dma_win LK, T21 §3.4.1) and the bus DMA to compare with ------
-// LK_RES: b7:0 data, b8 done, b9 hit, b10 ext, b11 real, b12 refused, b31 busy
-static uint32_t lk(uint16_t a, int cls, int real)
-{
-    top->lk_req = a | (cls << 16) | (real << 18);
-    top->lk_go = 1;
-    clocks(1);
-    top->lk_go = 0;
-    int n = 0;
-    clocks(1);
-    while ((top->lk_res >> 31) && n++ < 8000) clocks(1);
-    CHECK(!(top->lk_res >> 31), "lens request $%04X cls %d real %d did not finish", a, cls, real);
-    return top->lk_res;
-}
-// the look as the freeze session has it. cls 0 ROML, 1 ROMH, 2 IO1, 3 IO2; -1: nothing answers
-static int look(uint16_t a, int cls)
-{
-    uint32_t r = lk(a, cls, 0);
-    CHECK(r & 0x100, "look at $%04X: no result", a);
-    CHECK(!(r & 0x1800), "look at $%04X: real or refused (%08X)", a, r);
-    if (!(r & 0x200)) return -1;
-    return r & 0xFF;
-}
-// the same with a bus cycle and the select forced, -1 when refused
-static int real(uint16_t a, int cls)
-{
-    // an emulated cartridge's cache: a bus cycle is not held for a line not cached yet (only the
-    // CPU is, cart_slot.v), so the first read fetches it; on a real port there is nothing to fetch
-    lk(a, cls, 1);
-    clocks(400);
-    uint32_t r = lk(a, cls, 1);
-    if (r & 0x1000) return -1;
-    CHECK((r & 0x900) == 0x900, "real read at $%04X: %08X", a, r);
-
-    return r & 0xFF;
-}
-static uint8_t dma_read(uint16_t a)
-{
-    top->dma_addr = a; top->dma_req = 1;
-    clocks(1);
-    top->dma_req = 0;
-    for (int n = 0; n < 4000 && !top->dma_done; n++) clocks(1);
-    CHECK(top->dma_done, "DMA $%04X not done", a);
-    uint8_t v = top->dma_rdata;
-    clocks(1);
-    return v;
-}
-static void peek_test()
-{
-    // the look needs no pause (the machine runs: the answer is the model's of that clock);
-    // a REAL cycle does (refused), and neither disturbs the other
-    {
-        uint32_t r = lk(0x8000, 0, 0);
-        CHECK((r & 0x100) && !(r & 0x1800), "look while running: %08X", r);
-        r = lk(0x8000, 0, 1);
-        CHECK((r & 0x100) && (r & 0x1000) && !(r & 0x800), "REAL while running must be refused: %08X", r);
-    }
-    top->halt = 1;
-    for (int n = 0; n < 4000 && !top->halted; n++) clocks(1);
-    CHECK(top->halted, "the machine did not stop");
-    clocks(64);
-    struct P { uint16_t a; int cls; };
-    static const P ps[] = {
-        {0x8000, 0}, {0x8001, 0}, {0x8123, 0}, {0x9FFF, 0}, {0xE000, 1}, {0xE001, 1}, {0xF456, 1}, {0xFFFF, 1},
-        {0xDF00, 3}, {0xDF01, 3}, {0xDF02, 3}, {0xDF0F, 3}, {0xDF80, 3}, {0xDFFF, 3},
-        {0xDE00, 2}, {0xDE01, 2}, {0xDE02, 2}, {0xDE80, 2},
-    };
-    const int n = sizeof ps / sizeof ps[0];
-    int lkv[n];
-    uint64_t f0 = fills;
-    for (int i = 0; i < n; i++) lkv[i] = look(ps[i].a, ps[i].cls);
-    uint64_t f1 = fills;
-    bool act = top->cart_active;
-    // the same reads as bus cycles, IO1 last (some carts bank on an IO1 read)
-    top->ultimax = 1;
-    clocks(4);
-    int same = 0, cmp = 0, open = 0;
-    std::string line;
-    char b[16];
-    for (int i = 0; i < n; i++) {
-        // a bus DMA cycle is not held for a line not cached yet (only the
-        // CPU is, cart_slot.v): the first read fetches the line, the second
-        // one after it reads the byte
-        dma_read(ps[i].a);
-        clocks(400);
-        uint8_t v = dma_read(ps[i].a);
-        if (lkv[i] < 0) { open++; snprintf(b, sizeof b, " %04X:--/%02X", ps[i].a, v); line += b; continue; }
-        cmp++;
-        if (v == lkv[i]) same++;
-        else printf("FAIL: look at $%04X (class %d) %02X, bus read %02X\n", ps[i].a, ps[i].cls, lkv[i], v);
-        snprintf(b, sizeof b, " %04X:%02X", ps[i].a, lkv[i]); line += b;
-    }
-    top->ultimax = 0;
-    clocks(4);
-    // the lens unit's bus cycle with the select forced: the look's answer where the cartridge answers
-    // (ultimax stays off for it: the unit drops the app's), at the asked address
-    int rsame = 0, rcmp = 0;
-    for (int i = 0; i < n; i++) {
-        int want = look(ps[i].a, ps[i].cls);
-        if (want < 0) continue;
-        int v = real(ps[i].a, ps[i].cls);
-        rcmp++;
-        if (v == want) rsame++;
-        else printf("FAIL: REAL read at $%04X (class %d) %02X, look %02X\n", ps[i].a, ps[i].cls, v, want);
-    }
-    printf("real: %d of %d equal to the look\n", rsame, rcmp);
-    fails += rcmp - rsame;
-    // ROMH asked at $A000 + offset: a PLA with the cartridge in 8K or Ultimax mode would not select it
-    // there; the forced select does, and the image offset only has A12-A0 in it
-    int asame = 0, acmp = 0;
-    for (uint16_t off : {0x0000, 0x0001, 0x0456, 0x1FFF}) {
-        int want = look(0xE000 + off, 1);
-        if (want < 0) continue;
-        int lv = look(0xA000 + off, 1), rv = real(0xA000 + off, 1);
-        acmp++;
-        if (lv == want && rv == want) asame++;
-        else printf("FAIL: ROMH at $%04X: look %02X, REAL %02X, ROMH at $%04X look %02X\n", 0xA000 + off, lv, rv,
-                    0xE000 + off, want);
-    }
-    printf("romh $A000: %d of %d equal to $E000\n", asame, acmp);
-    fails += acmp - asame;
-    printf("look:%s\n", line.c_str());
-    printf("look: %d of %d equal to bus reads, %d with nothing answering; no cache fetch for it (%llu)\n",
-           same, cmp, open, (unsigned long long)(f1 - f0));
-    fails += cmp - same;
-    CHECK(f1 == f0 && act == top->cart_active, "the look changed the cartridge");
-    top->halt = 0;
-    for (int k = 0; k < 2000000 && top->halted; k++) clocks(1);   // resumes after whole frames
-}
-
 // ---- the app's side ------------------------------------------------------------------
 static uint16_t be16(const uint8_t *p) { return (p[0] << 8) | p[1]; }
 static uint32_t be32(const uint8_t *p) { return (uint32_t(p[0]) << 24) | (p[1] << 16) | (p[2] << 8) | p[3]; }
@@ -507,7 +371,7 @@ int main(int argc, char **argv)
     std::vector<uint8_t> expect;
     std::vector<std::pair<uint32_t, uint8_t>> ddr_checks;
     uint64_t max_cycles = 2000000;
-    bool screen = false, inactive = false, kill = false, peek_end = false;
+    bool screen = false, inactive = false, kill = false;
     std::vector<std::pair<uint64_t, int>> presses;     // C64 cycle, key index
     const char *ppm = nullptr;
     for (int i = 2; i < argc; i++) {
@@ -529,7 +393,6 @@ int main(int argc, char **argv)
         else if (a == "--screen") screen = true;
         else if (a == "--inactive") inactive = true;
         else if (a == "--kill") kill = true;
-        else if (a == "--peek") peek_end = true;
         else if (a == "--ppm" && i + 1 < argc) ppm = argv[++i];
     }
 
@@ -584,7 +447,6 @@ int main(int argc, char **argv)
         uint8_t v = ddr[CART_BASE + c.first];
         if (v != c.second) { fails++; printf("FAIL: image $%06X = $%02X, want $%02X\n", c.first, v, c.second); }
     }
-    if (peek_end) peek_test();
     if (inactive) CHECK(!top->cart_active, "the cartridge is still active");
     if (kill) {
         CHECK(top->cart_active, "the cartridge is not active before KILL");

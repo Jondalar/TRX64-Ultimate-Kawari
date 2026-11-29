@@ -48,7 +48,7 @@ module hdmi_timing (
     output reg  [10:0] sy_e,
     output reg  [10:0] ey_e,
     output reg  [2:0]  ph_e,
-    output wire [3:0]  mode_q           // the mode this generator runs (JTAG read-out)
+    output wire [3:0]  mode_q           // the mode this generator runs
 );
 `include "hdmi_modes.vh"
 

@@ -160,9 +160,7 @@ set_property BITSTREAM.CONFIG.USR_ACCESS TIMESTAMP [current_design]
 # The clock domains only meet in synchronizers and in the scaler's dual-clock
 # line ring, so time none of the paths between them. mmcm_sys's two outputs
 # (dot4x and the SID engine's 2 x dot4x) are one domain, timed together.
-create_clock -name jtag_tck -period 50 [get_pins -hier -filter {NAME =~ dbg/bscan/TCK}]
 set_clock_groups -asynchronous \
-  -group [get_clocks jtag_tck] \
   -group [get_clocks rmii_clock] \
   -group [get_clocks -of_objects [get_pins {mmcm_sys/CLKOUT0 mmcm_sys/CLKOUT1}]] \
   -group [get_clocks -of_objects [get_pins mmcm_ref/CLKOUT0]] \

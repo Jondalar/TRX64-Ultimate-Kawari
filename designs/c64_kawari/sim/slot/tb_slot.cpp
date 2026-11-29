@@ -11,11 +11,8 @@
 //   tb_slot ef_ro   the same with ROM_WR_EN 0: no flash write reaches the cart
 //   tb_slot pause   ef, then the machine pause: park state, app DMA reads of the
 //                   cart (one PHI2 pulse per byte), resume
-//   tb_slot lens    ef, then the machine pause and the app's lens unit (T21 §3.4.1): the look says
-//                   "the real port serves it", REAL reads of ROML, ROMH and IO1/IO2 with the select
-//                   forced come from the cart (also with the app's Ultimax on, and ROMH at $E000 with
-//                   the PLA mapping KERNAL), one PHI2 pulse per byte, none for a look, refused while
-//                   the machine runs
+//   tb_slot pause_soak  ef, then many pauses at random points (CPU pause first or not), each with app DMA
+//                   reads of ROML/ROMH that must give the cart's bytes
 //   tb_slot btn     ef, then the cart's reset button resets the C64 (the port
 //                   RESET is not driven by us for it), the cart boots again
 //   tb_slot sock_dec     T37 (spec §6 items 1, 3): no cart, the SID sockets enabled; the app's DMA reads and
@@ -288,127 +285,6 @@ static void test_pause()
     CHECK(peek(0x0207) != c0, "the cart's loop does not go on after the resume");
 }
 
-// LK_RES: b7:0 data, b8 done, b9 hit, b10 ext, b11 real, b12 refused, b31 busy
-static uint32_t lk(uint16_t a, int cls, int real)
-{
-    top->lk_req = a | (cls << 16) | (real << 18);
-    top->lk_go = 1;
-    clk_tick();
-    top->lk_go = 0;
-    clk_tick();
-    for (int n = 0; n < 200000 && (top->lk_res >> 31); n++) clk_tick();
-    CHECK(!(top->lk_res >> 31), "lens request $%04X cls %d real %d did not finish", a, cls, real);
-    return top->lk_res;
-}
-
-static void test_lens()
-{
-    ef_boot(false);
-    run_us(500);
-    uint32_t r = lk(0x8000, 0, 1);
-    CHECK((r & 0x1100) == 0x1100 && !(r & 0x800), "REAL while running must be refused: %08X", r);
-    top->halt_req = 1;
-    for (int n = 0; n < 100000 && !top->halted; n++) clk_tick();
-    CHECK(top->halted, "no pause");
-    run_us(50);
-    int bad = 0, pulses_bad = 0, ext_bad = 0;
-    // the look: the real port serves ROML/ROMH/IO1/IO2 here, nothing is read, no PHI2
-    uint32_t p0 = top->n_phi2;
-    for (int cls = 0; cls < 4; cls++) {
-        r = lk(cls == 0 ? 0x8000 : cls == 1 ? 0xA000 : cls == 2 ? 0xDE00 : 0xDF00, cls, 0);
-        if ((r & 0x1D00) != 0x0500 || (uint8_t)r != 0xFF) ext_bad++;
-    }
-    CHECK(ext_bad == 0, "%d looks did not report the real port (ext)", ext_bad);
-    run_us(5);
-    CHECK(top->n_phi2 == p0, "a look moved PHI2 (%u pulses)", top->n_phi2 - p0);
-    lk(0x8000, 0, 1);                               // the first one lets the CPU reach a read
-    // EF in 16K mode, bank 1 (ef_boot): ROML = P(1,0,i), ROMH = P(1,1,i)
-    for (int app_ult = 0; app_ult < 2; app_ult++) {
-        top->app_ultimax = app_ult;
-        for (int i = 0; i < 16; i++) {
-            p0 = top->n_phi2;
-            r = lk(0x8000 + i, 0, 1);
-            if (!(r & 0x800) || (r & 0x1000) || (uint8_t)r != P(1, 0, i)) bad++;
-            run_us(5);
-            if (top->n_phi2 - p0 != 1) pulses_bad++;
-        }
-        // ROMH asked at $E030 and $A030: the PLA in 16K mode maps KERNAL at $E000; the forced select does not care
-        r = lk(0xE030, 1, 1);
-        if ((uint8_t)r != P(1, 1, 0x30)) bad++;
-        r = lk(0xA030, 1, 1);
-        if ((uint8_t)r != P(1, 1, 0x30)) bad++;
-        // ROML at an address outside $8000-$9FFF: only the select matters, A12-A0 pick the byte
-        r = lk(0xC020, 0, 1);
-        if ((uint8_t)r != P(1, 0, 0x20)) bad++;
-        // IO1: bank and mode registers; IO2: the cart's RAM
-        r = lk(0xDE00, 2, 1);
-        if ((uint8_t)r != 1) bad++;
-        r = lk(0xDE02, 2, 1);
-        if ((uint8_t)r != 0x07) bad++;
-        r = lk(0xDF00, 3, 1);
-        if ((uint8_t)r != 0x5A) bad++;
-        r = lk(0xDF01, 3, 1);
-        if ((uint8_t)r != 0xA5) bad++;
-    }
-    top->app_ultimax = 0;
-    CHECK(bad == 0, "%d REAL bytes from the cart differ", bad);
-    CHECK(pulses_bad == 0, "%d REAL bytes without exactly one PHI2 pulse", pulses_bad);
-    // the lens unit does not leave the machine resumed or the cart changed
-    CHECK(top->halted, "the lens unit resumed the machine");
-    CHECK(top->ef_mode_o == 0x07 && top->ef_bank_o == 1, "EF regs %02X %02X", top->ef_mode_o, top->ef_bank_o);
-    run_us(2000);
-    top->halt_req = 0;
-    for (int n = 0; n < 2000000 && top->halted; n++) clk_tick();
-    CHECK(!top->halted, "no resume");
-    run_us(2000);
-}
-
-
-// Soak of the lens unit the way the firmware's dump drives it (trx_lens.c cart_byte: the look, then, when it
-// says "real port", the REAL cycle), random class and address, the EF's bank changed by a DMA write to $DE00
-// between reads. Every answer is compared with the model's byte; anything but the right byte is counted
-// by kind (refused, no done, zero, other). N from the environment (T16_SOAK, default 20000).
-static void test_lens_soak()
-{
-    ef_boot(false);
-    run_us(500);
-    top->halt_req = 1;
-    for (int n = 0; n < 100000 && !top->halted; n++) clk_tick();
-    CHECK(top->halted, "no pause");
-    run_us(50);
-    lk(0x8000, 0, 1);
-    long n = getenv("T16_SOAK") ? atol(getenv("T16_SOAK")) : 20000;
-    uint32_t seed = 12345;
-    auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
-    int bank = 1;
-    long refused = 0, nodone = 0, zero = 0, other = 0, notext = 0;
-    for (long i = 0; i < n; i++) {
-        if ((rnd() & 15) == 0) {
-            bank = 1 + (rnd() % 7);
-            dma(0xDE00, true, bank);
-            run_us(1);
-            CHECK(top->ef_bank_o == bank, "DMA write of bank %d: the cart has %d", bank, top->ef_bank_o);
-        }
-        int cls = rnd() & 1;
-        uint16_t a = cls ? (0xA000 + (rnd() & 0x1FFF)) : (0x8000 + (rnd() & 0x1FFF));
-        uint8_t want = P(bank, cls, a & 0x1FFF);
-        uint32_t r = lk(a, cls, 0);
-        if (!(r & 0x400)) { notext++; continue; }
-        r = lk(a, cls, 1);
-        if (!(r & 0x100)) nodone++;
-        else if (r & 0x1000) refused++;
-        else if ((uint8_t)r != want) { if ((uint8_t)r == 0) zero++; else other++; if (other + zero < 10) printf("bad byte $%04X bank %d: got %02X want %02X (%08X)\n", a, bank, (uint8_t)r, want, r); }
-        if ((rnd() & 3) == 0) run_us((rnd() & 7) * 0.3);
-    }
-    printf("lens soak: %ld reads, refused %ld, not done %ld, zero %ld, other %ld, look without ext %ld\n",
-           n, refused, nodone, zero, other, notext);
-    CHECK(refused + nodone + zero + other + notext == 0, "lens soak: errors");
-    CHECK(top->halted, "the lens unit resumed the machine");
-    top->halt_req = 0;
-    for (int n2 = 0; n2 < 2000000 && top->halted; n2++) clk_tick();
-    CHECK(!top->halted, "no resume");
-}
-
 // DMA writes (the app's POKE while the machine is paused) reach the cart like a CPU write: IO1 registers
 // (latched at PHI2's fall: the hold tick), then, in ultimax, a flash command sequence on ROML/ROMH with
 // ROM_WR_EN. The cycle ends at core tick 16 (ext_dma_cyc falls with phi2_n); the port keeps address, R/W,
@@ -517,17 +393,17 @@ static void port_case(bool whole)
 static void test_cpuport() { port_case(true); }
 static void test_cpuport_cp() { port_case(false); }
 
-// The firmware's lens read as the REST handler runs it, one pause per chunk: the CPU pause (C64_STOP), then the
-// whole-machine pause (GATE_CTRL b0), a few look + REAL reads, the gate released, the CPU pause released, the
-// program runs for a random time. N cycles (T16_PAUSES, default 300), the first request after each pause is
+// The app reading the cart in chunks, one pause per chunk: the CPU pause (C64_STOP), then the whole-machine
+// pause (GATE_CTRL b0), a few bus DMA reads of ROML/ROMH, the gate released, the CPU pause released, the
+// program runs for a random time. N cycles (T16_PAUSES, default 300), the first read after each pause is
 // the interesting one (the CPU runs to its next read, the gate opens for the DMA cycle).
-static void test_lens_pause_soak()
+static void test_pause_soak()
 {
     ef_boot(false);
     long n = getenv("T16_PAUSES") ? atol(getenv("T16_PAUSES")) : 300;
     uint32_t seed = 777;
     auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
-    long bad = 0, refused = 0, nodone = 0, reads = 0, first_bad = 0;
+    long bad = 0, reads = 0, first_bad = 0;
     for (long c = 0; c < n; c++) {
         run_us(100 + (rnd() % 3000) * 0.37);        // the program runs: the stop lands anywhere
         bool cpu_first = rnd() & 1;
@@ -541,16 +417,9 @@ static void test_lens_pause_soak()
             int cls = rnd() & 1;
             uint16_t a = cls ? (0xA000 + (rnd() & 0x1FFF)) : (0x8000 + (rnd() & 0x1FFF));
             uint8_t want = P(1, cls, a & 0x1FFF);
-            uint32_t r = lk(a, cls, 0);
+            uint8_t v = dma(a);
             reads++;
-            bool ok = (r & 0x400) != 0;
-            if (ok) {
-                r = lk(a, cls, 1);
-                if (!(r & 0x100)) { nodone++; ok = false; }
-                else if (r & 0x1000) { refused++; ok = false; }
-                else if ((uint8_t)r != want) ok = false;
-            }
-            if (!ok) { bad++; if (i == 0) first_bad++; if (bad < 10) printf("cycle %ld read %d $%04X: %08X want %02X\n", c, i, a, r, want); }
+            if (v != want) { bad++; if (i == 0) first_bad++; if (bad < 10) printf("cycle %ld read %d $%04X: %02X want %02X\n", c, i, a, v, want); }
         }
         top->halt_req = 0;
         for (int k = 0; k < 2000000 && top->halted; k++) clk_tick();
@@ -558,9 +427,8 @@ static void test_lens_pause_soak()
         if (cpu_first) top->cpu_pause_req = 0;
         else if (rnd() & 1) { top->cpu_pause_req = 1; run_us(2); top->cpu_pause_req = 0; }
     }
-    printf("lens pause soak: %ld pauses, %ld reads, bad %ld (first of a pause %ld), refused %ld, not done %ld\n",
-           n, reads, bad, first_bad, refused, nodone);
-    CHECK(bad == 0, "lens pause soak: errors");
+    printf("pause soak: %ld pauses, %ld reads, bad %ld (first of a pause %ld)\n", n, reads, bad, first_bad);
+    CHECK(bad == 0, "pause soak: errors");
 }
 
 static void test_btn()
@@ -889,10 +757,8 @@ int main(int argc, char **argv)
     else if (t == "ef") { ef_boot(true); check_flash_log(true); }
     else if (t == "ef_ro") { ef_boot(false); check_flash_log(false); }
     else if (t == "pause") test_pause();
-    else if (t == "lens") test_lens();
-    else if (t == "lens_soak") test_lens_soak();
     else if (t == "dma_wr") test_dma_wr();
-    else if (t == "lens_pause") test_lens_pause_soak();
+    else if (t == "pause_soak") test_pause_soak();
     else if (t == "cpuport") test_cpuport();
     else if (t == "cpuport_cp") test_cpuport_cp();
     else if (t == "btn") test_btn();

@@ -10,7 +10,7 @@
 //    forwarded through ODDRs.
 //  - ULPI_RESET is high while the design runs (Gideon's design drives it high,
 //    JTAG SAMPLE 2026-09); low during the CPU reset. ctl[0] inverts it, ctl[1]
-//    adds the app's U2PIO_ULPI_RESET (for bring-up over JTAG).
+//    adds the app's U2PIO_ULPI_RESET (bring-up switches; top.v ties ctl to 0).
 //  - khz: ULPI_CLOCK in kHz, counted over 16 ms of cpu_clk (100 MHz) in
 //    edges of a divide-by-16; dir_edges: rising DIR edges (PHY talking).
 module usb_phy #(

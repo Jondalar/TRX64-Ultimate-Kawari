@@ -27,10 +27,9 @@
 //
 // Next to the C64: Gideon's RISC-V (rvlite, 100 MHz) with the stubs the U64-II
 // "ultimate" app needs to boot (ultimate_sys.vhd, docs/ultimate-app-hw-spec.md
-// step A). It sees the bottom 64 MB of the DDR2; its boot ROM takes the app
-// over JTAG, or from flash when the bitstream in flash is this one (T15); its
-// console UART goes to the UART pins and into a ring that
-// tools/trxdbg.py reads (`console`). The app's menu overlay (overlay.v) is
+// step A). It sees the bottom 64 MB of the DDR2; its boot ROM starts the app
+// the loader left in DDR2, or the one in flash when the bitstream in flash is
+// this one (T15); its console UART goes to the UART pins. The app's menu overlay (overlay.v) is
 // drawn over the scaled picture, the pixel layer (pix_layer.v) over that, and
 // the freeze menu's C64 text (c64_text.v) on top.
 //
@@ -252,16 +251,6 @@ module top #(
     wire         v_en, v_rdy, v_wdf_wren, v_rd_valid, v_urgent;
     wire [127:0] v_wdf_data;
     wire [15:0]  v_wdf_mask;
-    // the engine's (trx_engine, e_; frame ring and mover); read data on c_rd_data
-    wire [26:0]  e_addr;
-    wire [2:0]   e_cmd;
-    wire         e_en, e_rdy, e_wdf_wren, e_rd_valid;
-    wire [127:0] e_wdf_data;
-    wire [15:0]  e_wdf_mask;
-    // cart_fill reads a cartridge RAM byte before writing it, for the log
-    wire         cart_rbw, ob_v;
-    wire [14:0]  ob_addr;
-    wire [7:0]   ob_old;
     // cartridge: ROM image (from the app: DDR2 0x3C00000, the REU block 0x1000000 or the
     // built-in slot 0xF00000, trx_io ROM_SEL, cart_fill) and RAM (0xEF0000) in
     // DDR2; cart_fill serves the core's cache with them
@@ -274,8 +263,7 @@ module top #(
     // our DDR2 controller (ddr2_lean + the calibration sequence cal_seq, ddr2_ctrl.v):
     // MIG's app_* interface, ui_clk 75 MHz from the PLL inside ddr2_lean. ddr_calib rises
     // when the calibration ended ok and never when it found no window; ddr_cal is the
-    // result (ddr2_ctrl.v: CAL0 and CAL1, done / ok are bits of CAL0) for trx_io page 0
-    // and the JTAG registers 0x100050-0x100052.
+    // result (ddr2_ctrl.v: CAL0 and CAL1, done / ok are bits of CAL0) for trx_io page 0.
     wire [63:0]  ddr_cal;
     ddr2_ctrl ddr (
         .ddr2_dq(ddr2_dq), .ddr2_dqs_n(ddr2_dqs_n), .ddr2_dqs_p(ddr2_dqs_p),
@@ -298,7 +286,7 @@ module top #(
     // which is also where the app puts a cartridge's ROM image (cart_fill ROM_SEL 1: the
     // expansion-port block, REU or cartridge, never both). mig_arb serves cart_fill first,
     // then drive A, then in turn the RISC-V (cpu_mem_bridge) and one port
-    // shared by the REU (first) and the JTAG debug window (ddr2_port).
+    // shared by the REU (first) and the sampler's reads (ddr2_port).
     localparam [25:0] REU_BASE = 26'h0800000;
     reg         ddr_req = 1'b0;
     reg  [25:0] ddr_addr;
@@ -312,12 +300,11 @@ module top #(
     wire  [7:0] smp_a_addr, smp_a_wdata, smp_a_rdata;
     wire [26:0] smp_f_addr;
     reg  [31:0] smp_f_data = 32'd0;
-    reg         ddr_for_smp = 1'b0;     // the sampler's read (T25.6): after the REU, before the JTAG window
+    reg         ddr_for_smp = 1'b0;     // the sampler's read (T25.6): after the REU
     reg         smp_pending = 1'b0, smp_done_r = 1'b0;
     (* ASYNC_REG = "TRUE" *) reg [2:0] smp_rq_s = 3'b000;
     wire        smp_rq_ev = smp_rq_s[2] != smp_rq_s[1];
     assign      smp_f_done_tgl = smp_done_r;
-    reg         ddr_wide;               // JTAG 32-bit access
     wire        ddr_ack;
     wire [31:0] ddr_rdata;
     wire [15:0] ddr_rdata16 = ddr_addr[0] ? ddr_rdata[31:16] : ddr_rdata[15:0];
@@ -333,40 +320,26 @@ module top #(
     wire [3:0]  reu_map_be;
     reu_ddr_map #(.BASE(REU_BASE)) reu_map (.cmd_addr(reu_cmd_addr), .wdata_we(reu_wdata_we),
         .ddr_addr(reu_map_addr), .ddr_be(reu_map_be));
-    reg         jtag_ddr_pending = 1'b0;
-    reg         jtag_ddr_we;
-    reg         jtag_ddr_wide;
-    reg  [25:0] jtag_ddr_addr;
-    reg  [31:0] jtag_ddr_wdata;
-    reg         jtag_ddr_done;
-    reg  [31:0] jtag_ddr_rdata;
 
     always @(posedge sys_clk) begin
         reu_rdata_valid <= 1'b0;
-        jtag_ddr_done   <= 1'b0;
         smp_rq_s <= {smp_rq_s[1:0], smp_f_tgl};
         if (smp_rq_ev) smp_pending <= 1'b1;
         if (!ddr_req) begin
             // 16-bit clients put their word into the half addr[0] picks
             if (reu_cmd_valid) begin
-                ddr_req <= 1'b1; ddr_for_reu <= 1'b1; ddr_for_smp <= 1'b0; ddr_wide <= 1'b0;
+                ddr_req <= 1'b1; ddr_for_reu <= 1'b1; ddr_for_smp <= 1'b0;
                 ddr_addr  <= reu_map_addr;
                 ddr_we    <= reu_cmd_we;
                 ddr_wdata <= {reu_wdata, reu_wdata};
                 ddr_be    <= reu_map_be;
             end else if (smp_pending) begin
                 // the sampler's 32-bit read: byte address -> 16-bit word address
-                ddr_req <= 1'b1; ddr_for_reu <= 1'b0; ddr_for_smp <= 1'b1; ddr_wide <= 1'b1;
+                ddr_req <= 1'b1; ddr_for_reu <= 1'b0; ddr_for_smp <= 1'b1;
                 ddr_addr  <= smp_f_addr[26:1];
                 ddr_we    <= 1'b0;
                 ddr_be    <= 4'b1111;
                 smp_pending <= 1'b0;
-            end else if (jtag_ddr_pending) begin
-                ddr_req <= 1'b1; ddr_for_reu <= 1'b0; ddr_for_smp <= 1'b0; ddr_wide <= jtag_ddr_wide;
-                ddr_addr  <= jtag_ddr_addr;
-                ddr_we    <= jtag_ddr_we;
-                ddr_wdata <= jtag_ddr_wide ? jtag_ddr_wdata : {2{jtag_ddr_wdata[15:0]}};
-                ddr_be    <= jtag_ddr_wide ? 4'b1111 : jtag_ddr_addr[0] ? 4'b1100 : 4'b0011;
             end
         end else if (ddr_ack) begin
             ddr_req <= 1'b0;
@@ -375,9 +348,6 @@ module top #(
             end else if (ddr_for_smp) begin
                 smp_f_data  <= ddr_rdata;
                 smp_done_r  <= ~smp_done_r;
-            end else begin
-                jtag_ddr_done  <= 1'b1;
-                jtag_ddr_rdata <= ddr_wide ? ddr_rdata : {16'd0, ddr_rdata16};
             end
         end
     end
@@ -392,8 +362,7 @@ module top #(
 
     // ---- the RISC-V (Ultimate app) ----------------------------------------------
     wire        cpu_rst;
-    reg  [4:0]  machine_ctl = 5'b00000;     // JTAG register 9 (below), sys_clk
-    rst_sync rs_cpu (.clk(cpu_clk), .arst(~clk200_locked | machine_ctl[2]), .rst(cpu_rst));
+    rst_sync rs_cpu (.clk(cpu_clk), .arst(~clk200_locked), .rst(cpu_rst));
     (* ASYNC_REG = "TRUE" *) reg [1:0] calib_cpu = 2'b00;
     always @(posedge cpu_clk) calib_cpu <= {calib_cpu[0], ddr_calib};
 
@@ -402,9 +371,6 @@ module top #(
     wire [25:0] m_address;
     wire [3:0]  m_byte_en;
     wire [31:0] m_wdata, m_rdata;
-    wire        con_valid;
-    wire [7:0]  con_data;
-    wire [31:0] con_rdata, con_count;       // con_ring, after the debug port
     wire        mdio_in, mdio_out, eth_rst;
     // ports of ultimate_sys: Ethernet byte streams, C64 control, UDP stream
     wire [7:0] erx_data, mac_tx_data, st_tx_data;
@@ -412,13 +378,10 @@ module top #(
     wire       mac_tx_eof, mac_tx_valid, st_tx_eof, st_tx_valid, st_req;
     wire       mac_tx_ready;
     wire       app_mdc;
-    reg [31:0] mdio_ovr = 32'd0;            // sys_clk; static levels for the pins
-    wire [15:0] st_frames;
     // video and audio stream senders, merged by stream_mux (T13)
     wire [7:0]  vs_data, as_data;
     wire        vs_req, vs_grant, vs_valid, vs_eof, vs_ready;
     wire        as_req, as_grant, as_valid, as_eof, as_ready;
-    wire [15:0] as_pkts;
     // the app's I2C master (T14): register port from ultimate_sys, bus side below
     wire        ai2c_we, ai2c_re, ai2c_own, ai2c_scan, kb_pause, kb_parked;
     wire        mc_i2c_hold, ai2c_parked, mc_kb_pause;   // T40 mode switch (mode_ctl)
@@ -430,7 +393,6 @@ module top #(
     wire        turbo_upd;                  // toggles with SPEED_UPDATE
     wire [31:0] turbo_stat, turbo_w1, turbo_w2;
     wire        turbo_ran_clr, turbo_on;
-    wire [31:0] mc_status, mc_status2;
     wire [3:0]  ai2c_addr;
     wire [7:0]  ai2c_wdata, ai2c_rdata;
     wire [2:0]  ai2c_scl_lo, ai2c_sda_lo;
@@ -468,7 +430,6 @@ module top #(
     wire        app_cart_kill_tgl, app_cart_force_tgl, cart_active;
     wire        app_ultimax;
     wire        dma_req_tgl, dma_we, dma_bus, dma_rom;
-    wire        dbg_stop;                   // the debugger's stop (trx_dbg.v, T12 §14.8): unused by ultimate_sys since G06 (the app window's D page is a bus cycle stopped or running)
     wire [15:0] dma_addr;
     wire [7:0]  dma_wdata;
     wire       dma_done_tgl;
@@ -513,12 +474,10 @@ module top #(
     wire  [7:0] uci_ev_data, uci_dout;
     wire        uci_ev, uci_ev_we, uci_ev_io, uci_oe, uci_c64_irq, uci_freeze;
     // its pages in the C64's clock (trx_sys.v, below): byte handshake, the
-    // machine's stop and capture events for its interrupt causes
-    wire        trx_rq_tgl, trx_rq_we, trx_rs_tgl, trx_j_rvalid;
+    // machine's stop for its interrupt cause
+    wire        trx_rq_tgl, trx_rq_we, trx_rs_tgl;
     wire [15:0] trx_rq_addr;
     wire  [7:0] trx_rq_wdata, trx_rs_rdata;
-    wire [31:0] trx_j_rdata;
-    wire        cap_tgl, eng_tgl, gap_tgl;
     reg         stop_tgl = 1'b0;
     wire [16:0] cw_addr;
     wire [7:0]  cw_wdata, cw_rdata, cart_ee_wdata, cart_ee_rdata;
@@ -533,9 +492,6 @@ module top #(
     assign px_rdata = pxl_rdata | tx_rdata;
     wire        ulpi_clk, ulpi_nxt, ulpi_dir, ulpi_stp, ulpi_data_t, ulpi_reset_req, hub_reset_n;
     wire [7:0]  ulpi_data_i, ulpi_data_o;
-    wire [31:0] usb_khz;
-    wire [15:0] usb_dir_edges;
-    reg  [1:0]  usb_ctl = 2'b00;            // JTAG register 0x10 (sys_clk)
     usb_phy usb (
         .clk50(clk50), .pll_rst(por_rst), .cpu_clk(cpu_clk), .cpu_rst(cpu_rst),
         .ULPI_CLOCK(ULPI_CLOCK), .ULPI_NXT(ULPI_NXT), .ULPI_DIR(ULPI_DIR), .ULPI_STP(ULPI_STP),
@@ -544,32 +500,15 @@ module top #(
         .ulpi_clk(ulpi_clk), .ulpi_nxt(ulpi_nxt), .ulpi_dir(ulpi_dir), .ulpi_data_i(ulpi_data_i),
         .ulpi_stp(ulpi_stp), .ulpi_data_o(ulpi_data_o), .ulpi_data_t(ulpi_data_t),
         .ulpi_reset_req(ulpi_reset_req), .hub_reset_n(hub_reset_n),
-        .ctl(usb_ctl), .khz(usb_khz), .dir_edges(usb_dir_edges)
+        .ctl(2'b00), .khz(), .dir_edges()
     );
     // serial bus (iec_bus below), '0' = line low
     wire c64_atn_o, c64_clk_o, c64_data_o, c64_atn_i, c64_clk_i, c64_data_i;
     wire drv_clk_o, drv_data_o, drv_atn_i, drv_clk_i, drv_data_i;
     wire [2:0] drive_leds_n;                // drive A: activity, motor, dirty (cpu_clk)
-    wire [255:0] drive_dbg;                 // drive A status for the debug map (cpu_clk)
-    reg          iec_port_off = 1'b0;       // JTAG register 0x24 bit 0 (sys_clk)
-    // drive A status (drive_unit.vhd), sampled; a word may tear while it changes
-    (* ASYNC_REG = "TRUE" *) reg [255:0] drive_dbg_s1, drive_dbg_s2;
-    always @(posedge sys_clk) begin drive_dbg_s1 <= drive_dbg; drive_dbg_s2 <= drive_dbg_s1; end
-    // the serial bus for 0x24: {board pins in (ATN, CLK, DATA; 1 = low), out,
-    //   C64 pulls, drive pulls (CLK, DATA); '0' = pulling}
-    (* ASYNC_REG = "TRUE" *) reg [10:0] iec_s1, iec_s2;
-    always @(posedge sys_clk) begin
-        iec_s1 <= {IEC_ATN_I, IEC_CLOCK_I, IEC_DATA_I, IEC_ATN_O, IEC_CLOCK_O, IEC_DATA_O,
-                   c64_atn_o, c64_clk_o, c64_data_o, drv_clk_o, drv_data_o};
-        iec_s2 <= iec_s1;
-    end
     // drive A stops with the machine pause (its ticks, drive_unit.vhd)
     (* ASYNC_REG = "TRUE" *) reg [1:0] drv_halt_s = 2'b00;
     always @(posedge cpu_clk) drv_halt_s <= {drv_halt_s[0], c64_halted};
-    // drive A's debug (drv_dbg.v, T21): its halt is the machine pause's unless
-    // the debugger holds or steps the drive
-    wire        drv_dbg_halt, drv_trace_valid, drv_stop_ev, drv_done_ev;
-    wire [31:0] drv_trace, drv_dr_rdata;
     // GAME/EXROM pins and the port RESET sense for the app (CART_DETECT,
     // C64_CLOCK_DETECT b4), synchronized to its clock
     (* ASYNC_REG = "TRUE" *) reg [2:0] slot_pins_s1 = 3'b011, slot_pins_cpu = 3'b011;
@@ -583,10 +522,9 @@ module top #(
     wire [31:0] drv_wdata;
     wire [3:0]  drv_be;
     wire [127:0] drv_done_rdata;
-    wire [127:0] rv_tap;                    // the RISC-V's state (ultimate_sys, cpu_clk)
     // T62: RESTORE level for U64_RESTORE_REG (G04), the C64's write to $D7FF as toggle + held byte (G17,
     // c64_core d7ff_*; the byte is stable long before ultimate_sys has seen the toggle), the scan lines bit (G09),
-    // the IEC RESET line into the cpu clock (G19; ignored while the board port is switched off)
+    // the IEC RESET line into the cpu clock (G19)
     wire        scanlines;
     wire        d7ff_ev;
     wire  [7:0] d7ff_data;
@@ -595,8 +533,8 @@ module top #(
     always @(posedge sys_clk)
         if (d7ff_ev) begin d7ff_tgl <= ~d7ff_tgl; d7ff_hold <= d7ff_data; end
     (* ASYNC_REG = "TRUE" *) reg restore_cpu_s1, restore_cpu_s2;
-    (* ASYNC_REG = "TRUE" *) reg [1:0] iec_rst_s1 = 2'b00, iec_rst_s2 = 2'b00;
-    wire iec_rst_n_cpu = ~(iec_rst_s2[1] & ~iec_rst_s2[0]);
+    (* ASYNC_REG = "TRUE" *) reg iec_rst_s1 = 1'b0, iec_rst_s2 = 1'b0;
+    wire iec_rst_n_cpu = ~iec_rst_s2;
     // ETH_LED_YELn: on while a carrier start (RMII_CRS_DV) was seen in the last 2^27 clk50 cycles
     reg        eth_crs_d = 1'b0;
     reg [27:0] eth_age = {28{1'b1}};
@@ -634,7 +572,6 @@ module top #(
         .mem_dack_tag(m_dack_tag),
         .ddr_ready(calib_cpu[1]),
         .uart_txd(UART_TXD), .uart_rxd(UART_RXD),
-        .con_valid(con_valid), .con_data(con_data),
         .eth_clock(clk50), .eth_reset(eth_rst),
         .eth_tx_data(mac_tx_data), .eth_tx_eof(mac_tx_eof), .eth_tx_valid(mac_tx_valid),
         .eth_tx_ready(mac_tx_ready),
@@ -668,7 +605,7 @@ module top #(
         .cart_force_tgl(app_cart_force_tgl), .cart_active(cart_active),
         .dma_req_tgl(dma_req_tgl), .dma_addr(dma_addr), .dma_we(dma_we), .dma_wdata(dma_wdata),
         .dma_bus(dma_bus), .dma_rom(dma_rom),
-        .dma_done_tgl(dma_done_tgl), .dma_rdata(dma_rdata_q), .dbg_stop(dbg_stop),
+        .dma_done_tgl(dma_done_tgl), .dma_rdata(dma_rdata_q),
         .stream_ena(stream_ena), .udp_we(udp_we), .udp_addr(udp_addr), .udp_wdata(udp_wdata),
         .i2c_we(ai2c_we), .i2c_re(ai2c_re), .i2c_addr(ai2c_addr), .i2c_wdata(ai2c_wdata),
         .i2c_rdata(ai2c_rdata),
@@ -687,9 +624,7 @@ module top #(
         .ulpi_reset_req(ulpi_reset_req), .hub_reset_n(hub_reset_n),
         .iec_atn_i(drv_atn_i), .iec_clk_i(drv_clk_i), .iec_data_i(drv_data_i),
         .iec_clk_o(drv_clk_o), .iec_data_o(drv_data_o), .drive_leds_n(drive_leds_n), .drive_audio(),
-        .drive_dbg(drive_dbg), .drive_halt(drv_dbg_halt),
-        .drive_trace(drv_trace), .drive_trace_valid(drv_trace_valid),
-        .rv_tap(rv_tap),
+        .drive_halt(drv_halt_s[1]),
         .drv_mem_tgl(drv_tgl), .drv_mem_addr(drv_addr), .drv_mem_we(drv_we), .drv_mem_wdata(drv_wdata),
         .drv_mem_be(drv_be), .drv_mem_done(drv_done_tgl), .drv_mem_rdata(drv_done_rdata),
         .dc_ext_tgl(dc_ext_tgl), .dc_line(dc_line), .dc_line_adr(dc_line_adr),
@@ -702,16 +637,15 @@ module top #(
         .c64_atn_i(c64_atn_i), .c64_clk_i(c64_clk_i), .c64_data_i(c64_data_i),
         .cpu_clk(cpu_clk), .drv_clk_o(drv_clk_o), .drv_data_o(drv_data_o),
         .drv_atn_i(drv_atn_i), .drv_clk_i(drv_clk_i), .drv_data_i(drv_data_i),
-        .port_off(iec_port_off),
+        .port_off(1'b0),
         .port_atn_i(IEC_ATN_I), .port_clk_i(IEC_CLOCK_I), .port_data_i(IEC_DATA_I),
         .port_atn_o(IEC_ATN_O), .port_clk_o(IEC_CLOCK_O), .port_data_o(IEC_DATA_O)
     );
     assign IEC_RESET_O = 1'b0;
     assign IEC_SRQ_O   = 1'b0;
-    // MDIO: open drain, released = pulled high. Debug register 7 can take
-    // MDC/MDIO over from the app (tools/trxdbg.py mdio).
-    IOBUF b_mdio (.IO(MDIO_DATA), .I(1'b0), .T(mdio_ovr[31] ? mdio_ovr[1] : mdio_out), .O(mdio_in));
-    assign MDIO_CLK = mdio_ovr[31] ? mdio_ovr[0] : app_mdc;
+    // MDIO: open drain, released = pulled high
+    IOBUF b_mdio (.IO(MDIO_DATA), .I(1'b0), .T(mdio_out), .O(mdio_in));
+    assign MDIO_CLK = app_mdc;
     rst_sync rs_eth (.clk(clk50), .arst(cpu_rst), .rst(eth_rst));
 
     // ---- Ethernet: RMII transceiver, shared by the MAC and the UDP streams ----
@@ -743,19 +677,6 @@ module top #(
     assign x_valid = own_st ? st_tx_valid : own_mac & mac_tx_valid;
     assign mac_tx_ready = own_mac & x_ready;
 
-    // counters for the debug port (clk50; read across clocks, for a look only)
-    reg [15:0] cnt_rx = 0, cnt_rx_ok = 0, cnt_tx = 0, cnt_crs = 0;
-    reg        crs_d;
-    always @(posedge clk50) begin
-        crs_d <= RMII_CRS_DV;
-        if (RMII_CRS_DV && !crs_d) cnt_crs <= cnt_crs + 1'b1;
-        if (erx_valid && erx_eof) begin
-            cnt_rx <= cnt_rx + 1'b1;
-            if (erx_data[0]) cnt_rx_ok <= cnt_rx_ok + 1'b1;
-        end
-        if (own_mac && mac_tx_valid && mac_tx_eof && x_ready) cnt_tx <= cnt_tx + 1'b1;
-    end
-
 
     wire        cpu_tgl, cpu_done_tgl, cpu_we;
     wire [25:0] cpu_addr;
@@ -771,7 +692,7 @@ module top #(
         .done_rline(cpu_done_rline), .line(dc_line), .line_adr(dc_line_adr)
     );
 
-    // client 0: RISC-V, client 1: REU / JTAG, client 2: drive A; cart_fill
+    // client 0: RISC-V, client 1: REU / sampler, client 2: drive A; cart_fill
     // before them
     mig_arb arb (
         .ui_clk(ui_clk), .ui_rst(ui_rst), .calib_done(ddr_calib),
@@ -786,17 +707,11 @@ module top #(
         .v_addr(v_addr), .v_cmd(v_cmd), .v_en(v_en), .v_rdy(v_rdy), .v_wdf_data(v_wdf_data),
         .v_wdf_mask(v_wdf_mask), .v_wdf_wren(v_wdf_wren), .v_wdf_rdy(), .v_rd_data_valid(v_rd_valid),
         .v_urgent(v_urgent),
-        .e_addr(e_addr), .e_cmd(e_cmd), .e_en(e_en), .e_rdy(e_rdy), .e_wdf_data(e_wdf_data),
-        .e_wdf_mask(e_wdf_mask), .e_wdf_wren(e_wdf_wren), .e_rd_data_valid(e_rd_valid),
         .app_addr(app_addr), .app_cmd(app_cmd), .app_en(app_en), .app_rdy(app_rdy),
         .app_wdf_data(app_wdf_data), .app_wdf_mask(app_wdf_mask), .app_wdf_wren(app_wdf_wren),
         .app_wdf_rdy(app_wdf_rdy), .app_rd_data(app_rd_data), .app_rd_data_valid(app_rd_data_valid)
     );
 
-    // the lens unit's look at the cartridge's DDR2 bytes (dma_win, T12 §11 Q2, T21 §3.4.1)
-    wire        pkd_tgl, pkd_ack_tgl;
-    wire [23:0] pkd_addr;
-    wire  [7:0] pkd_data;
     wire [1:0] cart_rom_sel;                    // trx_io ROM_SEL (T60)
     cart_fill #(.ROM_BASE_BLOCK({1'b0, REU_BASE})) cfill (
         .ui_clk(ui_clk), .ui_rst(ui_rst || !ddr_calib), .rom_sel(cart_rom_sel),
@@ -806,9 +721,7 @@ module top #(
         .c_be(cart_fill_be), .c_addr(cart_fill_addr), .c_data(cart_fill_data),
         .app_addr(c_addr), .app_cmd(c_cmd), .app_en(c_en), .app_rdy(c_rdy),
         .app_wdf_data(c_wdf_data), .app_wdf_mask(c_wdf_mask), .app_wdf_wren(c_wdf_wren),
-        .app_wdf_rdy(c_wdf_rdy), .app_rd_data(c_rd_data), .app_rd_data_valid(c_rd_valid),
-        .rbw(cart_rbw), .ob_v(ob_v), .ob_addr(ob_addr), .ob_old(ob_old),
-        .pk_tgl(pkd_tgl), .pk_addr(pkd_addr), .pk_ack_tgl(pkd_ack_tgl), .pk_data(pkd_data)
+        .app_wdf_rdy(c_wdf_rdy), .app_rd_data(c_rd_data), .app_rd_data_valid(c_rd_valid)
     );
 
     // our IO block (ARCH §10): ID and interrupt, the cartridge page (flash
@@ -820,15 +733,14 @@ module top #(
         .clk(cpu_clk), .we(cw_we), .re(cw_re), .addr(cw_addr), .wdata(cw_wdata), .rdata(cw_rdata),
         .ack(cw_ack), .irq(cw_irq),
         .rq_tgl(trx_rq_tgl), .rq_addr(trx_rq_addr), .rq_we(trx_rq_we), .rq_wdata(trx_rq_wdata),
-        .rs_tgl(trx_rs_tgl), .rs_rdata(trx_rs_rdata), .stop_tgl(stop_tgl), .cap_tgl(cap_tgl),
-        .eng_tgl(eng_tgl), .gap_tgl(gap_tgl),
+        .rs_tgl(trx_rs_tgl), .rs_rdata(trx_rs_rdata), .stop_tgl(stop_tgl),
         .fl_enable(cart_fl_enable), .fl_magic1(cart_fl_magic1), .fl_magic2(cart_fl_magic2),
         .fl_mask(cart_fl_mask), .fl_id(cart_fl_id), .cart_desc(cart_desc), .evt_tgl(cart_evt_tgl), .evt_word(cart_evt_word),
         .fl_ack_tgl(cart_fl_ack_tgl), .inval_tgl(cart_inval_tgl), .rom_sel(cart_rom_sel), .ee_tgl(cart_ee_tgl),
         .ee_addr(cart_ee_addr), .ee_we(cart_ee_we), .ee_wdata(cart_ee_wdata), .ee_rdata(cart_ee_rdata),
         .p6_we(px_we), .p6_re(px_re), .p6_rdata(px_rdata), .ev_vsync(px_ev_vsync), .ev_flip(px_ev_flip),
         .build(usr_access), .ddr_cal(ddr_cal),
-        .caps3({6'd0, 1'b1, sid_resid8}), .rs8_cfg(sid_rs8),   // b1: the lens unit's look covers the I/O page (U13)
+        .caps3({7'd0, sid_resid8}), .rs8_cfg(sid_rs8),
         .sm_tgl(smp_a_tgl), .sm_addr(smp_a_addr), .sm_we(smp_a_we), .sm_wdata(smp_a_wdata),
         .sm_rs_tgl(smp_a_rs_tgl), .sm_rdata(smp_a_rdata)
     );
@@ -852,17 +764,10 @@ module top #(
     wire kb_scl_low, kb_sda_low, sda18_in, sdahd_in, sda33_in;
     wire bus_scl_low = i2c_done ? kb_scl_low : scl_low;
     wire bus_sda_low = i2c_done ? kb_sda_low : sda_low;
-    // JTAG register 10 can take the buses over for exploring them by hand
-    // (tools/trxdbg.py i2c): bit 31 on, bits 2:0 pull SCL low, bits 5:3 pull
-    // SDA low, per bus {3.3 V, HDMI, 1.8 V}. Reading it gives the line levels.
-    reg  [31:0] i2c_ovr = 32'd0;            // sys_clk; static levels, no sync needed
-    wire        ovr = i2c_ovr[31];
     // The app's master has them while it owns them (app_i2c.v: claimed with
     // scan_enable 0 once the keyboard scan stands between two transactions).
-    wire [2:0]  scl_lo = ovr ? i2c_ovr[2:0] : (ai2c_own & i2c_done) ? ai2c_scl_lo :
-                         {1'b0, ~i2c_done & scl_low, bus_scl_low};
-    wire [2:0]  sda_lo = ovr ? i2c_ovr[5:3] : (ai2c_own & i2c_done) ? ai2c_sda_lo :
-                         {1'b0, ~i2c_done & sda_low, bus_sda_low};
+    wire [2:0]  scl_lo = (ai2c_own & i2c_done) ? ai2c_scl_lo : {1'b0, ~i2c_done & scl_low, bus_scl_low};
+    wire [2:0]  sda_lo = (ai2c_own & i2c_done) ? ai2c_sda_lo : {1'b0, ~i2c_done & sda_low, bus_sda_low};
     wire scl18_in, sclhd_in, scl33_in;
     IOBUF b_scl18 (.IO(I2C18_SCL), .I(1'b0), .T(~scl_lo[0]), .O(scl18_in));
     IOBUF b_sda18 (.IO(I2C18_SDA), .I(1'b0), .T(~sda_lo[0]), .O(sda18_in));
@@ -890,7 +795,7 @@ module top #(
         .i2c_done(i2c_done), .cdce_v60(mc_cdce_v60), .sys_en(mc_sys_en), .reconf(mc_reconf),
         .mmcm_rst(mmcm_drst), .daddr(mmcm_daddr), .di(mmcm_di), .dout(mmcm_do), .den(mmcm_den),
         .dwe(mmcm_dwe), .drdy(mmcm_drdy), .sys_locked(sys_locked), .ref_locked(ref_locked),
-        .vmode(vmode), .status(mc_status), .status2(mc_status2)
+        .vmode(vmode), .status(), .status2()
     );
 
     // give the synthesizer PLL 50 ms to settle before the transmitters start
@@ -903,23 +808,14 @@ module top #(
     // ---- keyboard, joysticks, RESTORE ------------------------------------------
     wire [63:0] kb_keys;                // I2C expander behind P7 (an original C64 keyboard)
     wire [63:0] bl_keys;                // the C64U keyboard on J8 (bling_keyboard, below)
-    wire  [7:0] bl_last, bl_other;
+    wire  [7:0] bl_last;
     wire        bl_restore;
-    wire [15:0] kb_status;
-    wire  [9:0] x_text;                 // from vic_scaler (below)
     c64u_keyboard kb (.clk(clk50), .rst(~i2c_done), .sda_in(kb_sda_in),
                       .scl_low(kb_scl_low), .sda_low(kb_sda_low), .keys(kb_keys),
-                      .status(kb_status), .pause(kb_pause | mc_kb_pause), .parked(kb_parked));
+                      .status(), .pause(kb_pause | mc_kb_pause), .parked(kb_parked));
     // Into the C64 clock. The key bits change slowly (one column every 0.7 ms),
     // so bits of one scan arriving a clock apart do no harm.
     (* ASYNC_REG = "TRUE" *) reg [63:0] keys_s1, keys_s2;
-    // line levels for register 10: bit 6 KBJOY_INT, 5:3 SDA, 2:0 SCL {3.3 V, HDMI, 1.8 V};
-    // bit 13 the app owns the buses, bit 12 its scan_enable
-    (* ASYNC_REG = "TRUE" *) reg [11:0] i2c_lv_s1, i2c_lv_s;
-    always @(posedge sys_clk) begin
-        i2c_lv_s1 <= {5'd0, KBJOY_INT, sda33_in, sdahd_in, sda18_in, scl33_in, sclhd_in, scl18_in};
-        i2c_lv_s  <= i2c_lv_s1;
-    end
     (* ASYNC_REG = "TRUE" *) reg [10:0] pins_s1, pins_s2;
     always @(posedge sys_clk) begin
         keys_s1 <= kb_keys | bl_keys;  keys_s2 <= keys_s1;
@@ -931,7 +827,7 @@ module top #(
     always @(posedge cpu_clk) begin
         restore_cpu_s1 <= pins_s2[10] | bl_restore;
         restore_cpu_s2 <= restore_cpu_s1;
-        iec_rst_s1 <= {IEC_RESET_I, iec_port_off};
+        iec_rst_s1 <= IEC_RESET_I;
         iec_rst_s2 <= iec_rst_s1;
     end
     always @(posedge cpu_clk) begin
@@ -970,88 +866,16 @@ module top #(
     wire [9:0] pix_x;
     wire [8:0] pix_y;
     wire [4:0] c64_leds;
-    // ---- debug over JTAG (tools/trxdbg.py) -------------------------------------
-    // 0x000000-0x00FFFF C64 RAM (one byte per access); 0x100000 + n: registers
-    //   0 'TRX1', 1 x_text, 2 keyboard status {J8: other codes, last byte;
-    //     P7 expander: nacks, rows}, 3/4 keys low/high,
-    //   5 {DDR2 calibrated, synthesizers done, RESTORE, joystick 2, joystick 1},
-    //   6 RISC-V console: bytes written so far,
-    //   7 MDIO by hand: write bit 31 = take MDC/MDIO from the app, bit 0 MDC,
-    //     bit 1 MDIO (1 = released); read bit 2 = MDIO pin,
-    //   8 DDR2 window (16 MB units, bits 2:0);
-    //   9 machine control: bit 0 C64 CPU reset (held while set), bit 1 C64 CPU
-    //     pause, bit 2 RISC-V reset (held while set), bit 3 machine pause (the
-    //     whole C64 and drive A, c64_core.v), bit 4 the app's C64_STOP pauses
-    //     only the CPU (as before T12 B), whatever GATE_CTRL says (the app's
-    //     stop is a machine pause only with GATE_CTRL b0, trx_sys.v);
-    //     read bit 8 = the machine is paused;
-    //   10 I2C by hand (tools/i2cx.py), 11 BLING_KEYB changes recorded;
-    //   12 Ethernet frames received {CRC ok, all}, 13 sent {video frames,
-    //   MAC frames}, 14 {app DMA bytes, PHY carrier edges}, 15 {audio packets, stream enable};
-    //   0x10 USB: read ULPI_CLOCK in kHz, write bit 0 inverts ULPI_RESET, bit 1
-    //   lets the app's ULPI reset reach the PHY; 0x11 {DIR edges, ULPI_RESET,
-    //   HUB_RESETn, those two bits} (usb_phy.v);
-    //   0x20-0x23 drive A (drive_unit.vhd): 0x20 last GCR fetch address,
-    //   0x21 {GCR fetches, their answers}, 0x22 the drive CPU's last bus cycle
-    //   {0, ATN, DATA, CLK, SYNC, SO, IRQ, read, data, address}, 0x23 {SYNC
-    //   edges (12 bits), byte-ready edges (12 bits), last GCR byte};
-    //   0x24 serial bus {pins in ATN/CLK/DATA (1 = low), pins out (1 = pull),
-    //   C64 out, drive CLK/DATA out ('0' = pull), port off}; write bit 0 = 1
-    //   disconnects the board's IEC port (iec_bus.v);
-    //   0x25 drive A {half track (7), step phase (2), motor, mode, write_prot_n,
-    //   inserted, power, reset, byte ready | last write to VIA 2 port B $1C00 |
-    //   highest half track since power-on (7), 0}; 0x26/0x27 the parameter
-    //   RAM's second word for half tracks 0 and 34 as the app wrote it
-    //   {length - 1 | bit time << 16}; 0x28 {GCR fetches in the last 100 ms, drive
-    //   CPU cycles (16 bits, wrapping)};
-    //   0x30 System Mode (T40, mode_ctl.v status), 0x31 its status2 (DRP
-    //   check value, last switch in 20.48 us units), 0x32 the VIC as measured
-    //   {lines per frame (9), dot4x clocks per line (12)}, 0x33 dot4x clocks
-    //   per frame (sys_clk counts between two line-0 starts); 0x34 HDMI
-    //   {gt_ready, pix_locked, scaler locked, 0, output frames in the last
-    //   second (12), pixel clocks per frame / 256 (16)};
-    //   (registers answer only at 0x100000-0x1000FF, groups 0-3 of bits 7:4;
-    //   the rest of 0x100000-0x100FFF reads 0)
-    // 0x101000-0x1013FF: our IO block's page JTAG_PAGE (trx_sys.v, 32-bit
-    //   words at byte offset 4 x bits 9:0; only its pages in the C64 clock:
-    //   0 from 0x100 (and ID at 0), 1, 5); 0x101400 JTAG_PAGE; the rest of
-    //   0x101000-0x1FFFFF reads 0
-    // 0x200000-0x200FFF: RISC-V console ring (4 bytes per read, see con_ring.v)
-    // 0x300000-0x3003FF: BLING_KEYB edge recorder (above)
-    // 0x400000-0x7FFFFF: DDR2, 32-bit words, window + word address bits 21:0
-    // 0x800000-0xFFFFFF: DDR2, 16-bit words, window + address bits 22:0
-    wire [23:0] dbg_addr;
-    wire [31:0] dbg_wdata;
-    wire        dbg_re, dbg_we;
-    wire  [7:0] ram_rdata;
-    reg  [31:0] dbg_reg;
-    wire [255:0] rv_hold;                   // rv_dbg.v, below
-    (* ASYNC_REG = "TRUE" *) reg [255:0] rv_hold_s1, rv_hold_s2;   // still between snapshots
-    reg         dbg_is_reg, dbg_is_ddr, dbg_is_con, dbg_is_edge, dbg_is_trx, dbg_is_ram, dbg_rvalid_fast;
-    wire        dbg_trx_sel = dbg_addr[23:12] == 12'h101;
+    wire  [7:0] ram_rdata;                  // c64_mem's second port: the byte read (the DMA window, the text layer)
 
-    // BLING_KEYB edge recorder, for working out its protocol: every change of
-    // the line is stored as {new level, sys_clk count bits 30:0}, 1024 of them,
-    // read at 0x300000 + n; register 11 counts the changes so far.
+    // the keyboard board's serial line (BLING_KEYB) into this clock
     (* ASYNC_REG = "TRUE" *) reg [2:0] bk_s = 3'b111;
-    reg  [30:0] bk_time = 31'd0;
-    reg  [31:0] bk_count = 32'd0;
-    reg  [31:0] bk_mem [0:1023];
-    reg  [31:0] bk_rdata;
-    always @(posedge sys_clk) begin
-        bk_s    <= {bk_s[1:0], BLING_KEYB};
-        bk_time <= bk_time + 31'd1;
-        if (bk_s[2] != bk_s[1]) begin
-            if (bk_count < 32'd1024) bk_mem[bk_count[9:0]] <= {bk_s[1], bk_time};
-            bk_count <= bk_count + 32'd1;
-        end
-        bk_rdata <= bk_mem[dbg_addr[9:0]];
-    end
+    always @(posedge sys_clk) bk_s <= {bk_s[1:0], BLING_KEYB};
     wire        bl_rx_tgl, bl_locked, bl_lock_off;
     (* ASYNC_REG = "TRUE" *) reg [1:0] bl_lock_off_s = 2'b00;
     always @(posedge sys_clk) bl_lock_off_s <= {bl_lock_off_s[0], bl_lock_off};
     bling_keyboard bkb (.clk(sys_clk), .v60(v60), .rx(bk_s[1]), .keys(bl_keys), .restore(bl_restore),
-                        .last(bl_last), .other(bl_other),
+                        .last(bl_last), .other(),
                         .rx_tgl(bl_rx_tgl), .locked(bl_locked), .lock_off(bl_lock_off_s[1]));
     bling_io bio (.clk(cpu_clk), .rst(cpu_rst), .we(bl_we), .addr(bl_addr), .wdata(bl_wdata),
                   .rdata(bl_rdata), .irq(bl_irq),
@@ -1059,136 +883,6 @@ module top #(
                   .bling_led(BLING_LED));
     assign LED_DATA  = 1'b0;            // case LED strip: out (OPT-bling), idle level
     assign LED_CLOCK = 1'b0;
-    reg  [31:0] hdmi_meas_s;              // T40: HDMI as measured (below, LEDs section)
-    // T40: mode_ctl's status (clk50, static between switches) and the VIC's
-    // frame as it runs: raster lines, dot4x clocks per line and per frame
-    reg  [31:0] mc_status_s, mc_status2_s;
-    reg  [8:0]  vm_lines = 9'd0, vm_py_d = 9'd0;
-    reg  [11:0] vm_line_clk = 12'd0, vm_lc = 12'd0;
-    reg  [19:0] vm_frame_clk = 20'd0, vm_fc = 20'd0;
-    reg  [9:0]  vm_px_d = 10'd0;
-    always @(posedge sys_clk) begin
-        mc_status_s  <= mc_status;
-        mc_status2_s <= mc_status2;
-        vm_py_d <= pix_y;
-        vm_px_d <= pix_x;
-        vm_lc <= vm_lc + 12'd1;
-        vm_fc <= vm_fc + 20'd1;
-        if (pix_x == 10'd0 && vm_px_d != 10'd0) begin vm_line_clk <= vm_lc; vm_lc <= 12'd1; end
-        if (pix_y == 9'd0 && vm_py_d != 9'd0) begin
-            vm_lines <= vm_py_d + 9'd1; vm_frame_clk <= vm_fc; vm_fc <= 20'd1;
-        end
-    end
-    reg  [2:0]  ddr_window = 3'd0;
-    wire        dbg_ddr_sel = dbg_addr[23] | dbg_addr[22];
-    (* ASYNC_REG = "TRUE" *) reg [1:0] calib_s;
-    always @(posedge sys_clk) begin
-        calib_s <= {calib_s[0], ddr_calib};
-        dbg_rvalid_fast <= dbg_re && !dbg_ddr_sel && !dbg_trx_sel;
-        if (dbg_re || dbg_we) begin
-            dbg_is_reg <= dbg_addr[23:12] == 12'h100;
-            dbg_is_trx <= dbg_trx_sel;
-            dbg_is_ram <= dbg_addr[23:16] == 8'h00;
-            dbg_is_con <= dbg_addr[23:20] == 4'h2;
-            dbg_is_edge <= dbg_addr[23:20] == 4'h3;
-            dbg_is_ddr <= dbg_ddr_sel;
-        end
-        if (dbg_we && dbg_addr == 24'h100008) ddr_window <= dbg_wdata[2:0];
-        if (dbg_we && dbg_addr == 24'h100009) machine_ctl <= dbg_wdata[4:0];
-        if (dbg_we && dbg_addr == 24'h10000A) i2c_ovr <= dbg_wdata;
-        if (dbg_we && dbg_addr == 24'h100007) mdio_ovr <= dbg_wdata;
-        if (dbg_we && dbg_addr == 24'h100010) usb_ctl <= dbg_wdata[1:0];
-        // DDR2 accesses from the debug port, queued for the DDR2 arbiter
-        if ((dbg_re || dbg_we) && dbg_ddr_sel) begin
-            jtag_ddr_pending <= 1'b1;
-            jtag_ddr_wide    <= !dbg_addr[23];
-            jtag_ddr_addr    <= dbg_addr[23] ? {ddr_window, dbg_addr[22:0]}
-                                             : {ddr_window, dbg_addr[21:0], 1'b0};
-            jtag_ddr_we      <= dbg_we;
-            jtag_ddr_wdata   <= dbg_wdata;
-        end else if (ddr_req && !ddr_for_reu)
-            jtag_ddr_pending <= 1'b0;
-        case (dbg_addr[3:0])
-            4'd0: dbg_reg <= 32'h54525831;
-            4'd1: dbg_reg <= {22'd0, x_text};
-            4'd2: dbg_reg <= {bl_other, bl_last, kb_status};
-            4'd3: dbg_reg <= keys_s2[31:0];
-            4'd4: dbg_reg <= keys_s2[63:32];
-            4'd5: dbg_reg <= {19'd0, calib_s[1], i2c_done, pins_s2};
-            4'd6: dbg_reg <= con_count;
-            4'd8: dbg_reg <= {29'd0, ddr_window};
-            4'd7: dbg_reg <= {mdio_ovr[31], 28'd0, mdio_in, mdio_ovr[1:0]};  // MDIO by hand
-            4'd9: dbg_reg <= {23'd0, c64_halted, 3'd0, machine_ctl};
-            4'd10: dbg_reg <= {i2c_ovr[31], 17'd0, ai2c_own, ai2c_scan, i2c_lv_s[11:0]};
-            4'd11: dbg_reg <= bk_count;
-            4'd12: dbg_reg <= {cnt_rx_ok, cnt_rx};         // Ethernet frames received: CRC ok, all
-            4'd13: dbg_reg <= {st_frames, cnt_tx};         // sent: video frames (68 packets), MAC frames
-            4'd14: dbg_reg <= {16'd0, cnt_crs};            // PHY carrier edges
-            4'd15: dbg_reg <= {as_pkts, 8'd0, stream_ena};
-            default: dbg_reg <= 32'd0;
-        endcase
-        if (dbg_addr[7:4] == 4'h1)
-            dbg_reg <= dbg_addr[0] ? {usb_dir_edges, 12'd0, ULPI_RESET, HUB_RESETn, usb_ctl} : usb_khz;
-        if (dbg_addr[7:4] == 4'h2)
-            dbg_reg <= dbg_addr[3:0] == 4'd4 ? {20'd0, iec_s2, iec_port_off} :
-                       dbg_addr[3:0] < 4'd4 ? drive_dbg_s2[dbg_addr[1:0] * 32 +: 32] :
-                       dbg_addr[3:0] < 4'd9 ? drive_dbg_s2[(dbg_addr[3:0] - 4'd1) * 32 +: 32] : 32'd0;
-        if (dbg_addr[7:4] == 4'h3)
-            case (dbg_addr[2:0])
-                3'd0: dbg_reg <= mc_status_s;
-                3'd1: dbg_reg <= mc_status2_s;
-                3'd2: dbg_reg <= {11'd0, vm_lines, vm_line_clk};
-                3'd3: dbg_reg <= {12'd0, vm_frame_clk};
-                3'd4: dbg_reg <= hdmi_meas_s;
-                default: dbg_reg <= 32'd0;
-            endcase
-        if (dbg_addr[7:4] == 4'h4) dbg_reg <= rv_hold_s2[dbg_addr[2:0] * 32 +: 32];
-        // DDR2 calibration (ddr2_ctrl.v): the id, then the result words; they are final
-        // once CAL0 bit 29 (done) is set, no synchronizer in front (static from then on)
-        if (dbg_addr[7:4] == 4'h5)
-            case (dbg_addr[3:0])
-                4'd0: dbg_reg <= 32'hDD2C0001;
-                4'd1: dbg_reg <= ddr_cal[31:0];
-                4'd2: dbg_reg <= ddr_cal[63:32];
-                default: dbg_reg <= 32'd0;
-            endcase
-        if (dbg_addr[11:8] != 4'h0 || dbg_addr[7:4] > 4'h5) dbg_reg <= 32'd0;   // not ours
-        if (dbg_we && dbg_addr == 24'h100024) iec_port_off <= dbg_wdata[0];
-    end
-    // RISC-V tap (rv_dbg.v): a write to 0x100040 takes a snapshot, to 0x100041
-    // clears the longest-stall record; the words are read at 0x100040-0x100047
-    reg         rv_snap_tgl = 1'b0, rv_clr_tgl = 1'b0;
-    always @(posedge sys_clk) begin
-        rv_hold_s1 <= rv_hold; rv_hold_s2 <= rv_hold_s1;
-        if (dbg_we && dbg_addr == 24'h100040) rv_snap_tgl <= ~rv_snap_tgl;
-        if (dbg_we && dbg_addr == 24'h100041) rv_clr_tgl  <= ~rv_clr_tgl;
-    end
-    rv_dbg rvd (.clk(cpu_clk), .rst(cpu_rst), .tap(rv_tap), .snap_req(rv_snap_tgl),
-                .clr_req(rv_clr_tgl), .hold(rv_hold));
-`ifdef NO_JTAG_DBG
-    // T46 (Alex, 2026-11-13): no JTAG debug master. build.tcl defines NO_JTAG_DBG unless TRX_FEATURES lists jtag.
-    // Every debug register, the console and keyboard-edge read-out, the RISC-V tap and the JTAG DDR2 / C64 RAM /
-    // trx ports fall away with it; the registers JTAG writes keep their power-up values, which are the ones the
-    // machine runs with.
-    assign dbg_addr = 24'd0;
-    assign dbg_wdata = 32'd0;
-    assign dbg_re = 1'b0;
-    assign dbg_we = 1'b0;
-`else
-    jtag_dbg dbg (
-        .clk(sys_clk), .addr(dbg_addr), .wdata(dbg_wdata), .re(dbg_re), .we(dbg_we),
-        .rdata(dbg_is_ddr ? jtag_ddr_rdata : dbg_is_reg ? dbg_reg :
-               dbg_is_con ? con_rdata : dbg_is_edge ? bk_rdata : dbg_is_trx ? trx_j_rdata :
-               dbg_is_ram ? {24'd0, ram_rdata} : 32'd0),
-        .rvalid(dbg_rvalid_fast || (dbg_is_ddr && jtag_ddr_done) || (dbg_is_trx && trx_j_rvalid))
-    );
-`endif
-
-    // the RISC-V console, read through the debug port
-    con_ring con (
-        .wclk(cpu_clk), .we(con_valid), .wdata(con_data),
-        .rclk(sys_clk), .raddr(dbg_addr[11:2]), .rdata(con_rdata), .count(con_count)
-    );
 
     // ---- UDP video stream (step D) -------------------------------------------------
     udp_stream vstream (
@@ -1197,7 +891,7 @@ module top #(
         .tpl_wdata(udp_wdata),
         .eth_clk(clk50), .eth_rst(eth_rst), .enable(stream_ena[0]),
         .tx_req(vs_req), .tx_grant(vs_grant), .tx_data(vs_data), .tx_valid(vs_valid),
-        .tx_eof(vs_eof), .tx_ready(vs_ready), .frames_sent(st_frames)
+        .tx_eof(vs_eof), .tx_ready(vs_ready), .frames_sent()
     );
     // audio stream (T13), sharing the stream port with the video
     udp_audio astream (
@@ -1206,7 +900,7 @@ module top #(
         .tpl_wdata(udp_wdata),
         .eth_clk(clk50), .eth_rst(eth_rst), .enable(stream_ena[1]),
         .tx_req(as_req), .tx_grant(as_grant), .tx_data(as_data), .tx_valid(as_valid),
-        .tx_eof(as_eof), .tx_ready(as_ready), .pkts_sent(as_pkts)
+        .tx_eof(as_eof), .tx_ready(as_ready), .pkts_sent()
     );
     stream_mux smux (
         .clk(clk50), .rst(eth_rst),
@@ -1232,16 +926,12 @@ module top #(
         reu_s2 <= reu_s1;
     end
     // The app's C64_STOP pauses the whole machine (T12 B) only with GATE_CTRL
-    // b0 (trx_sys.v) and JTAG register 9 bit 4 clear; otherwise it pauses
-    // only the CPU, as before T12 B (the reset value, until our firmware
-    // draws the freeze menu: T12 P2).
+    // b0 (trx_sys.v); otherwise it pauses only the CPU, as before T12 B (the
+    // reset value, until our firmware draws the freeze menu: T12 P2).
     wire        gate_frz;
-    wire        app_pause = gate_frz && !machine_ctl[4];
-    wire        dbg_own;                    // the debugger owns run control (trx_dbg.v OWNER)
-    wire        dbg_hold, dbg_rel;          // (dbg_stop is declared with the DMA window's wires)
-    wire        app_stop = app_s2[1] & !dbg_own;
-    wire        c64_halt_req = machine_ctl[3] | (app_stop & app_pause);
-    // T40: a System Mode switch halts the machine too, unseen by the DMA window
+    wire        app_stop = app_s2[1];
+    wire        c64_halt_req = app_stop & gate_frz;
+    // T40: a System Mode switch halts the machine too
     (* ASYNC_REG = "TRUE" *) reg [1:0] mc_halt_s = 2'b00;
     (* ASYNC_REG = "TRUE" *) reg [1:0] vmode_s1 = 2'd0, vmode_sys = 2'd0;
     always @(posedge sys_clk) begin
@@ -1277,106 +967,47 @@ module top #(
         .keys(c64_keys), .joy1(c64_joy1), .joy2(c64_joy2), .restore(c64_restore),
         .reset(c64_app_reset), .freeze(c64_freeze)
     );
-    wire        c64_reset_req = machine_ctl[0] | app_s2[0] | c64_app_reset;
-    // DMA window and lens unit (dma_win.v): a byte goes to the C64 RAM's second port whenever
-    // the debug port does not use it in that clock, or with the C64 stopped becomes a C64
-    // bus cycle; a byte of the app's ROM apertures (dma_rom) goes to the ROM block through
-    // the same port
+    wire        c64_reset_req = app_s2[0] | c64_app_reset;
+    // DMA window (dma_win.v): a byte goes to the C64 RAM's second port, or with the C64
+    // stopped becomes a C64 bus cycle; a byte of the app's ROM apertures (dma_rom) goes to
+    // the ROM block through the same port
     wire        win_port_use, win_port_rom, win_port_we;
     wire [15:0] win_port_addr;
     wire  [7:0] win_port_wdata;
     wire        dma_cyc_req, dma_cyc_we, dma_cyc_done;
     wire [15:0] dma_cyc_addr;
     wire  [7:0] dma_cyc_wdata, dma_cyc_rdata;
-    wire        core_ultimax;
-    wire  [1:0] dma_cyc_force;
-    wire        lk_go;
-    wire [18:0] lk_req;
-    wire [31:0] lk_res;
-    wire [11:0] sb_addr;
-    wire [31:0] sb_rdata;
-    wire        sb_frozen;
+    wire        gate_shut;
     wire  [9:0] cram_addr, win_cram_addr, tx_cram_addr;
     wire        cram_we, win_cram_use;
     wire  [3:0] cram_wdata, cram_rdata;
     wire [15:0] tx_view;
     wire        tx_req, tx_rom;
     wire [15:0] tx_paddr;
-    wire [15:0] pk_addr;
-    wire  [1:0] pk_cls;
-    wire        pk_hit, pk_mem, pk_ext;
-    wire        pk_on, pk_cram, pk_open, pk_wait;   // U13: the I/O look
-    wire [23:0] pk_maddr;
-    wire  [7:0] pk_data;
-    wire  [7:0] cap_every;
-    wire [15:0] cap_gen, cap_nosnap;
     dma_win win (
         .clk(sys_clk),
         .dma_req_tgl(dma_req_tgl), .dma_addr(dma_addr), .dma_we(dma_we), .dma_wdata(dma_wdata),
         .dma_bus(dma_bus), .dma_rom(dma_rom), .dma_done_tgl(dma_done_tgl), .dma_rdata(dma_rdata_q),
-        .dbg_busy(dbg_re || dbg_we), .port_use(win_port_use), .port_addr(win_port_addr),
+        .port_use(win_port_use), .port_addr(win_port_addr),
         .port_rom(win_port_rom), .port_we(win_port_we), .port_wdata(win_port_wdata),
         .port_rdata(ram_rdata),
         .cyc_req(dma_cyc_req), .cyc_addr(dma_cyc_addr), .cyc_we(dma_cyc_we), .cyc_wdata(dma_cyc_wdata),
         .cram_addr(win_cram_addr), .cram_we(cram_we), .cram_wdata(cram_wdata), .cram_rdata(cram_rdata),
         .cram_use(win_cram_use),
-        .cyc_done(dma_cyc_done), .cyc_rdata(dma_cyc_rdata), .cyc_force(dma_cyc_force),
-        .halted(c64_halted), .app_ultimax(app_s2[5]), .core_ultimax(core_ultimax),
-        .pk_addr(pk_addr), .pk_cls(pk_cls), .pk_hit(pk_hit), .pk_mem(pk_mem), .pk_maddr(pk_maddr),
-        .pk_data(pk_data), .cart_ext(pk_ext),
-        .pk_on(pk_on), .pk_cram(pk_cram), .pk_open(pk_open), .pk_wait(pk_wait),
-        .lk_go(lk_go), .lk_req(lk_req), .lk_res(lk_res),
-        .pkd_tgl(pkd_tgl), .pkd_addr(pkd_addr), .pkd_ack_tgl(pkd_ack_tgl), .pkd_data(pkd_data)
+        .cyc_done(dma_cyc_done), .cyc_rdata(dma_cyc_rdata)
     );
     assign core_reset_req = c64_reset_req;
-    // The RAM's second port: the window, then JTAG, then the text layer's reads
-    // (c64_text.v), then APPLY, in the clocks the ones before do not use. The
-    // colour RAM's second port: the window's aperture in the clocks it uses it,
-    // the text layer's in the others.
-    wire        tx_go      = tx_req && !win_port_use && !(dbg_re || dbg_we);
-    // the engine's APPLY (trx_engine.v, T20 §17.3) last: a byte in a clock none of them uses
-    wire        ap_req, ap_gnt;
-    wire [15:0] ap_addr;
-    wire  [7:0] ap_wdata;
-    assign      ap_gnt     = ap_req && !win_port_use && !tx_go && !(dbg_re || dbg_we);
-    wire        port_req   = win_port_use || tx_go || ap_gnt || dbg_re || dbg_we;   // c64_mem's second port wanted (T29)
-    wire [15:0] port_addr  = win_port_use ? win_port_addr : tx_go ? tx_paddr : ap_gnt ? ap_addr : dbg_addr[15:0];
-    wire        port_we    = win_port_use ? win_port_we : ap_gnt || (dbg_we && dbg_addr[23:16] == 8'h00);
-    wire [7:0]  port_wdata = win_port_use ? win_port_wdata : ap_gnt ? ap_wdata : dbg_wdata[7:0];
+    // The RAM's second port: the window, then the text layer's reads (c64_text.v) in
+    // the clocks the window does not use. The colour RAM's second port: the window's
+    // aperture in the clocks it uses it, the text layer's in the others.
+    wire        tx_go      = tx_req && !win_port_use;
+    wire        port_req   = win_port_use || tx_go;     // c64_mem's second port wanted (T29)
+    wire [15:0] port_addr  = win_port_use ? win_port_addr : tx_paddr;
+    wire        port_we    = win_port_use && win_port_we;
+    wire [7:0]  port_wdata = win_port_wdata;
     wire        port_rom   = win_port_use ? win_port_rom : tx_go && tx_rom;
     assign cram_addr = win_cram_use ? win_cram_addr : tx_cram_addr;
 
-    // the engine's side of c64_core and trx_sys (trx_engine below)
-    wire        log_on, seq_busy, mk, mk_snap, mk_cap, mk_skip, mk_intg, reu_busy, phi2_tick;
-    // debug (trx_dbg.v in c64_core, drv_dbg.v): page 3 / page 0 words from trx_sys
-    wire        dr_we, dr_re, dbg_ev, dbg_log_put;
-    wire [10:0] dr_addr;
-    wire [31:0] dr_wdata, dbg_dr_rdata;
-    wire [63:0] dbg_log_rec;
-    wire        tr_ib;                      // the trace former's feed (T21 §4.11.1)
-    wire [15:0] tr_pc;
-    wire  [7:0] tr_op, tr_b1, tr_b2;
-    wire [39:0] tr_regs;
-    wire  [9:0] mk_x;
-    wire  [8:0] mk_line;
-    wire        p2_we, p2_re, seq_sb_req, seq_sb_gnt;
-    wire  [9:0] p2_addr;
-    wire [31:0] p2_wdata, p2_rdata;
-    wire [11:0] seq_sb_addr;
-    wire        wa_we, wc_we, wk_we;
-    wire [15:0] wa_addr;
-    wire  [7:0] wa_new, wa_old, wk_new;
-    wire  [9:0] wc_addr;
-    wire  [3:0] wc_new, wc_old;
-    wire [14:0] wk_addr;
-    // restore (trx_sys page 0/1 -> c64_core): staged writes, loads, stop position
-    wire        sb_we, sb_ldreq, pos_set, pos_arm_in, pos_release, pos_arm, pos_hold;
-    wire [11:0] sb_waddr;
-    wire [31:0] sb_wdata;
-    wire  [4:0] sb_ldmask, sb_ldarm;
-    wire  [5:0] pos_cyc;
-    wire [19:0] resume_phase, rp_pend;
-    wire        rp_set;
     // the app's C64_BUS_INTERNAL/EXTERNAL into the C64 clock (quasi-static: the
     // port takes them only in reset or while paused)
     (* ASYNC_REG = "TRUE" *) reg [7:0] bus_m_s1 = 8'h0F, bus_m_s2 = 8'h0F;
@@ -1384,7 +1015,7 @@ module top #(
         bus_m_s1 <= {bus_ext_cpu, bus_int_cpu};
         bus_m_s2 <= bus_m_s1;
     end
-    // machine pause: JTAG bit 3, or the app's C64_STOP as above
+    // machine pause: the app's C64_STOP as above, or a System Mode switch
     c64_core c64 (
         .turbo_en(turbo_en), .turbo_prefer(turbo_prefer), .turbo_upd_tgl(turbo_upd),
         .turbo_stat(turbo_stat), .turbo_w1(turbo_w1), .turbo_w2(turbo_w2), .turbo_ran_clr(turbo_ran_clr), .turbo_on(turbo_on),
@@ -1408,7 +1039,7 @@ module top #(
         .reu_cmd_ready(reu_cmd_ready), .reu_wdata(reu_wdata), .reu_wdata_we(reu_wdata_we),
         .reu_rdata(reu_rdata), .reu_rdata_valid(reu_rdata_valid),
         .cpu_reset_req(core_reset_req),
-        .cpu_pause_req(machine_ctl[1] | (app_stop & !app_pause) | uci_freeze),
+        .cpu_pause_req((app_stop & !gate_frz) | uci_freeze),
         .reu_en(reu_s2[0]), .reu_size(reu_s2[3:1]),
         .cart_type(cart_type_s2), .cart_kill_tgl(app_cart_kill_tgl),
         .cart_force_tgl(app_cart_force_tgl), .cart_active(cart_active),
@@ -1422,33 +1053,16 @@ module top #(
         .cart_ee_tgl(cart_ee_tgl), .cart_ee_clk(cpu_clk), .cart_ee_addr(cart_ee_addr), .cart_ee_we(cart_ee_we),
         .cart_ee_wdata(cart_ee_wdata), .cart_ee_rdata(cart_ee_rdata),
         .dma_req(dma_cyc_req), .dma_addr(dma_cyc_addr), .dma_we(dma_cyc_we), .dma_wdata(dma_cyc_wdata),
-        .dma_done(dma_cyc_done), .dma_rdata(dma_cyc_rdata), .ultimax(core_ultimax),
-        .dma_force(dma_cyc_force),
+        .dma_done(dma_cyc_done), .dma_rdata(dma_cyc_rdata), .ultimax(app_s2[5]),
         .pix_color(pix_color), .pix_x(pix_x), .pix_y(pix_y), .leds(c64_leds),
         .keys(c64_keys), .joy1(c64_joy1), .joy2(c64_joy2), .restore(c64_restore), .freeze_btn(c64_freeze),
         .iec_atn_o(c64_atn_o), .iec_clk_o(c64_clk_o), .iec_data_o(c64_data_o),
         .iec_atn_i(c64_atn_i), .iec_clk_i(c64_clk_i), .iec_data_i(c64_data_i),
-        .sb_addr(sb_addr), .sb_rdata(sb_rdata), .sb_frozen(sb_frozen),
-        .cap_every(cap_every), .cap_gen(cap_gen), .cap_tgl(cap_tgl), .cap_nosnap(cap_nosnap),
-        .log_on(log_on && !turbo_on), .cap_block(seq_busy), .mk(mk), .mk_snap(mk_snap), .mk_cap(mk_cap),
-        .mk_skip(mk_skip), .mk_intg(mk_intg), .reu_busy(reu_busy), .mk_x(mk_x), .mk_line(mk_line),
-        .phi2_tick(phi2_tick),
-        .wa_we(wa_we), .wa_addr(wa_addr), .wa_new(wa_new), .wa_old(wa_old),
-        .wc_we(wc_we), .wc_addr(wc_addr), .wc_new(wc_new), .wc_old(wc_old),
-        .wk_we(wk_we), .wk_addr(wk_addr), .wk_new(wk_new),
-        .sb_we(sb_we), .sb_waddr(sb_waddr), .sb_wdata(sb_wdata), .sb_ldreq(sb_ldreq),
-        .sb_ldmask(sb_ldmask), .sb_ldarm(sb_ldarm), .pos_set(pos_set), .pos_arm_in(pos_arm_in),
-        .pos_cyc(pos_cyc), .pos_release(pos_release), .pos_arm(pos_arm), .pos_hold(pos_hold),
-        .resume_phase(resume_phase), .rp_set(rp_set), .rp_pend(rp_pend),
+        .gate_shut(gate_shut),
         .cram_addr(cram_addr), .cram_we(cram_we), .cram_wdata(cram_wdata), .cram_rdata(cram_rdata),
         .bus_addr(uci_bus_addr), .io_ev(uci_ev), .io_ev_addr(uci_ev_addr), .io_ev_data(uci_ev_data),
         .io_ev_we(uci_ev_we), .io_ev_io(uci_ev_io), .io_oe(uci_oe), .io_dout(uci_dout),
         .io_irq(uci_c64_irq),
-        .dr_we(dr_we), .dr_re(dr_re), .dr_addr(dr_addr), .dr_wdata(dr_wdata), .dr_rdata(dbg_dr_rdata),
-        .dbg_own(dbg_own), .dbg_ev(dbg_ev), .dbg_hold(dbg_hold), .dbg_stop(dbg_stop), .dbg_rel(dbg_rel),
-        .fw_stop(app_s2[1]), .drv_stop(drv_stop_ev),
-        .drv_done(drv_done_ev), .dbg_log_put(dbg_log_put), .dbg_log_rec(dbg_log_rec),
-        .tr_ib(tr_ib), .tr_pc(tr_pc), .tr_op(tr_op), .tr_b1(tr_b1), .tr_b2(tr_b2), .tr_regs(tr_regs),
         .slot_int(bus_m_s2[3:0]), .slot_ext(bus_m_s2[7:4]), .slot_wr_en(slot_wr_en),
         .slot_status(slot_status), .slot_cnt0(slot_cnt0), .slot_cnt1(slot_cnt1), .slot_last(slot_last),
         .slot_a(slot_a), .slot_ahi_t(slot_ahi_t), .slot_rw(slot_rw), .slot_d_o(slot_d_o),
@@ -1458,72 +1072,24 @@ module top #(
         .slot_phi2(SLOT_PHI2), .slot_dotclk(SLOT_DOTCLK), .slot_ba(SLOT_BA), .slot_rst_o(slot_rst_o),
         .slot_sid1(slot_sid1), .slot_sid2(slot_sid2), .slot_sid_a(slot_sid_a),
         .slot_game(SLOT_GAMEn), .slot_exrom(SLOT_EXROMn), .slot_dma(SLOT_DMAn), .slot_irq(SLOT_IRQn),
-        .slot_nmi(SLOT_NMIn), .slot_rst_i(SLOT_RST_I),
-        .pk_addr(pk_addr), .pk_cls(pk_cls), .pk_hit(pk_hit), .pk_mem(pk_mem), .pk_maddr(pk_maddr),
-        .pk_data(pk_data), .pk_ext(pk_ext),
-        .pk_on(pk_on), .pk_cram(pk_cram), .pk_open(pk_open), .pk_wait(pk_wait)
+        .slot_nmi(SLOT_NMIn), .slot_rst_i(SLOT_RST_I)
     );
 
-    drv_dbg ddbg (
-        .clk(sys_clk), .r_we(dr_we), .r_addr(dr_addr), .r_wdata(dr_wdata), .r_rdata(drv_dr_rdata),
-        .stop_ev(drv_stop_ev), .done_ev(drv_done_ev),
-        .dclk(cpu_clk), .trace_valid(drv_trace_valid), .trace(drv_trace),
-        .c64_halted(drv_halt_s[1]), .drive_halt(drv_dbg_halt)
-    );
-
-    // the engine (trx_engine.v, page 2): frame markers, the chip block of every
-    // capture, the write log; its DDR2 side on mig_arb's engine client
-    trx_engine eng (
-        .clk(sys_clk),
-        .r_we(p2_we), .r_re(p2_re), .r_addr(p2_addr), .r_wdata(p2_wdata), .r_rdata(p2_rdata),
-        .log_on(log_on), .seq_busy(seq_busy), .mk(mk), .mk_snap(mk_snap), .mk_cap(mk_cap),
-        .mk_skip(mk_skip), .mk_intg(mk_intg), .reu_busy(reu_busy), .mk_x(mk_x), .mk_line(mk_line),
-        .phi2_tick(phi2_tick), .cap_gen(cap_gen), .dbg_put(dbg_log_put), .dbg_rec(dbg_log_rec),
-        .tr_ib(tr_ib), .tr_pc(tr_pc), .tr_op(tr_op), .tr_b1(tr_b1), .tr_b2(tr_b2), .tr_regs(tr_regs),
-        .sb_req(seq_sb_req), .sb_addr(seq_sb_addr), .sb_gnt(seq_sb_gnt), .sb_rdata(sb_rdata),
-        // the second ports' writes come from outside the machine (JTAG, the
-        // app's window); their old values are the ports' read data
-        .wa_we(wa_we), .wa_addr(wa_addr), .wa_new(wa_new), .wa_old(wa_old),
-        .wb_we(port_we && !port_rom && !ap_gnt), .wb_addr(port_addr), .wb_new(port_wdata), .wb_old(ram_rdata),
-        .wc_we(wc_we), .wc_addr(wc_addr), .wc_new(wc_new), .wc_old(wc_old),
-        .wd_we(cram_we), .wd_addr(cram_addr), .wd_new(cram_wdata), .wd_old(cram_rdata),
-        .wk_we(wk_we), .wk_addr(wk_addr), .wk_new(wk_new), .cart_rbw(cart_rbw),
-        .ap_req(ap_req), .ap_addr(ap_addr), .ap_wdata(ap_wdata), .ap_gnt(ap_gnt),
-        .eng_tgl(eng_tgl), .gap_tgl(gap_tgl),
-        .ui_clk(ui_clk), .ui_rst(ui_rst || !ddr_calib),
-        .e_addr(e_addr), .e_cmd(e_cmd), .e_en(e_en), .e_rdy(e_rdy), .e_wdf_data(e_wdf_data),
-        .e_wdf_mask(e_wdf_mask), .e_wdf_wren(e_wdf_wren), .e_rd_data(c_rd_data),
-        .e_rd_data_valid(e_rd_valid), .ob_v(ob_v), .ob_addr(ob_addr), .ob_old(ob_old)
-    );
-
-    // our IO block's pages in this clock (trx_sys.v): gate and capture
-    // control, state bus, lens unit, text layer view; from the app through trx_io, from
-    // JTAG through the JTAG page
+    // our IO block's pages in this clock (trx_sys.v): the gate, the turbo's status, the
+    // expansion port, the text layer view; from the app through trx_io
     reg         c64_halted_q = 1'b0;
     always @(posedge sys_clk) begin
         c64_halted_q <= c64_halted;
-        if ((c64_halted && !c64_halted_q) || dbg_ev) stop_tgl <= ~stop_tgl;
+        if (c64_halted && !c64_halted_q) stop_tgl <= ~stop_tgl;
     end
     trx_sys tsys (
         .clk(sys_clk), .turbo_stat(turbo_stat), .turbo_w1(turbo_w1), .turbo_w2(turbo_w2), .turbo_ran_clr(turbo_ran_clr),
         .rq_tgl(trx_rq_tgl), .rq_addr(trx_rq_addr), .rq_we(trx_rq_we), .rq_wdata(trx_rq_wdata),
         .rs_tgl(trx_rs_tgl), .rs_rdata(trx_rs_rdata),
-        .j_re(dbg_re && dbg_trx_sel), .j_we(dbg_we && dbg_trx_sel), .j_addr(dbg_addr[11:0]),
-        .j_wdata(dbg_wdata), .j_rdata(trx_j_rdata), .j_rvalid(trx_j_rvalid),
-        .gate_frz(gate_frz), .cap_every(cap_every),
+        .gate_frz(gate_frz),
         .slot_wr_en(slot_wr_en), .slot_status(slot_status), .slot_cnt0(slot_cnt0),
         .slot_cnt1(slot_cnt1), .slot_last(slot_last),
-        .lk_go(lk_go), .lk_req(lk_req), .lk_res(lk_res),
-        .sb_we(sb_we), .sb_waddr(sb_waddr), .sb_wdata(sb_wdata), .sb_ldreq(sb_ldreq),
-        .sb_ldmask(sb_ldmask), .sb_ldarm(sb_ldarm), .pos_set(pos_set), .pos_arm_in(pos_arm_in),
-        .pos_cyc(pos_cyc), .pos_release(pos_release), .pos_arm(pos_arm), .pos_hold(pos_hold),
-        .resume_phase(resume_phase), .rp_set(rp_set), .rp_pend(rp_pend),
-        .p2_we(p2_we), .p2_re(p2_re), .p2_addr(p2_addr), .p2_wdata(p2_wdata), .p2_rdata(p2_rdata),
-        .dr_we(dr_we), .dr_re(dr_re), .dr_addr(dr_addr), .dr_wdata(dr_wdata),
-        .dr_rdata(dbg_dr_rdata | drv_dr_rdata),
-        .seq_sb_req(seq_sb_req),
-        .seq_sb_addr(seq_sb_addr), .seq_sb_gnt(seq_sb_gnt), .sb_addr(sb_addr), .sb_rdata(sb_rdata),
-        .sb_frozen(sb_frozen), .halted(c64_halted), .cap_gen(cap_gen), .cap_nosnap(cap_nosnap),
+        .gate_shut(gate_shut), .halted(c64_halted),
         .tx_view(tx_view)
     );
 
@@ -1587,7 +1153,7 @@ module top #(
         .mode(m_mode), .scale(scale_pix), .t_de(t_de), .t_hs(t_hs), .t_vs(t_vs), .t_cx(t_cx), .t_cy(t_cy),
         .xact0(m_xact0), .yact0(m_yact0), .hact(m_hact), .vact(m_vact), .htot_m1(m_htot_m1), .geom(geom), .align(align),
         .rgb(s_rgb), .de(s_de), .hs(s_hs), .vs(s_vs), .cx(s_cx), .cy(s_cy), .locked(video_locked),
-        .blank(c64_halted), .x_text(x_text), .scan(scanlines)
+        .blank(c64_halted), .x_text(), .scan(scanlines)
     );
 
     // the app's menu (U64-II overlay, 0x10140000) on top of the picture, centred on the active area
@@ -1721,28 +1287,6 @@ module top #(
         .txp({HDMI_CLK_P, HDMI_DATA_P[0], HDMI_DATA_P[1], HDMI_DATA_P[2]}),
         .txn({HDMI_CLK_N, HDMI_DATA_N[0], HDMI_DATA_N[1], HDMI_DATA_N[2]})
     );
-
-    // T40: the HDMI output as measured: frames per second (clk50 window) and
-    // pix_clk (TMDS clocks) per frame, from the timing's vsync (its leading edge in either polarity is a rising edge once a frame)
-    reg        hm_vs_q = 1'b0, hm_tgl = 1'b0;
-    reg [23:0] hm_pc = 24'd0, hm_pcf = 24'd0;
-    always @(posedge pix_clk) begin
-        hm_vs_q <= t_vs;
-        hm_pc   <= hm_pc + 24'd1;
-        if (s_vs && !hm_vs_q) begin hm_pcf <= hm_pc; hm_pc <= 24'd1; hm_tgl <= ~hm_tgl; end
-    end
-    (* ASYNC_REG = "TRUE" *) reg [2:0] hm_tgl_s = 3'b000;
-    (* ASYNC_REG = "TRUE" *) reg [2:0] hm_lk1 = 3'b000, hm_lk = 3'b000;
-    reg [25:0] hm_sec = 26'd0;
-    reg [11:0] hm_fc = 12'd0, hm_fps = 12'd0;
-    always @(posedge clk50) begin
-        hm_tgl_s <= {hm_tgl_s[1:0], hm_tgl};
-        hm_lk1 <= {gt_ready, pix_locked, video_locked}; hm_lk <= hm_lk1;
-        hm_sec <= (hm_sec == 26'd49_999_999) ? 26'd0 : hm_sec + 26'd1;
-        if (hm_sec == 26'd49_999_999) begin hm_fps <= hm_fc; hm_fc <= 12'd0; end
-        else if (hm_tgl_s[2] != hm_tgl_s[1]) hm_fc <= hm_fc + 12'd1;
-    end
-    always @(posedge sys_clk) hdmi_meas_s <= {hm_lk, 1'b0, hm_fps, hm_pcf[23:8]};
 
     // ---- LEDs ------------------------------------------------------------------
     (* ASYNC_REG = "TRUE" *) reg [1:0] vlock_sync = 2'b00;

@@ -10,8 +10,6 @@
 --   - Everything else the app touches is a stub (spec 4.7, 4.9, 6.1): register
 --     pages that read back what was written, with the constants the boot polls
 --     on. Every IO access is acked; what is not mapped reads 0 (spec 3b).
---   - Every byte written to the console UART also comes out on con_valid /
---     con_data, so the boot log can be read over JTAG.
 --   - Step B: Gideon's RMII MAC (ethernet_interface) at 0x10060800, its DMA
 --     next to the CPU on one memory bus (priority arbiter, the MAC first);
 --     MDIO bit-banged through u2p_io. The byte streams go out to top.v, which
@@ -25,7 +23,7 @@
 --     C64_MODE); otherwise it goes to the C64 RAM directly. $D000-$DFFF
 --     is always a bus cycle unless C64_DMA_MEMONLY (G06): with the C64 running, c64_core
 --     holds the 6510 at a read cycle for the byte (cycle steal), with the machine stopped
---     (C64_STOP, or a debugger stop, trx_dbg.v, T12 §14.8) the cycle is the window's own;
+--     (C64_STOP) the cycle is the window's own;
 --     reads of $D400-$D7FF are $FF (no SID) unless MEMONLY.
 --   - The ROM apertures (U64_ROMS_BASE 0x10188000: BASIC +0x0000, KERNAL
 --     +0x2000; U64_CHARROM_BASE 0x1018C000) go the same handshake way with
@@ -96,9 +94,6 @@ port (
 
     uart_txd        : out std_logic;
     uart_rxd        : in  std_logic;
-
-    con_valid       : out std_logic;            -- a byte went to the console UART
-    con_data        : out std_logic_vector(7 downto 0);
 
     -- Ethernet: frames as byte streams in the 50 MHz RMII clock (the
     -- transceiver is in top.v), MDIO bit-banged
@@ -203,7 +198,6 @@ port (
     dma_rom         : out std_logic;            -- into the ROM block: dma_addr = its byte offset
     dma_done_tgl    : in  std_logic;
     dma_rdata       : in  std_logic_vector(7 downto 0);   -- stable when done toggles
-    dbg_stop        : in  std_logic := '0';     -- a debugger stop is in force (trx_dbg.v, c64_clock domain; unused since G06: the D page is a bus cycle whether stopped or not)
 
     -- UDP streams (step D): U64_ETHSTREAM_ENA, header templates 0x10190000
     stream_ena      : out std_logic_vector(7 downto 0);
@@ -330,13 +324,7 @@ port (
     iec_data_o      : out std_logic;
     drive_leds_n    : out std_logic_vector(2 downto 0);   -- activity, motor, dirty
     drive_audio     : out signed(12 downto 0);
-    drive_dbg       : out std_logic_vector(255 downto 0);      -- drive_unit's dbg
     drive_halt      : in  std_logic;           -- machine pause: the drive stops too
-    drive_trace     : out std_logic_vector(31 downto 0);   -- drive_unit's cpu_trace (drv_dbg.v)
-    drive_trace_valid : out std_logic;
-    -- the RISC-V's own state for rv_dbg.v: PC of the execute stage's last
-    -- instruction, the CPU's bus state (see the packing at the assignment)
-    rv_tap          : out std_logic_vector(127 downto 0);
     -- drive A's DDR2 port (drive_mem.vhd), toggle handshake with mig_arb
     drv_mem_tgl     : out std_logic;
     drv_mem_addr    : out std_logic_vector(25 downto 0);  -- 16-bit word address
@@ -506,28 +494,10 @@ architecture rtl of ultimate_sys is
     signal app_ctl_i    : std_logic_vector(2 downto 0) := "000";   -- freeze, RESTORE, reset
     signal app_joy_i    : std_logic_vector(9 downto 0) := (others => '0');   -- port 2, port 1
     signal rst_sense_s  : std_logic_vector(1 downto 0) := "00";
-    signal rv_pc        : std_logic_vector(31 downto 0);
     signal dc_snoop_valid : std_logic;
     signal dc_snoop_addr  : std_logic_vector(25 downto 0);
-    signal rv_io_busy   : std_logic;
     signal dma_wd       : unsigned(25 downto 0) := (others => '0');   -- clocks the open DMA byte has waited
-    signal dma_tmo      : unsigned(7 downto 0) := (others => '0');    -- DMA bytes given up on (rv_dbg.v)
 begin
-    -- [31:0] PC, [32] CPU waits on an I/O access, [33] memory request pending,
-    -- [34] it reads, [35] IRQ line, [43:36] tag, [69:44] memory address,
-    -- [93:70] I/O address, [94] it writes
-    rv_tap(31 downto 0)   <= rv_pc;
-    rv_tap(32)            <= rv_io_busy;
-    rv_tap(33)            <= cpu_mem_req.request;
-    rv_tap(34)            <= cpu_mem_req.read_writen;
-    rv_tap(35)            <= irq;
-    rv_tap(43 downto 36)  <= cpu_mem_req.tag;
-    rv_tap(69 downto 44)  <= std_logic_vector(cpu_mem_req.address);
-    rv_tap(93 downto 70)  <= std_logic_vector(io_req.address);
-    rv_tap(94)            <= io_req.write;
-    rv_tap(95)            <= '0';
-    rv_tap(103 downto 96) <= std_logic_vector(dma_tmo);
-    rv_tap(127 downto 104) <= (others => '0');
     -- U19: a write by the MAC, WiFi or USB DMA reaches the data cache's snoop; the CPU's own tags (rvlite_wrapper_dc g_tag_i, g_tag_d) do not
     dc_snoop_valid <= mem_req.request when mem_req.read_writen = '0' and mem_req.tag /= X"20" and mem_req.tag /= X"21" else '0';
     dc_snoop_addr  <= std_logic_vector(mem_req.address);
@@ -538,10 +508,10 @@ begin
         irq_i    => irq,
         io_req   => io_req,
         io_resp  => io_resp,
-        io_busy  => rv_io_busy,
+        io_busy  => open,
         mem_req  => cpu_mem_req,
         mem_resp => cpu_mem_resp,
-        dbg_pc   => rv_pc,
+        dbg_pc   => open,
         dc_snoop_valid => dc_snoop_valid,
         dc_snoop_addr  => dc_snoop_addr,
         dc_ext_tgl     => dc_ext_tgl,
@@ -1068,7 +1038,7 @@ begin
             end if;
             -- A byte the C64 side never answers (a bus cycle that never comes, say the
             -- 6510 will not stop) would hold the CPU on this access for ever: after
-            -- 2^25 clocks (335 ms) it is acked with $FF and counted. (G06: a byte stolen
+            -- 2^25 clocks (335 ms) it is acked with $FF. (G06: a byte stolen
             -- from the running C64 waits for a REU transfer, 64 KB at most, to end.)
             if dma_busy = '0' then
                 dma_wd <= (others => '0');
@@ -1079,9 +1049,6 @@ begin
                     dma_ack     <= '1';
                     dma_rdata_r <= X"FF";
                     dma_wd      <= (others => '0');
-                    if dma_tmo /= X"FF" then
-                        dma_tmo <= dma_tmo + 1;
-                    end if;
                 end if;
             end if;
 
@@ -1278,13 +1245,6 @@ begin
                 when X"45" => spk_gain(3)  <= unsigned(io_req.data);
                 when others => null;
                 end case;
-            end if;
-
-            con_valid <= '0';
-            if io_req.write = '1' and region = r_itu and
-               io_req.address(5 downto 4) = "01" and io_req.address(1 downto 0) = "00" then
-                con_valid <= '1';
-                con_data  <= io_req.data;
             end if;
 
             if reset = '1' then
@@ -1512,9 +1472,9 @@ begin
         motor_led_n  => drive_leds_n(1),
         dirty_led_n  => drive_leds_n(2),
         audio_sample => drive_audio,
-        dbg          => drive_dbg,
-        cpu_trace    => drive_trace,
-        cpu_trace_valid => drive_trace_valid );
+        dbg          => open,
+        cpu_trace    => open,
+        cpu_trace_valid => open );
     c64_pause_req <= c64_stop;
     c64_ultimax_req <= c64_ultimax;
     app_keys      <= app_keys_i;

@@ -36,14 +36,12 @@ module tb;
         .c_wdf_mask(16'hFFFF), .c_wdf_wren(1'b0), .c_wdf_rdy(), .c_rd_data(k_data), .c_rd_data_valid(k_valid),
         .v_addr(v_addr), .v_cmd(v_cmd), .v_en(v_en), .v_rdy(v_rdy), .v_wdf_data(v_wdf_data),
         .v_wdf_mask(v_wdf_mask), .v_wdf_wren(v_wdf_wren), .v_wdf_rdy(v_wdf_rdy), .v_rd_data_valid(v_valid), .v_urgent(v_urgent),
-        .e_addr(27'd0), .e_cmd(3'd0), .e_en(1'b0), .e_rdy(), .e_wdf_data(128'd0), .e_wdf_mask(16'd0),
-        .e_wdf_wren(1'b0), .e_rd_data_valid(),
         .app_addr(app_addr), .app_cmd(app_cmd), .app_en(app_en), .app_rdy(app_rdy),
         .app_wdf_data(app_wdf_data), .app_wdf_mask(app_wdf_mask), .app_wdf_wren(app_wdf_wren),
         .app_wdf_rdy(app_wdf_rdy), .app_rd_data(app_rd_data), .app_rd_data_valid(app_rd_data_valid));
 
     // The other DDR2 clients at full load, so that the still's writes wait as they do in the machine (as
-    // tb_pixlayer's, all from 6 MB up; the still slots are at 0.3 MB): RISC-V (writes and reads), REU/JTAG
+    // tb_pixlayer's, all from 6 MB up; the still slots are at 0.3 MB): RISC-V (writes and reads), REU / sampler
     // port, the drive (reads), and cart_fill lines (four reads) back to back, one right after the other
     // (tb_pixlayer: one per 1 us). Not the hog (32 us of 35.5 us): it starves the video client for longer
     // than the capture can buffer, in any design.

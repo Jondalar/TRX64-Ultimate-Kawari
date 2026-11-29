@@ -4,9 +4,9 @@
 // ordering, BANK_ROW_COLUMN: app_addr[25:23] bank, [22:10] row, 4 bank machines). Since OPT-ddr2 §9 the
 // controller in c64_kawari is ddr2_lean (in order, a 2-entry command queue, closed page, banks on the low
 // burst bits, refresh every 560 cycles, read latency about 8 cycles + queue); this model is NOT that: it is
-// the interface contract the benches of the clients (mig_arb, cart_fill, the engine, pix_layer, ...)
+// the interface contract the benches of the clients (mig_arb, cart_fill, pix_layer, ...)
 // run against, with more commands in flight and open rows, and none of them depends on the difference.
-// ddr2_lean's own timing is checked against designs/ddr2_test/sim/ddr2_model.v (run.sh arb: the real
+// ddr2_lean's own timing is checked against designs/c64_kawari/sim/ddr2/ddr2_model.v (run.sh arb: the real
 // mig_arb on ddr2_lean).
 // Timing, in ui_clk cycles (assumed, not measured on the board):
 //   read: data RD_LAT after the command is taken if the bank has the row

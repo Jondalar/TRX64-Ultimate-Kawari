@@ -24,7 +24,7 @@
 @gideon = vendor/gideon/fpga tools/gideon_sources.sh
 # the C64 model of the Verilator benches: the cores, the ROMs (their pins, U20 A6; ci/sims.sh fetches them) and what rom2mem
 # makes of them
-@vcore = cores/icepi cores/trx_sid ci/roms.txt tools/rom2mem.py designs/c64_kawari/mem designs/c64_kawari/c64_core.v designs/c64_kawari/c64_mem.v designs/c64_kawari/cart_slot.v designs/c64_kawari/slot_port.v designs/c64_kawari/trx_dbg.v
+@vcore = cores/icepi cores/trx_sid ci/roms.txt tools/rom2mem.py designs/c64_kawari/mem designs/c64_kawari/c64_core.v designs/c64_kawari/c64_mem.v designs/c64_kawari/cart_slot.v designs/c64_kawari/slot_port.v
 # the app RISC-V's caches (U19): rvlite_wrapper_dc and what it takes
 @cache = designs/c64_kawari/cache_cfg_pkg.vhd designs/c64_kawari/rv_dcache.vhd designs/c64_kawari/rv_icache.vhd designs/c64_kawari/rvlite_wrapper_dc.vhd
 # build.tcl's VHDL list is what eth and input compile besides Gideon's files
@@ -32,13 +32,12 @@
 # the shared MIG UI model and DDR2 port
 @mig = designs/c64_kawari/ddr2_port.v designs/c64_kawari/sim/mig_ui_model.v
 # ddr2_lean, its calibration sequencer, the DDR2 and Xilinx primitive models, the run script (OPT-ddr2)
-@ddr2 = designs/c64_kawari/ddr2_lean.v designs/c64_kawari/cal_seq.v designs/ddr2_test/sim/xilinx_models.v designs/ddr2_test/sim/ddr2_model.v designs/ddr2_test/sim/run.sh
+@ddr2 = designs/c64_kawari/ddr2_lean.v designs/c64_kawari/cal_seq.v designs/c64_kawari/sim/ddr2/xilinx_models.v designs/c64_kawari/sim/ddr2/ddr2_model.v designs/c64_kawari/sim/ddr2/run.sh
 
 trx_io: designs/c64_kawari/sim/trx_io designs/c64_kawari/trx_io.v designs/c64_kawari/trx_sys.v
 cart_unit: designs/c64_kawari/sim/cart_unit designs/c64_kawari/cart_slot.v designs/c64_kawari/cart_fill.v designs/c64_kawari/trx_io.v
   tools/gen_cart_descriptors.py tools/cart_descriptors
   cores/icepi/c64_cartridge.v cores/icepi/c64_flash_amd.v cores/icepi/c64_eeprom_93c86.v cores/icepi/c64_action_replay
-ring_f4: designs/c64_kawari/sim/ring/run_f4.sh designs/c64_kawari/sim/ring/tb_eng_f4.v designs/c64_kawari/trx_engine.v
 
 # rvlite multiply (opt-rvmul): Gideon's rvlite as vendored and patched, run under GHDL against gen.py's model
 rvmul: designs/c64_kawari/sim/rvmul designs/c64_kawari/sim/usb/tl_string_util_pkg.vhd @gideon
@@ -74,26 +73,19 @@ flash_boot: designs/c64_kawari/sim/flash_boot designs/c64_kawari/bootrom_pkg.vhd
 dcache: designs/c64_kawari/sim/dcache designs/c64_kawari/rv_dcache.vhd @gideon
 eth: designs/c64_kawari/sim/eth @bt_vhdl @gideon tools/patches/gideon/0003-eth-transmit-store-and-forward.patch
 input: designs/c64_kawari/sim/input designs/c64_kawari/app_input.v @bt_vhdl @vcore @gideon
-slot: designs/c64_kawari/sim/slot designs/c64_kawari/dma_win.v @vcore
+slot: designs/c64_kawari/sim/slot @vcore
 
 # T16 Q8: ultimate_sys under GHDL with a bus-functional rvlite, the files build.tcl lists
 dma_bus: designs/c64_kawari/sim/dma_bus designs/c64_kawari/sim/usb/unisim_sim.vhd @bt_vhdl @gideon
 # G06 and T29: c64_core under Verilator
-steal: designs/c64_kawari/sim/steal @vcore designs/c64_kawari/dma_win.v
-reu: designs/c64_kawari/sim/reu @vcore designs/c64_kawari/dma_win.v
+steal: designs/c64_kawari/sim/steal @vcore
+reu: designs/c64_kawari/sim/reu @vcore
 turbo: designs/c64_kawari/sim/turbo @vcore tools/rom2mem.py
-# T12 §14.8: c64_core with trx_dbg, dma_win, trx_sys and the cartridge's DDR2 side under Verilator
-# (had no line: the whole-tree key reran its 7.5 minutes on every push)
-dbgsess: designs/c64_kawari/sim/dbgsess @vcore designs/c64_kawari/cart_fill.v designs/c64_kawari/dma_win.v
-  designs/c64_kawari/trx_sys.v @mig tools/gen_cart_descriptors.py tools/cart_descriptors
-# trx_engine.v's trace former under iverilog
-ring_trace: designs/c64_kawari/sim/ring/run_trace.sh designs/c64_kawari/sim/ring/tb_eng_trace.v designs/c64_kawari/trx_engine.v
 
-ddr2_cal: @ddr2 designs/ddr2_test/sim/tb_ddr2_lean.v
-ddr2_refresh: @ddr2 designs/ddr2_test/sim/tb_ddr2_lean.v
-ddr2_ctrl: @ddr2 designs/c64_kawari/ddr2_ctrl.v designs/ddr2_test/sim/tb_ddr2_ctrl.v
-cal_equiv: designs/c64_kawari/cal_seq.v designs/ddr2_test/sim/cal_seq_ref.v designs/ddr2_test/sim/tb_cal_equiv.v designs/ddr2_test/sim/run.sh
-ddr2_traffic: @ddr2 designs/ddr2_test/sim/tb_ddr2_lean.v
-ddr2_arb: @ddr2 designs/ddr2_test/sim/tb_mig_arb_lean.v designs/c64_kawari/ddr2_port.v
-ddr2_test: @ddr2 designs/ddr2_test/sim/tb_ddr2_test.v designs/ddr2_test/top.v designs/ddr2_test/ddr2_tester.v designs/c64_kawari/jtag_dbg.v
+ddr2_cal: @ddr2 designs/c64_kawari/sim/ddr2/tb_ddr2_lean.v
+ddr2_refresh: @ddr2 designs/c64_kawari/sim/ddr2/tb_ddr2_lean.v
+ddr2_ctrl: @ddr2 designs/c64_kawari/ddr2_ctrl.v designs/c64_kawari/sim/ddr2/tb_ddr2_ctrl.v
+cal_equiv: designs/c64_kawari/cal_seq.v designs/c64_kawari/sim/ddr2/cal_seq_ref.v designs/c64_kawari/sim/ddr2/tb_cal_equiv.v designs/c64_kawari/sim/ddr2/run.sh
+ddr2_traffic: @ddr2 designs/c64_kawari/sim/ddr2/tb_ddr2_lean.v
+ddr2_arb: @ddr2 designs/c64_kawari/sim/ddr2/tb_mig_arb_lean.v designs/c64_kawari/ddr2_port.v
 redip_new: cores/icepi/c64_redip_sid cores/trx_sid/mem/sid_curve_init.mem designs/c64_kawari/sim/redip

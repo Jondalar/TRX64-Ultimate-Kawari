@@ -9,7 +9,7 @@
 // Sources (C64 clock, cclk): the menu's screen and charset through the C64
 // RAM's second port (c64_mem.v; the char ROM through its ROM block), the
 // colours through the colour RAM's second port, both read in clocks the app's
-// window, JTAG and APPLY leave free (top.v), so no machine cycle is used. (The
+// window leaves free (top.v), so no machine cycle is used. (The
 // window's colour RAM aperture, dma_win.v, uses that port too, ahead of this layer.) The
 // VIC registers are not the VIC's: the app writes the view it wants into
 // trx_sys.v's TX_VIEW (page 5, 0x5028; reset value = the freeze menu's: text

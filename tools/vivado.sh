@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Run a Vivado batch build of one design on the NAS and fetch its bitstream.
 #
-#   tools/vivado.sh designs/hdmi_test [build.tcl]
+#   tools/vivado.sh designs/c64_kawari [build.tcl]
 #
 # The design directory is copied to the NAS work area, Vivado 2024.1 runs in
 # the vivado-env:2024.1 container there (tools baked into the image, see
@@ -16,7 +16,7 @@ BASE="${TRX_NAS_DATA:-/srv}/trx64-build"
 DOCKER="${TRX_NAS_DOCKER:-docker}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-design="${1:?design directory, e.g. designs/hdmi_test}"
+design="${1:?design directory, e.g. designs/c64_kawari}"
 script="${2:-build.tcl}"
 name="$(basename "$design")"
 work="$BASE/work/$name"

@@ -70,12 +70,7 @@ module tb_input_top (
         .dma_done(), .dma_rdata(), .ultimax(1'b0),
         .iec_atn_o(), .iec_clk_o(), .iec_data_o(),
         .iec_atn_i(1'b1), .iec_clk_i(1'b1), .iec_data_i(1'b1),
-        .sb_addr(12'd0), .sb_rdata(), .sb_frozen(), .dbg_rom(1'b0),
-        .cap_every(8'd0), .cap_gen(), .cap_tgl(), .cap_nosnap(),
-        .log_on(1'b0), .cap_block(1'b0),
-        .sb_we(1'b0), .sb_waddr(12'd0), .sb_wdata(32'd0), .sb_ldreq(1'b0), .sb_ldmask(5'd0),
-        .pos_set(1'b0), .pos_arm_in(1'b0), .pos_cyc(6'd0), .pos_release(1'b0),
-        .resume_phase(20'd0), .rp_set(1'b0),
+        .dbg_rom(1'b0), .gate_shut(),
         .cram_addr(10'd0), .cram_we(1'b0), .cram_wdata(4'd0), .cram_rdata(),
         .bus_addr(), .io_ev(), .io_ev_addr(), .io_ev_data(),
         .io_ev_we(), .io_ev_io(), .io_oe(1'b0), .io_dout(8'd0), .io_irq(1'b0)

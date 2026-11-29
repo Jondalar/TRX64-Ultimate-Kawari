@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ddr2_lean against the DDR2 model: init and calibration through cal_seq (the same RTL as the
-// ddr2_test design), then random read/write/mask traffic checked against a reference memory.
+// ddr2_lean against the DDR2 model: init and calibration through cal_seq (the cal_seq.v
+// that ddr2_ctrl instantiates), then random read/write/mask traffic checked against a reference memory.
 //
 //   iverilog -g2012 -PWR_DLY=500 -PRD_DLY=500 -PNCMD=100000 -o tb.vvp tb_ddr2_lean.v \
 //     ../cal_seq.v ../../c64_kawari/ddr2_lean.v xilinx_models.v ddr2_model.v && vvp tb.vvp

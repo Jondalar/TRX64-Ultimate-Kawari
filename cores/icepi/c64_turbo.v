@@ -106,9 +106,6 @@ module c64_turbo #(
   input  wire        nw_sel,         // the arbiter selects the VIC's page for a CPU write in this half
   output wire        tr_oe,          // a read of a turbo register at normal speed
   output wire  [7:0] tr_dout,
-  input  wire [15:0] lk_a,           // U13: the monitor's look: a read of lk_a now, from the same function
-  output wire        lk_hit,
-  output wire  [7:0] lk_dout,
   // c64_mem port B
   output wire [15:0] tb_addr,
   output wire [14:0] tb_raddr,
@@ -238,7 +235,7 @@ module c64_turbo #(
     // anything), the enable word, $D030 bit 0, $D031, the hold in units of 256 PHI2 cycles
     assign st_pack = {hold[22:8], d031, d030_b0, regs_en, prefer[7], prefer[3:0]};
 
-    // reads: {a turbo register answers a, the byte}, for the CPU (ta) and the monitor's look (lk_a, U13)
+    // reads: {a turbo register answers a, the byte}, for the CPU (ta)
     function [8:0] treg(input [15:0] a, input [2:0] en, input [7:0] r031, input b030);
         reg [7:0] v;
         begin
@@ -254,9 +251,6 @@ module c64_turbo #(
     wire [7:0] treg_rd = tr_cpu[7:0];
     assign tr_oe   = tr_cpu[8] && !we_a && !tmode;
     assign tr_dout = treg_rd;
-    wire [8:0] tr_look = treg(lk_a, regs_en, d031, d030_b0);
-    assign lk_hit  = tr_look[8];
-    assign lk_dout = tr_look[7:0];
 
     // ---- the speed in force (§12.1) ------------------------------------------------
     reg  [3:0] idx;

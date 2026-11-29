@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# T12 §14.8 through ultimate_sys: a debugger stop (no C64_STOP) opens the D page for the app's window.
-# Builds the bench (ghdl synth of ultimate_sys, Verilator), boots the machine, runs the tests.
+# The app's window and registers through ultimate_sys (tb_ultsys.cpp): the D page in the app's freeze,
+# MEMONLY, the keyboard registers, T62. Builds the bench (ghdl synth of ultimate_sys, Verilator), boots
+# the machine, runs the tests.
 # One process at a time, niced; ghdl and verilator on PATH (OSS CAD Suite).
 set -e
 here=$(cd "$(dirname "$0")" && pwd)

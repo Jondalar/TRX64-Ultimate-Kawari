@@ -68,8 +68,7 @@ module tb_cart_unit;
         .fill_clk(ui_clk), .fill_be(fill_be), .fill_addr(fill_addr), .fill_data(fill_data),
         .fl_enable(fl_enable), .fl_magic1(fl_magic1), .fl_magic2(fl_magic2), .fl_mask(fl_mask), .fl_id(fl_id),
         .evt_tgl(evt_tgl), .evt_word(evt_word), .fl_ack_tgl(fl_ack_tgl), .inval_tgl(inval_tgl), .ee_tgl(ee_tgl),
-        .ee_clk(sclk), .ee_addr(ee_addr), .ee_we(ee_we), .ee_wdata(ee_wdata), .ee_rdata(ee_rdata),
-        .pk_addr(16'd0), .pk_cls(2'd0), .pk_hit(), .pk_mem(), .pk_maddr(), .pk_data()
+        .ee_clk(sclk), .ee_addr(ee_addr), .ee_we(ee_we), .ee_wdata(ee_wdata), .ee_rdata(ee_rdata)
     );
 
     // ---- DDR2 behind cart_fill: a MIG app port model ---------------------------------
@@ -82,19 +81,6 @@ module tb_cart_unit;
     reg  [127:0] app_rd_data = 128'd0;
     reg          ui_rst = 1'b1;
 
-    reg         pk_tgl = 1'b0;                  // the lens unit's look (dma_win)
-    reg  [23:0] pk_addr = 24'd0;
-    wire        pk_ack_tgl;
-    wire  [7:0] pk_data;
-    task peek(input [23:0] a, output [7:0] d);
-        reg t0;
-        begin
-            t0 = pk_ack_tgl; pk_addr = a;
-            @(negedge ui_clk); pk_tgl = ~pk_tgl;
-            wait (pk_ack_tgl !== t0);
-            @(negedge ui_clk); d = pk_data;
-        end
-    endtask
     cart_fill fill (
         .ui_clk(ui_clk), .ui_rst(ui_rst), .rom_sel(rom_sel),
         .req_tgl(req_tgl), .req_we(req_we), .req_addr(req_addr), .req_data(req_data),
@@ -102,9 +88,7 @@ module tb_cart_unit;
         .c_be(fill_be), .c_addr(fill_addr), .c_data(fill_data),
         .app_addr(app_addr), .app_cmd(app_cmd), .app_en(app_en), .app_rdy(app_rdy),
         .app_wdf_data(app_wdf_data), .app_wdf_mask(app_wdf_mask), .app_wdf_wren(app_wdf_wren),
-        .app_wdf_rdy(app_wdf_rdy), .app_rd_data(app_rd_data), .app_rd_data_valid(app_rd_data_valid),
-        .rbw(1'b0), .ob_v(), .ob_addr(), .ob_old(),
-        .pk_tgl(pk_tgl), .pk_addr(pk_addr), .pk_ack_tgl(pk_ack_tgl), .pk_data(pk_data)
+        .app_wdf_rdy(app_wdf_rdy), .app_rd_data(app_rd_data), .app_rd_data_valid(app_rd_data_valid)
     );
 
     reg [7:0] rom  [0:4194303];             // DDR2 0x3C00000 (ROM_SEL 0, Gideon's layout)
@@ -176,7 +160,7 @@ module tb_cart_unit;
     trx_io tio (
         .clk(sclk), .we(s_we), .re(s_re), .addr(s_addr), .wdata(s_wdata), .rdata(s_rdata), .irq(cw_irq),
         .ack(), .rq_tgl(), .rq_addr(), .rq_we(), .rq_wdata(), .rs_tgl(1'b0), .rs_rdata(8'd0),
-        .stop_tgl(1'b0), .cap_tgl(1'b0), .eng_tgl(1'b0), .gap_tgl(1'b0),
+        .stop_tgl(1'b0),
         .fl_enable(fl_enable), .fl_magic1(fl_magic1), .fl_magic2(fl_magic2), .fl_mask(fl_mask), .fl_id(fl_id),
         .cart_desc(desc),
         .evt_tgl(evt_tgl), .evt_word(evt_word), .fl_ack_tgl(fl_ack_tgl), .inval_tgl(inval_tgl), .rom_sel(rom_sel), .ee_tgl(ee_tgl),
@@ -632,7 +616,7 @@ module tb_cart_unit;
         wr_count(c1);
         check(c1 - c0 == 1 && ee_irqs == k + 1, "EEPROM write: counted, interrupt");
 
-        // ---- T33: what the descriptors changed (T33 §2.3; the rest is equal, sim/cart_equiv) ----
+        // ---- T33: what the descriptors changed (T33 §2.3) ----
         $display("descriptor changes");
         part = 0; two_chips = 1'b0; linear = 1'b0;
         sys_wr(P4 + 17'h000, 8'h00);            // no flash responder
@@ -816,11 +800,6 @@ module tb_cart_unit;
         start(8'h01);
         expect_rd(16'h8123, pat(22'h0123), "ROM_SEL 3: legacy base");
         sys_wr(P4 + 17'h030, 8'h00);
-        // the lens unit's look follows the same base
-        sys_wr(P4 + 17'h030, 8'h00); peek(23'h000123, v); check(v == pat(22'h0123), "look, ROM_SEL 0");
-        sys_wr(P4 + 17'h030, 8'h01); peek(23'h3FFFFF, v); check(v == (pat(22'h3FFFFF) ^ 8'h11), "look, ROM_SEL 1, last byte of 4 MB");
-        sys_wr(P4 + 17'h030, 8'h02); peek(23'h000123, v); check(v == (pat(22'h0123) ^ 8'h22), "look, ROM_SEL 2");
-        sys_wr(P4 + 17'h030, 8'h00);
 
 
         // ---- T51: EasyFlash 3 (banking descriptor, 8 MiB, MX29LV640EBT) ----
@@ -914,8 +893,6 @@ module tb_cart_unit;
         expect_rd(16'hA123, 8'hFF, "EF3 slot 5 ROMH reads $FF after the chip erase");
         for (i = 4194304; i < 8388608; i = i + 1) blk[i] = pe(i);   // put the image back for the rest (the chip erase wiped it)
         for (i = 0; i < 4194304; i = i + 1) blk[i] = pat(i) ^ 8'h11;
-        // the lens look at the upper half of the image
-        peek(24'h800123, v); check(v == pe(23'h400123), "look: image offset bit 22 (b23 of the request)");
         // no mode register, no KERNAL mode, no reset request: $DE0E/$DE0F do nothing, the bank stays
         start(8'h12);
         wr(16'hDE01, 8'h03); wr(16'hDE00, 8'h05);
