@@ -1,6 +1,6 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-11-29. Decided: D1-D8 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-11-29. Decided: D1-D9 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`); Kawari not yet.
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
 to 8438e6f taken over, SDK 0.6.2).
@@ -46,6 +46,9 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   taps, the debug units `trx_dbg`, `drv_dbg` (the drive halt moves to the machine pause), `rv_dbg`, `jtag_dbg`, `con_ring`, the monitor's
   look unit; with them the base's `c64_go` start (the base then starts a program by typing), the JTAG board-test path, their benches.
   What D8 leaves open is asked one at a time (Q1).
+- **D9 (Alex, 2026-11-29, on the SID question after D8: "bisschen convenience wäre schon gut .. orientiere dich am c64scpu core,
+  halt ohne die 65x und dafür mit kawari 1.2"):** the feature set is that of MultiCore's `c64scpu` core (C64 with SuperCPU), without the
+  65816, with Kawari v1.20; D8's list of what goes stands. The comparison c64scpu / trx64uk decides the rows D8 left open.
 
 ## 3. Questions (Alex, one at a time)
 
