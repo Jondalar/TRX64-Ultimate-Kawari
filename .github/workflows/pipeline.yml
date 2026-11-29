@@ -7,10 +7,8 @@ name: Pipeline
 # The builder (U20 D9: MultiCore's builder, serving N repositories) watches the runs of this file: it reads the work order of the dispatcher,
 # builds the missing bitstream entry and releases the environment `bitstreams`, where the bitstream job waits without a runner.
 # Pushes of this repository's branches run on `push`; a pull request from a fork runs on `pull_request` (a pull request from a branch of this
-# repository is the push's run). A documentation-only push starts no run. scratch/** branches carry the experiments with workflows of their own
-# (U20 F: scratch/ephemeral-*; the nightly's scratch/nightly/**), not this pipeline.
-# Gitea runs .gitea/workflows only while that directory exists (Gitea's Actions read the first directory of WORKFLOW_DIRS that a commit has,
-# .gitea/workflows before .github/workflows): this file runs on GitHub alone.
+# repository is the push's run). A documentation-only push starts no run. scratch/** branches are not this pipeline's (the nightly's
+# scratch/nightly/**). trx64uk is GitHub only (K1 D5: no .gitea/workflows, no Hetzner experiments).
 on:
   push:
     branches: ['**', '!scratch/**']

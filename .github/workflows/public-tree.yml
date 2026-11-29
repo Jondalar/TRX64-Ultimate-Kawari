@@ -5,7 +5,7 @@ name: Public tree
 # pre-push hook checks the maintainer's own pushes).
 # U20 A8 (MultiCore T239.1 D24): the public-tree check (tree, every file of every commit, messages) runs on every push and pull request. No
 # paths-ignore on purpose: a documentation-only push can carry a leaked file or an internal address, and pushes from other clones pass no pre-push
-# hook. Gitea runs .gitea/workflows only (U20 §6 "B, A7"), so this file does nothing there.
+# hook.
 on:
   push:
   pull_request:

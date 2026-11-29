@@ -78,7 +78,7 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   build, the CI and the benches; `README.md`, `BUILD.md`, `INSTALL.md` describe this core. Identifiers inside the code (`lib_trx64u.cc`,
   `trx64u_ops`) keep their names: they name the inherited library, not the core.
 - **K1.2 The CI (D5, Q8).** `ci/pkg.env` (this repository, its tag prefix), the lanes `bits:c64_kawari` and `core:trx64uk`, the artifacts,
-  the pre-release of `trx64uk.cor`, the nightly benches. Out (D5): `.gitea/workflows/` (TRX64-Ultimate runs its Gitea pipeline only by hand,
+  the pre-release of `trx64uk.cor`, the nightly benches. Out (D5, done 2026-11-29): `.gitea/workflows/` (TRX64-Ultimate runs its Gitea pipeline only by hand,
   for the Gideon line and the Gitea form of MultiCore's pin; this repository is GitHub only) and `ephemeral-a/b.yml` (the Hetzner Vivado
   experiments of U20 F, with the secrets `HCLOUD_TOKEN`, `RUNNER_REG_TOKEN`). Actions enabled once the builder serves the repository (Q8).
 - **K1.3 The cut (Q1).** Monitor and ring out, then what Q1 decides; the benches that test the cut parts go with them.
@@ -102,3 +102,6 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   rule `trx64-builder`, no admin bypass), `builds` (`main` and tags `v*`; `BUILDS_TOKEN` = Alex's new token `trx64uk-prerelease`, contents
   of `trx64mc-builds`) and the rulesets `no-rewrite`, `protected`, `tags`, all copied from TRX64-Ultimate; Actions on with its allowed-actions
   list and read-only workflow token. Left for MultiCore: `SOURCES` gains `kawari`.
+- 2026-11-29: K1.2, D5's removals: `.gitea/workflows/`, `.github/workflows/ephemeral-a.yml`, `ephemeral-b.yml`, `ci/ephemeral/`,
+  `tools/check_vivado_env.py` (it held `ci/vivado.env` equal to the Gitea bitstream stage); `tools/check_workflows.py` lists no exception;
+  `ci/lint.sh` reads `.github` only. `ci/lint.sh tree` passes. The gateware key moved (comments in `ci/vivado.env`, `tools/vivado_lib.tcl`).

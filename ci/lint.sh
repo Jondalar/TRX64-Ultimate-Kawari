@@ -9,10 +9,10 @@
 # tree:
 #  - shell: bash -n and shellcheck (errors only) over ci/, tools/, vivado/ and the benches
 #  - python: byte-compile and ruff's syntax/undefined-name rules (E9, F63, F7, F82)
-#  - the workflows: parse, every `needs:` names a job, every `uses:` a file (.gitea and .github); tools/check_workflows.py over .github
+#  - the workflows: parse, every `needs:` names a job, every `uses:` a file (.github); tools/check_workflows.py over .github
 #    (pinned actions and images, no self-hosted runner, permissions, the pre-release job's guard, the jobs' outputs)
 #  - ci/select.sh: its answers for the cases the workflows rely on
-#  - ci/vivado.env against the Gitea bitstream stage (tools/check_vivado_env.py); ci/keys.sh against gateware_key of ci/lib.sh
+#  - ci/keys.sh against gateware_key of ci/lib.sh
 #  - the scripts that read and write the builds repository, against a fake API on 127.0.0.1 (ci/test_builds.py)
 #  - ci/roms.py: its unit test (no network) and the pins of ci/roms.txt
 #  - the public tree (tools/check_public_tree.py, U20 A8): its selftest, the tree, its unit tests (ci/private.txt against ci/roms.txt, the hook)
@@ -79,7 +79,7 @@ check "select.sh" bash -c '
 check "workflow" python3 - <<'PY'
 import glob, os, sys, yaml
 ok = True
-for p in glob.glob(".gitea/workflows/*.yml") + glob.glob(".github/workflows/*.yml"):
+for p in glob.glob(".github/workflows/*.yml"):
     jobs = yaml.safe_load(open(p))["jobs"]
     for name, j in jobs.items():
         needs = j.get("needs", [])
@@ -91,7 +91,6 @@ for p in glob.glob(".gitea/workflows/*.yml") + glob.glob(".github/workflows/*.ym
 sys.exit(0 if ok else 1)
 PY
 check "workflow lint (.github, U20 B)" bash -c 'python3 tools/check_workflows.py --selftest && python3 tools/check_workflows.py'
-check "vivado env (U20 A7)" bash -c 'python3 tools/check_vivado_env.py --selftest && python3 tools/check_vivado_env.py'
 check "keys (U20 A7)" keys_agree
 check "builds repository scripts (U20 B)" python3 -I ci/test_builds.py
 check "bench ROMs fetch test (U20 A6)" python3 -I ci/test_roms.py

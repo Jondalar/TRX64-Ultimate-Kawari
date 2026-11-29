@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # PROVENANCE: TRX64U-MultiCore tools/check_workflows.py (t239.3 d9ddadeb1; Alex Damhuis' code in both repositories), U20 B.
-# Changed here: rule 2 names our refs (main, v* tags); rule 6 accepts only GitHub-hosted images and the listed exceptions (U20 F, the jobs `work` of
-# ephemeral-a.yml and ephemeral-b.yml, whose runs-on is the run's random label: MultiCore's word test for `self-hosted` did not see it, U20 §6 F open point 4); rule 7 names our
+# Changed here: rule 2 names our refs (main, v* tags); rule 6 accepts only GitHub-hosted images and the listed exceptions (none in trx64uk, K1 D5;
+# TRX64-Ultimate lists its Hetzner jobs there, U20 F); rule 7 names our
 # private repository and, through tools/check_public_tree.py's text rules (U20 A8), every internal host, address and path; rule 8 is new (the references to needs and steps outputs; actionlint is not in our images).
 """U20 B (MultiCore T239.1 D1, S9): the rules a workflow of .github/ must keep, read from the parsed YAML (and, for the names, the raw text).
 
@@ -34,10 +34,9 @@ PRIVATE_NAMES = re.compile(r"trx64mc-builder\b", re.I)
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}\b")
 HOSTED = re.compile(r"^(ubuntu|windows|macos)-[0-9a-z.-]+$")
-# (workflow file, job): a runs-on that is no GitHub-hosted image, with why. U20 F-a, F-b: the job runs on the just-in-time runner of the run's server, whose
-# only label is the random one job `start` made (no `self-hosted`, so a fork's queued job cannot take that runner).
-EXCEPTIONS = {("ephemeral-a.yml", "work"): "${{ needs.start.outputs.label }}",
-              ("ephemeral-b.yml", "work"): "${{ needs.start.outputs.label }}"}
+# (workflow file, job): a runs-on that is no GitHub-hosted image, with why. Empty in trx64uk: TRX64-Ultimate's two (the Hetzner runners of
+# ephemeral-a.yml and ephemeral-b.yml, U20 F) left with those workflows (K1 D5).
+EXCEPTIONS = {}
 NEEDS_OUT = re.compile(r"needs\.([A-Za-z0-9_-]+)\.outputs\.([A-Za-z0-9_-]+)")
 STEPS_REF = re.compile(r"steps\.([A-Za-z0-9_-]+)\.")
 
@@ -280,16 +279,6 @@ def selftest():
             if not check_dir(td):
                 errs.append("%s: passed" % label)
         os.unlink(w)
-        e = os.path.join(wd, "ephemeral-a.yml")
-        ex = GOOD.replace("  b:\n    needs: a\n    runs-on: ubuntu-24.04", "  work:\n    needs: a\n    runs-on: ['${{ needs.a.outputs.o }}']")
-        open(e, "w").write(ex.replace("needs.a.outputs.o }}']", "needs.start.outputs.label }}']").replace("    needs: a\n    runs-on: ['$", "    needs: [a, start]\n    runs-on: ['$")
-                           + "  start:\n    runs-on: ubuntu-latest\n    outputs:\n      label: x\n    steps:\n      - run: x\n")
-        if check_dir(td):
-            errs.append("the listed exception is refused: %s" % check_dir(td))
-        open(e, "w").write(ex.replace("needs.a.outputs.o }}']", "needs.a.outputs.o }}', self-hosted]"))
-        if not check_dir(td):
-            errs.append("the exception with self-hosted passed")
-        os.unlink(e)
         open(w, "w").write(GOOD)
         open(os.path.join(td, "notes.md"), "w").write("see trx64mc-builder\n")
         if not check_dir(td):
@@ -297,7 +286,7 @@ def selftest():
     for e in errs:
         print("selftest FAIL:", e)
     if not errs:
-        print("selftest ok (%d faults planted, one rule each; the clean file and the listed exception pass)" % (len(faults) + 2))
+        print("selftest ok (%d faults planted, one rule each; the clean file passes)" % (len(faults) + 1))
     return 1 if errs else 0
 
 
