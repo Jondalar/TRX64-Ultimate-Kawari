@@ -1,7 +1,8 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-11-29. Decided: D1-D10 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
-rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`); Kawari not yet.
+**Status:** BUILDING, 2026-11-29. Decided: D1-D11 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`), K1.3's application part and its gateware cut (D7/D8; the build's numbers not
+yet); Kawari not yet.
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
 to 8438e6f taken over, SDK 0.6.2).
 **Number:** K1 (registry: the TODO table in `TODO.md`; this repository counts K numbers, TRX64-Ultimate's U and T numbers stay theirs).
@@ -57,6 +58,10 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   block has the 1541 only; c64scpu takes Gideon's `mm_drive`), the joystick swap and the small conveniences c64scpu has. Goes: D8's list
   (monitor, ring, save states and .C64RE, state bus, snapshots, debug units, look unit, `c64_go`) and what only they use (the text layer).
   Room: a 95 % build is acceptable (MultiCore's cores route there).
+- **D11 (Alex, 2026-11-29 evening: "Ziel wäre es einen kawari build herzustellen 'koste es was es wolle' ... also hier darfst du
+  iterieren über nacht heute falls es nicht baut. Dann halt zu erstmal reSID8 auf resid 1 sid reduzieren, Sampler weg usw .."):** the goal
+  of the night of 2026-11-29 is a Kawari v1.20 build with its extensions that routes; builds may be iterated without asking; where it does
+  not fit, D10's features give way in this order: reSID8 down to one SID, the sampler, then further ones, each recorded here.
 
 ## 3. Questions (Alex, one at a time)
 
@@ -103,7 +108,8 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   the pre-release of `trx64uk.cor`, the nightly benches. Out (D5, done 2026-11-29): `.gitea/workflows/` (TRX64-Ultimate runs its Gitea pipeline only by hand,
   for the Gideon line and the Gitea form of MultiCore's pin; this repository is GitHub only) and `ephemeral-a/b.yml` (the Hetzner Vivado
   experiments of U20 F, with the secrets `HCLOUD_TOKEN`, `RUNNER_REG_TOKEN`). Actions enabled once the builder serves the repository (Q8).
-- **K1.3 The cut (Q1).** Monitor and ring out, then what Q1 decides; the benches that test the cut parts go with them.
+- **K1.3 The cut (Q1).** Monitor and ring out, then what Q1 decides; the benches that test the cut parts go with them. The application's
+  part (086f358) and the gateware's part of D7/D8 are done (2026-11-29, §5); the room it made comes from the next build.
 - **K1.4 Kawari v1.20 (U25 A, Q6), then its extensions (U25 B, D2 there).** Built in full, measured against the room K1.3 made.
 - **K1.5 The picture path (Q4)**, **K1.6 the settings (Q3)**, **K1.7 the identity (D6), done 2026-11-29**.
 - **K1.8 Board** (Alex): U25 §5 B6 and S1.
