@@ -24,7 +24,7 @@ a time, short answers, no nudging; space is not free; read the code, not comment
 ## Open
 
 - K1 Q1, Q3-Q7 (cut list, persistence, hires picture path, MultiCore's Kawari copy, part A here or in trx64u, inherited docs).
-- `.gitea/workflows` and `ephemeral-a/b.yml` are still in the tree (D5 says out): removing them needs `tools/check_workflows.py` (its
-  ephemeral exceptions and selftest), `tools/check_vivado_env.py` (defaults to `.gitea/workflows/bitstream.yml`) and `ci/lint.sh` changed too.
+- 320f3e4 (local until the builder is on: a push of `.github/` starts the pipeline) removed `.gitea`, the ephemeral workflows and the
+  vivado-env check (D5).
 - `BUILD.md`, `INSTALL.md`, `docs/` are TRX64-Ultimate's (marked, Q7). The benches `cart_equiv` and `lat` need TRX64-Ultimate's history.
 - Contacts: TRX64U-FW (trx64u, CI), MultiCore (SDK, builder; only after Alex's go).
