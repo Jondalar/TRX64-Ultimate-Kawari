@@ -97,3 +97,8 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   `ci/pkg.env` names this repository and the prefix `uk-`. Not renamed: the library names `trx64u`, `lib_trx64u.cc`, `trx64u_ops`. Checks run locally: `ci/lint.sh tree`, `bits:c64_kawari`,
   `core:trx64uk`, `ci/test_builds.py`: all pass. The benches `cart_equiv` and `lat` read commits of TRX64-Ultimate's history (`git show`),
   which this repository does not have (D2); they were already out of the CI (`ci/sims.txt`).
+- 2026-11-29: D6 the identity (bcbdc61). The setup outside the tree (Q8), with Alex: the `trx64-builder` App installed on this
+  repository; the builder's `SRC_API_TOKEN` extended to it; environments `vivado` (reviewer Jondalar, no admin bypass), `bitstreams` (custom
+  rule `trx64-builder`, no admin bypass), `builds` (`main` and tags `v*`; `BUILDS_TOKEN` = Alex's new token `trx64uk-prerelease`, contents
+  of `trx64mc-builds`) and the rulesets `no-rewrite`, `protected`, `tags`, all copied from TRX64-Ultimate; Actions on with its allowed-actions
+  list and read-only workflow token. Left for MultiCore: `SOURCES` gains `kawari`.
