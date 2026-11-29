@@ -1,0 +1,78 @@
+# K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
+
+**Status:** SPEC, 2026-11-29. Decided: D1-D5 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3); nothing else.
+**Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1).
+**Number:** K1 (registry: the TODO table in `TODO.md`; this repository counts K numbers, TRX64-Ultimate's U and T numbers stay theirs).
+**Origin:** Alex, 2026-11-29 (TRX64-Ultimate U25 D3): *"ich denke das wird ein 'fork' ohne ring usw ... also ein 2. Core, wie ein
+TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER.md](../handover/HANDOVER.md); the Kawari spec it builds on:
+[docs/handover/U25-kawari-v1.20.md](../handover/U25-kawari-v1.20.md) (its D1-D3 bind here, its part B is this core).
+
+## 1. Scenarios
+
+- S1. `trx64uk.cor` is a large core (a full bitstream) of MultiCore's SDK, installed beside `trx64u.cor` on the same C64U: both start,
+  neither refuses the other (identity, §3 Q2).
+- S2-S4: U25 §3 S2 (the Kawari utility and demo disks, 80 columns and the other hires modes on HDMI and on the A/V port, palette, blitter,
+  math, co-processor), S3 (a legacy program sees a 6569/6567), S4 (the settings survive a power cycle).
+- S5. The CI of this repository builds and delivers `trx64uk.cor` as TRX64-Ultimate's CI delivers `trx64u.cor` (lint, benches, the
+  bitstream from the builder, the core, the emulator test, the pre-release in the builds repository).
+
+## 2. Decisions
+
+- **D1 (Alex, 2026-11-29: "ja das passt"):** the repository is `Jondalar/TRX64-Ultimate-Kawari`; the folder `trx64-kawari-core`.
+- **D2 (Alex, 2026-11-29: "frisch"):** no history of TRX64-Ultimate: the first commit (7ccd48d) is the tree of `u24-c64re` 7f1ceeb byte for
+  byte (tree f4cfc2b). Changes from TRX64-Ultimate come over by hand, each with its origin commit in the message.
+- **D3 (Alex, 2026-11-29: "Ne dann mach public. Ist ok."):** the repository is public, not private as the handover said. Reason: the
+  pipeline's gates are GitHub environments with protection rules (`vivado`: a required reviewer; `bitstreams`: the builder's App as custom
+  rule), which GitHub offers on a private repository only with Enterprise. The public-tree check (`.githooks/pre-push`,
+  `tools/check_public_tree.py`) is active (`core.hooksPath .githooks`). GitHub Actions stay disabled until the workflows of K1.2 are in.
+- **D4 (Alex, 2026-11-29: "Passt"):** the short name is `trx64uk`: `software/trx64uk/`, `trx64uk.cor`, the lane `core:trx64uk`, the design
+  `designs/c64_kawari/` (lane `bits:c64_kawari`).
+- **D5 (Alex, 2026-11-29: "bau die Workflows gerne um, so wie du es brauchst"):** the workflows are rebuilt for this repository;
+  TRX64-Ultimate's are the template.
+
+## 3. Questions (Alex, one at a time)
+
+- Q1. The cut list: what goes besides the monitor and the ring (HANDOVER §4: `monitor/`, `trxmon/`, `ring/`, `trx_engine`, the debug units,
+  the state bus and snapshot ports, their benches). A list with numbers from the hierarchical utilization of the last green `c64_basic`
+  build; each cut is Alex's.
+- Q2. The identity: the ID block answers `TRX2` today (`desc.toml` `id`, the gateware's `ident`); MultiCore's base refuses two cores with the
+  same ID block unless both set `id_shared` (wiki Writing-a-core-application §3). A new ID, the manifest name (`TRX64U` today) and the title
+  (`TRX64 C64`).
+- Q3. Persistence of Kawari's settings (U25 Q4).
+- Q4. The picture path of the hires modes (U25 Q5).
+- Q5. MultiCore's Kawari copy (U25 Q6).
+- Q6. U25 part A (Kawari v1.20 without extensions) is needed by trx64u too: built here first and handed to TRX64U-FW, or there first
+  (HANDOVER §6).
+- Q7. The inherited documents of TRX64-Ultimate (`docs/adr/`, `docs/specs/` U and T specs, `docs/todo/`, `docs/manual/`, the wiki copy):
+  kept as the origin's record, or pruned to what this core uses.
+- Q8. The CI's setup outside the tree (TRX64U-FW's answer, 2026-11-29, from TRX64-Ultimate U20 and MultiCore T261):
+  - The builder: its served repositories are the `ROWS` table of `pull/config.py` in `TREX/trx64mc-builder`; the `fw` row (TRX64-Ultimate) is
+    fixed to the lane `bits:c64_basic`, one entry `^c64u-[0-9a-f]{16}$`, the key code `pull/keycode-fw.txt`, the command
+    `ci/bitstream.sh c64u`. This repository needs its own row (lane `bits:c64_kawari`, entry pattern, key code file, prefix, workflow path) and
+    the builder's `SOURCES`: a change in MultiCore's builder repository, so MultiCore's, after Alex's go.
+  - Alex's credentials: the `trx64-builder` App installed on this repository, the builder's `SRC_API_TOKEN` extended to it.
+  - The builds repository stays `Jondalar/trx64mc-builds` (a separate one would be Alex's call); the tag prefix: no register exists, `fw-` is
+    TRX64-Ultimate's; proposed `uk-` (MultiCore to avoid `uk-*` branch names there).
+  - The repository's settings: environments `vivado` (required reviewer Alex), `bitstreams` (custom protection rule: the `trx64-builder` App),
+    `builds` (refs `main` and `v*` tags, secret `BUILDS_TOKEN`); rulesets of `main` and the `v*` tags.
+  - The images `ghcr.io/jondalar/trx64u-build`, `-sim`, `-emu` are pulled by digest; ghcr gives an anonymous pull token for all three
+    (2026-11-29), so they are public and need no access grant.
+
+## 4. Plan
+
+- **K1.1 The rename (D4).** `software/trx64u` -> `software/trx64uk`, `designs/c64_basic` -> `designs/c64_kawari`, every reference in the
+  build, the CI and the benches; `README.md`, `BUILD.md`, `INSTALL.md` describe this core. Identifiers inside the code (`lib_trx64u.cc`,
+  `trx64u_ops`) keep their names: they name the inherited library, not the core.
+- **K1.2 The CI (D5, Q8).** `ci/pkg.env` (this repository, its tag prefix), the lanes `bits:c64_kawari` and `core:trx64uk`, the artifacts,
+  the pre-release of `trx64uk.cor`, the nightly benches. Out (D5): `.gitea/workflows/` (TRX64-Ultimate runs its Gitea pipeline only by hand,
+  for the Gideon line and the Gitea form of MultiCore's pin; this repository is GitHub only) and `ephemeral-a/b.yml` (the Hetzner Vivado
+  experiments of U20 F, with the secrets `HCLOUD_TOKEN`, `RUNNER_REG_TOKEN`). Actions enabled once the builder serves the repository (Q8).
+- **K1.3 The cut (Q1).** Monitor and ring out, then what Q1 decides; the benches that test the cut parts go with them.
+- **K1.4 Kawari v1.20 (U25 A, Q6), then its extensions (U25 B, D2 there).** Built in full, measured against the room K1.3 made.
+- **K1.5 The picture path (Q4)**, **K1.6 the settings (Q3)**, **K1.7 the identity (Q2)**.
+- **K1.8 Board** (Alex): U25 §5 B6 and S1.
+
+## 5. Status and history
+
+- 2026-11-29: repository created (D1), private, then public (D3); 7ccd48d the import (D2), 88c63f3 the handover documents; Actions disabled.
+  Spec written; TODO.md restarted with K numbers (TRX64-Ultimate's list stays in that repository and in 7ccd48d).

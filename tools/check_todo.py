@@ -11,7 +11,7 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(root)
 bad = 0
 for row in open("TODO.md", encoding="utf-8"):
-    m = re.match(r"\| (T[\d.]+|U[\d.]+|OPT-[\w-]+) \|", row)
+    m = re.match(r"\| (K[\d.]+|T[\d.]+|U[\d.]+|OPT-[\w-]+) \|", row)
     if not m:
         continue
     cols = row.rstrip("\n").split("|")
