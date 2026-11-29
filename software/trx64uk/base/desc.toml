@@ -11,9 +11,9 @@
 # The registers our libraries drive are not here: they are the TOML A's blocks, which the libraries are linked against (drvtab.h).
 
 [core]
-id = "TRX2"                            # the ID block of the TRX64 Ultimate bitstream
-name = "TRX64U"                        # the manifest name of trx64uk.cor: the hand-over and the bundle's records are matched by it
-title = "TRX64 C64"
+id = "TRX2"                            # the ID block of a TRX64 C64 bitstream: MultiCore's base gives api->c64, cart_port and api->trx only for TRX2 (wiki Writing-a-core-application §2), so trx64uk keeps it (K1 Q2)
+name = "TRX64UK"                       # the manifest name of trx64uk.cor: the hand-over and the bundle's records are matched by it
+title = "TRX64 Kawari"
 short_title = "C64"
 folder = "c64"
 store = "C64 Settings"

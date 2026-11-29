@@ -121,7 +121,7 @@ for f in trex_crt; do
 done
 
 mkdir -p "$(dirname "$OUT")"
-python3 -I "$SDK/tools/cor_pack.py" pack-large -o "$OUT" --id trx64u --name TRX64U --version "$VER" \
+python3 -I "$SDK/tools/cor_pack.py" pack-large -o "$OUT" --id trx64uk --name TRX64UK --version "$VER" \
     --bit "$BIT" --app "$A/app.bin" --heap 0 --sizes "$TB" --icon "$HERE/base/icon.rgb565" \
     --desc "$HERE/base/menu.toml" --desc "$HERE/base/desc.toml" \
     --files "$F" --ops "$HERE/base/ops_trx64u.txt" --bit-commit "$BITC" --app-commit "$(pin source_commit)" > "$A/pack.log" 2>&1 \

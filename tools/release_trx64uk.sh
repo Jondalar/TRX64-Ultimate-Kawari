@@ -19,7 +19,7 @@
 #      SHA256SUMS; every asset must be listed there;
 #   2. manifest.json: its commit starts with the tag's <sha8>, its source repository is this one, its `files` name every other asset but SHA256SUMS
 #      (trx64uk.cor and trex_crt.u2a at least) with the downloaded file's SHA-256 and size, and nothing else;
-#   3. the .cor (software/trx64uk/tools/emu_ops.py's reader): its own manifest (record 1) says id trx64u and the version manifest.json names, and it
+#   3. the .cor (software/trx64uk/tools/emu_ops.py's reader): its own manifest (record 1) says id trx64uk and the version manifest.json names, and it
 #      carries trex_crt.u2a (record 8, apps/trex_crt.u2a) byte for byte;
 #   4. with --publish: the version is a plain x.y.z (a release is made from the pre-release of its tag build), the public-tree check passes on every file
 #      (tools/check_public_tree.py --files, U20 A8: no ROM of ci/private.txt whole or in part, no text rule hit), and the tag v<x.y.z> exists in this
@@ -101,7 +101,7 @@ try:
     emu_ops.check_subapps(recs, data)
 except emu_ops.Failed as e:
     sys.exit("trx64uk.cor: %s" % e)
-if man.get("id") != "trx64u" or man.get("version") != m.get("version"):
+if man.get("id") != "trx64uk" or man.get("version") != m.get("version"):
     sys.exit("the .cor says id %r version %r, manifest.json version %r" % (man.get("id"), man.get("version"), m.get("version")))
 open(res, "w").write("%s %s\n" % (m["commit"], m["version"]))
 PY

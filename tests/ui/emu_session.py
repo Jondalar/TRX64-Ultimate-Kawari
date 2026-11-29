@@ -25,7 +25,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(ROOT, "software", "trx64u", "tools"))
+sys.path.insert(0, os.path.join(ROOT, "software", "trx64uk", "tools"))
 import emu_ops  # noqa: E402  (the start of the machine is emu_ops.py's, not a copy)
 
 

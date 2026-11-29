@@ -1,6 +1,6 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-11-29. Decided: D1-D5 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-11-29. Decided: D1-D6 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`); Kawari not yet.
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1).
 **Number:** K1 (registry: the TODO table in `TODO.md`; this repository counts K numbers, TRX64-Ultimate's U and T numbers stay theirs).
@@ -11,7 +11,7 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
 ## 1. Scenarios
 
 - S1. `trx64uk.cor` is a large core (a full bitstream) of MultiCore's SDK, installed beside `trx64u.cor` on the same C64U: both start,
-  neither refuses the other (identity, §3 Q2).
+  neither refuses the other (identity, D6).
 - S2-S4: U25 §3 S2 (the Kawari utility and demo disks, 80 columns and the other hires modes on HDMI and on the A/V port, palette, blitter,
   math, co-processor), S3 (a legacy program sees a 6569/6567), S4 (the settings survive a power cycle).
 - S5. The CI of this repository builds and delivers `trx64uk.cor` as TRX64-Ultimate's CI delivers `trx64u.cor` (lint, benches, the
@@ -30,15 +30,18 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   `designs/c64_kawari/` (lane `bits:c64_kawari`).
 - **D5 (Alex, 2026-11-29: "bau die Workflows gerne um, so wie du es brauchst"):** the workflows are rebuilt for this repository;
   TRX64-Ultimate's are the template.
+- **D6 (Alex, 2026-11-29: "warum nicht gleich die richtige ID ? Nicht so kompliziert"):** the core's identity: `.cor` id `trx64uk`,
+  manifest name `TRX64UK` (`cor_pack.py --id/--name`, `desc.toml` `name`), title `TRX64 Kawari`. The ID block stays `TRX2`: MultiCore's base
+  gives `api->c64`, the cartridge port and `api->trx` only to a bitstream whose ID block reads `TRX2` (wiki Writing-a-core-application §2,
+  `appsvc.cc`), and each large core is checked against its own bitstream. `desc.toml` `folder` stays `c64`: both cores take their ROMs from
+  the same folder and share the settings file `c64.cfg` (the base's `cfg_path`).
 
 ## 3. Questions (Alex, one at a time)
 
 - Q1. The cut list: what goes besides the monitor and the ring (HANDOVER §4: `monitor/`, `trxmon/`, `ring/`, `trx_engine`, the debug units,
   the state bus and snapshot ports, their benches). A list with numbers from the hierarchical utilization of the last green `c64_basic`
   build; each cut is Alex's.
-- Q2. The identity: the ID block answers `TRX2` today (`desc.toml` `id`, the gateware's `ident`); MultiCore's base refuses two cores with the
-  same ID block unless both set `id_shared` (wiki Writing-a-core-application §3). A new ID, the manifest name (`TRX64U` today) and the title
-  (`TRX64 C64`).
+- Q2. ~~The identity~~: decided, D6.
 - Q3. Persistence of Kawari's settings (U25 Q4).
 - Q4. The picture path of the hires modes (U25 Q5).
 - Q5. MultiCore's Kawari copy (U25 Q6).
@@ -80,7 +83,7 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   experiments of U20 F, with the secrets `HCLOUD_TOKEN`, `RUNNER_REG_TOKEN`). Actions enabled once the builder serves the repository (Q8).
 - **K1.3 The cut (Q1).** Monitor and ring out, then what Q1 decides; the benches that test the cut parts go with them.
 - **K1.4 Kawari v1.20 (U25 A, Q6), then its extensions (U25 B, D2 there).** Built in full, measured against the room K1.3 made.
-- **K1.5 The picture path (Q4)**, **K1.6 the settings (Q3)**, **K1.7 the identity (Q2)**.
+- **K1.5 The picture path (Q4)**, **K1.6 the settings (Q3)**, **K1.7 the identity (D6), done 2026-11-29**.
 - **K1.8 Board** (Alex): U25 §5 B6 and S1.
 
 ## 5. Status and history
@@ -91,7 +94,6 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   K1.1: `designs/c64_basic` -> `designs/c64_kawari`, `software/trx64u` -> `software/trx64uk`, the TOML A `c64_kawari.toml`,
   `tools/release_trx64uk.sh`, every reference outside `docs/` (paths, `trx64uk.cor`, the lane `core:trx64uk`, the artifacts, the bit file
   `c64_kawari.bit`). K1.2 in part: `ci/keys.sh` prints `c64uk-<key>` (`ci/order.py`, `ci/fetch_bits.py`, `ci/lane.sh`, `ci/lint.sh` follow),
-  `ci/pkg.env` names this repository and the prefix `uk-`. Not renamed (Q2): the `.cor`'s `--id trx64u --name TRX64U`, `desc.toml`'s ID block
-  `TRX2`; the library names `trx64u`, `lib_trx64u.cc`, `trx64u_ops`. Checks run locally: `ci/lint.sh tree`, `bits:c64_kawari`,
+  `ci/pkg.env` names this repository and the prefix `uk-`. Not renamed: the library names `trx64u`, `lib_trx64u.cc`, `trx64u_ops`. Checks run locally: `ci/lint.sh tree`, `bits:c64_kawari`,
   `core:trx64uk`, `ci/test_builds.py`: all pass. The benches `cart_equiv` and `lat` read commits of TRX64-Ultimate's history (`git show`),
   which this repository does not have (D2); they were already out of the CI (`ci/sims.txt`).

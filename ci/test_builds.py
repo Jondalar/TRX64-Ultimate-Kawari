@@ -156,7 +156,7 @@ def small_cor(version, files):
     """A .cor as cor_pack.py lays it out (header, records 1, 3, 8), with nothing in it but what the release tool and emu_ops.py read."""
     def rec(t, v):
         return struct.pack("<II", t, len(v)) + v
-    man = json.dumps({"id": "trx64u", "name": "TRX64U", "version": version, "app_load": 0, "app_entry": 0}).encode()
+    man = json.dumps({"id": "trx64uk", "name": "TRX64UK", "version": version, "app_load": 0, "app_entry": 0}).encode()
     r8 = b"TRXF" + struct.pack("<II", 1, len(files))
     for path, data in files:
         body = struct.pack("<HHI", len(path), 1, len(data)) + struct.pack("<III", 7, 0, 1) + path.encode() + data
