@@ -186,6 +186,9 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   the JTAG board tests, the app's JTAG load into an SRAM bitstream).
 - 2026-11-29: the cut measured by a synthesis-only run on the builder (same image, heavy lock; `synth_design` stops before `opt_design`):
   bd607aa's tree 29,656 LUT / 64 tiles / 34 DSP after synthesis (routed: 28,538 / 64 / 34), 2efe093 25,004 LUT (76.7 %) / 58 / 32.
+  Routed (run 46314753227, `c64uk-61486e4b16d2a740`): 24,246 LUT (74.4 %), 58 of 75 tiles, 32 DSP, WNS +0.082 ns.
+  414f0a9 (Kawari v1.20, all extensions) after synthesis: 28,001 LUT (85.9 %), 75 of 75 tiles (63 RAMB36 + 24 RAMB18), 35 DSP;
+  Kawari 4,708 LUT and 17 RAMB36 (its video RAM 16).
 - 2026-11-29: K1.4, U25 A and B in one step (D11): `cores/icepi/vicii-kawari/hdl` is Kawari v1.20 (64bd988) with m1nl's icepi-zero
   commits dbdc3d9..0ca04f4 and our patches 0019-0023 (`vicii-kawari/patches-v1.20/`, every conflict and its resolution in
   `vicii-kawari/PORT.md`); our class of edits: `snap_ok` and `sprite_quiet` dropped (D8), `pix_*`, `fw_*` (turbo) and `sb_regs` (the turbo's
