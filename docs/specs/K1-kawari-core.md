@@ -105,3 +105,5 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
 - 2026-11-29: K1.2, D5's removals: `.gitea/workflows/`, `.github/workflows/ephemeral-a.yml`, `ephemeral-b.yml`, `ci/ephemeral/`,
   `tools/check_vivado_env.py` (it held `ci/vivado.env` equal to the Gitea bitstream stage); `tools/check_workflows.py` lists no exception;
   `ci/lint.sh` reads `.github` only. `ci/lint.sh tree` passes. The gateware key moved (comments in `ci/vivado.env`, `tools/vivado_lib.tcl`).
+  Asked whether to bring the Hetzner runners back while the builder is busy, Alex: "Komm wir warten einfach bis der Runner frei ist, macht
+  doch nix" (they stay out).
