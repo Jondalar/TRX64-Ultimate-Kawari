@@ -17,7 +17,7 @@ ci/lint.sh (group tree).
   tools/check_public_tree.py --commits "RANGE"   commits mode: every (path, blob) that a commit of `git rev-list RANGE` adds or changes, so a
                                                  private file added in one commit and removed in a later one is found, too
   tools/check_public_tree.py --files PATH...     files mode: directories, .cor files and the members of .zip and .tar.gz against the file and
-                                                 window lines of ci/private.txt and the text rules (tools/release_trx64u.sh --publish)
+                                                 window lines of ci/private.txt and the text rules (tools/release_trx64uk.sh --publish)
   tools/check_public_tree.py --selftest          plants one hit per rule with generic examples; a rule that does not fire fails the selftest
   tools/check_public_tree.py --gen-private DIR   write ci/private.txt from the ROMs of ci/roms.txt found at DIR/<pinned path> (e.g. after
                                                  ci/roms.py fetch --root DIR); their bytes stay there
@@ -65,9 +65,9 @@ SESSION_TRAILER = re.compile(rb"^Claude-Session: https://claude\.ai/code/session
 _ADDR = "private address"
 _TEXT_ALLOW = (
     ("vendor default of the ESP32 network settings (192.168.2.x) and its documentation, mock-ups of the settings screen", _ADDR, (
-        "software/trx64u/base/menu.toml", "docs/ultimate-app-hw-spec.md", "docs/lvgl_ui_project/screens/settings_network.xml",
+        "software/trx64uk/base/menu.toml", "docs/ultimate-app-hw-spec.md", "docs/lvgl_ui_project/screens/settings_network.xml",
         "docs/lvgl_ui_terminal/screens/settings_network.xml")),
-    ("QEMU/SLIRP gateway address (10.0.2.2) of the emulator, in a bench comment", _ADDR, ("designs/c64_basic/sim/tb_udp_audio.v",)),
+    ("QEMU/SLIRP gateway address (10.0.2.2) of the emulator, in a bench comment", _ADDR, ("designs/c64_kawari/sim/tb_udp_audio.v",)),
     ("the Ultimate's path form cartridge@computer of the U2 REST routes, no login", "login on an internal host", ("docs/specs/T71-robot-tests.md",)),
     ("the workflow lint's selftest plants an internal host form", "internal host", ("tools/check_workflows.py",)),
     ("the workflow lint's selftest plants a private address", _ADDR, ("tools/check_workflows.py",)),
@@ -445,9 +445,9 @@ def members(path):
         yield path, open(path, "rb").read()
 
 
-# Which .cor may hold windows (never the whole file) of which private file: the character ROM in trx64u.cor (U20 D23, Alex 2026-11-25: the Timewarp
+# Which .cor may hold windows (never the whole file) of which private file: the character ROM in trx64uk.cor (U20 D23, Alex 2026-11-25: the Timewarp
 # bar's font in ring.u2a, ring/twfont.py from Gideon's character generator, holds 64 bytes equal to it), as MultiCore's T239.1 D44 for trx64g.cor.
-COR_ALLOWED = (("characters.901225-01.bin", ("trx64u.cor",)),)
+COR_ALLOWED = (("characters.901225-01.bin", ("trx64uk.cor",)),)
 
 
 def cor_allowed(path, hit):
@@ -518,7 +518,7 @@ def selftest():
     want("scrub: host, home, share", scrub(b"http://gitea.corp.lan/a /Users/jdoe/x /share/CACHEDEV2_DATA/b\n")[0]
          == b"http://gitea.example/a ~/x /srv/b\n")
     want("scrub: a whole claude.ai URL", scrub(b"page (https://claude.ai/artifact/abc12, v1)\n")[0] == b"page ((a private page), v1)\n")
-    want("scrub: an allowed file stays", scrub(b"default 192.168.2.64\n", "software/trx64u/base/menu.toml") == (b"default 192.168.2.64\n", []))
+    want("scrub: an allowed file stays", scrub(b"default 192.168.2.64\n", "software/trx64uk/base/menu.toml") == (b"default 192.168.2.64\n", []))
     want("scrub: a binary stays", scrub(b"\0" + SYNTH[0][1].encode())[1] == [])
     want("scrub: a third-party file stays and its hit is still reported",
          scrub(b"self.local = threading.local()\n", "software/ultimate-app/x.py")[1] == []
@@ -578,15 +578,15 @@ def selftest():
         mf = os.path.join(td, "manifest.json")
         open(mf, "w").write('{"url": "http://devhost.lan/x"}\n')
         want("a text rule in a package file", check_files([mf], files, wins) != [])
-        fp = os.path.join(td, "trx64u.cor"); open(fp, "wb").write(rom)
+        fp = os.path.join(td, "trx64uk.cor"); open(fp, "wb").write(rom)
         want("a whole private file in a .cor", check_files([fp], files, wins) != [])
         cwins = {}
         for _, w in win:
             cwins.setdefault(roll_of(w), []).append((hashlib.sha256(w).hexdigest(), "roms/characters.901225-01.bin"))
         part = os.urandom(300) + win[0][1] + os.urandom(99)
         open(fp, "wb").write(part)
-        want("COR_ALLOWED: a character ROM window in trx64u.cor passes", check_files([fp], files, cwins) == [])
-        want("COR_ALLOWED: another ROM's window in trx64u.cor is red", check_files([fp], files, wins) != [])
+        want("COR_ALLOWED: a character ROM window in trx64uk.cor passes", check_files([fp], files, cwins) == [])
+        want("COR_ALLOWED: another ROM's window in trx64uk.cor is red", check_files([fp], files, wins) != [])
         fg = os.path.join(td, "trx64g.cor"); open(fg, "wb").write(part)
         want("COR_ALLOWED: a character ROM window in another .cor is red", check_files([fg], files, cwins) != [])
     with tempfile.TemporaryDirectory() as td:        # gen-private from a folder of pinned files, against a scratch tree

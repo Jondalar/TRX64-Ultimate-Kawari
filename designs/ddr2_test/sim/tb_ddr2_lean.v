@@ -3,7 +3,7 @@
 // ddr2_test design), then random read/write/mask traffic checked against a reference memory.
 //
 //   iverilog -g2012 -PWR_DLY=500 -PRD_DLY=500 -PNCMD=100000 -o tb.vvp tb_ddr2_lean.v \
-//     ../cal_seq.v ../../c64_basic/ddr2_lean.v xilinx_models.v ddr2_model.v && vvp tb.vvp
+//     ../cal_seq.v ../../c64_kawari/ddr2_lean.v xilinx_models.v ddr2_model.v && vvp tb.vvp
 //
 // WR_DLY / RD_DLY: board flight times (ps) FPGA -> DRAM and back; NCMD: commands of the traffic;
 // IDLE: maximum idle clocks between commands (0 = back to back); REFI: refresh interval written to

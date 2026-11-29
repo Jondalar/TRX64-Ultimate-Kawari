@@ -3,7 +3,7 @@
 """LUT / FF of one module, alone (SLIM-state-path.md §1): yosys synth_xilinx -flatten, about +/-20 % off
 Vivado's number, good for a before/after of one file.
 
-    tools/slim/count.py designs/c64_basic/dma_win.v dma_win
+    tools/slim/count.py designs/c64_kawari/dma_win.v dma_win
     tools/slim/count.py <(git show main:designs/c64_basic/freeze_resp.v) freeze_resp
 
 yosys from the OSS CAD Suite (~/.cache/trx64-oss/oss-cad-suite/bin) must be on PATH; run it niced.

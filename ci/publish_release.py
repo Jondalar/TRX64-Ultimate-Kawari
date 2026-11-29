@@ -14,7 +14,7 @@ release is immutable, so a half-made one must never be public; any failure after
          CI_BRANCH, CI_REF_TYPE (else GITHUB_REF_NAME, GITHUB_REF_TYPE): the ref of the run
 
 DIR must hold SHA256SUMS naming every other file with its SHA-256 and nothing else, and manifest.json whose `files` names every file but itself and
-SHA256SUMS with its SHA-256 and size and nothing else (MultiCore takes trx64u.cor and the sub-apps by both, U20 D12, D22); ci/prerelease.sh makes the two.
+SHA256SUMS with its SHA-256 and size and nothing else (MultiCore takes trx64uk.cor and the sub-apps by both, U20 D12, D22); ci/prerelease.sh makes the two.
 On main and a v* tag a missing token is an error; on any other ref nothing is published and the script ends green. Inside GitHub Actions it publishes only for a push of MC_SRC_REPO itself, to one of
 those refs, for the commit the run is for. A release of that tag that is already published is left alone when it holds exactly these files; any other content
 is an error (immutable).
@@ -35,7 +35,7 @@ TAG_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$")
 MAX_ASSET = 1900 * 1024 * 1024
 MAX_ASSETS = 200
 UPLOADS = "https://uploads.github.com/"
-BODY = ("Pre-release of commit `%s` of %s, made by its pipeline (U20 B, D22): trx64u.cor, the sub-app trex_crt.u2a it carries, manifest.json."
+BODY = ("Pre-release of commit `%s` of %s, made by its pipeline (U20 B, D22): trx64uk.cor, the sub-app trex_crt.u2a it carries, manifest.json."
         "\n\nSHA256SUMS lists every file; GitHub shows the same digests; manifest.json gives each file's SHA-256 and size.")
 
 

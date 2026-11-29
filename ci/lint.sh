@@ -4,7 +4,7 @@
 # Every check runs; the stage fails if one did.
 #
 #   ci/lint.sh [GROUP]     no GROUP: every check (the Gitea stage); GROUP: the checks of one lane of the GitHub matrix
-#                          (U20 B, MultiCore T239.5 D7): tree, bits:c64_basic, core:trx64u
+#                          (U20 B, MultiCore T239.5 D7): tree, bits:c64_kawari, core:trx64uk
 #
 # tree:
 #  - shell: bash -n and shellcheck (errors only) over ci/, tools/, vivado/ and the benches
@@ -16,14 +16,14 @@
 #  - the scripts that read and write the builds repository, against a fake API on 127.0.0.1 (ci/test_builds.py)
 #  - ci/roms.py: its unit test (no network) and the pins of ci/roms.txt
 #  - the public tree (tools/check_public_tree.py, U20 A8): its selftest, the tree, its unit tests (ci/private.txt against ci/roms.txt, the hook)
-# bits:c64_basic:
+# bits:c64_kawari:
 #  - the RTL (designs/*/*.v): syntax only (yosys -defer), no elaboration; the VHDL and the benches are analysed by the benches of stage sims
 #  - ci/sims.txt: every bench's script exists
-# core:trx64u:
-#  - software/trx64u (U18): the pinned SDK's reverse lint (rtl_check.py lint-src) on our libraries' sources and uci/; the SDK from SDK_FETCH
+# core:trx64uk:
+#  - software/trx64uk (U18): the pinned SDK's reverse lint (rtl_check.py lint-src) on our libraries' sources and uci/; the SDK from SDK_FETCH
 #    (fetch_sdk.sh: --release, the default, MultiCore's release in the builds repository; --download, our Gitea registry, for a pin with sdk_package)
-#  - c64_basic's TOML A against designs/c64_basic (the same SDK's rtl_check.py check)
-#  - the monitor socket's gate (U24 T2): software/trx64u/tests/monsrv/run.sh, a host test against the same SDK's headers
+#  - c64_kawari's TOML A against designs/c64_kawari (the same SDK's rtl_check.py check)
+#  - the monitor socket's gate (U24 T2): software/trx64uk/tests/monsrv/run.sh, a host test against the same SDK's headers
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 cd "$ROOT"
@@ -32,7 +32,7 @@ cd "$ROOT"
 [ ! -d /cache/runs ] || find /cache/runs -mindepth 1 -maxdepth 1 -mtime +2 -exec rm -rf {} + || true
 
 group="${1:-}"
-case "$group" in ''|tree|bits:c64_basic|core:trx64u) ;; *) echo "ci/lint.sh: no group $group (tree, bits:c64_basic, core:trx64u)" >&2; exit 2 ;; esac
+case "$group" in ''|tree|bits:c64_kawari|core:trx64uk) ;; *) echo "ci/lint.sh: no group $group (tree, bits:c64_kawari, core:trx64uk)" >&2; exit 2 ;; esac
 fails=()
 # group_has <group>: true when that group was asked for, or none was
 group_has() { [ -z "$group" ] || [ "$group" = "$1" ]; }
@@ -46,7 +46,7 @@ keys_agree() {
   part="$(sed -n 's/^  c64u) part=\([^;]*\);.*/\1/p' ci/bitstream.sh)"
   k="$(ci/keys.sh)" || return 1
   echo "    $k (part $part)"
-  [ "$k" = "c64u-$(env -u TRX_SID -u T16_SLOT -u TRX_FEATURES bash -c '. ci/lib.sh; gateware_key "$1"' _ "$part")" ]
+  [ "$k" = "c64uk-$(env -u TRX_SID -u T16_SLOT -u TRX_FEATURES bash -c '. ci/lib.sh; gateware_key "$1"' _ "$part")" ]
 }
 
 if group_has tree; then
@@ -100,7 +100,7 @@ check "public tree (U20 A8)" bash -c 'python3 -I tools/check_public_tree.py --se
 check "public-tree check unit tests (U20 A8)" python3 -I -W ignore tools/test_check_public_tree.py
 fi
 
-if group_has bits:c64_basic; then
+if group_has bits:c64_kawari; then
 check "verilog syntax" bash -c '
   rc=0
   for f in $(git ls-files | grep -E "^designs/[^/]+/[^/]+\.v$"); do
@@ -127,27 +127,27 @@ PY
 fi
 
 # U18 (MultiCore T239.3 P1-3, D30 condition 1): no literal I/O address in the sources of our three libraries and of our UCI library (uci/, linked into
-# the app); every address comes from c64_basic's TOML A through the driver table. The pinned SDK's rtl_check.py, from SDK_FETCH (above). The one --allow
+# the app); every address comes from c64_kawari's TOML A through the driver table. The pinned SDK's rtl_check.py, from SDK_FETCH (above). The one --allow
 # is SHA-256's K[47], which lies in the I/O space by chance.
-# Then c64_basic's TOML A against its RTL: rtl_check.py check, every block and property (the command MultiCore gave, T239.3 round 4 of the tool, in
+# Then c64_kawari's TOML A against its RTL: rtl_check.py check, every block and property (the command MultiCore gave, T239.3 round 4 of the tool, in
 # SDK 0.6.0), on the SDK the first check unpacked (build.sh --check: the pinned one). A property whose read the RTL answers with a decoded constant 0
 # counts as no read; cmd_if's command_start was such a one and left the TOML A (U18 §5).
-if group_has core:trx64u; then
-check "reverse lint (software/trx64u)" bash -c '
-  T="$PWD/software/trx64u"
+if group_has core:trx64uk; then
+check "reverse lint (software/trx64uk)" bash -c '
+  T="$PWD/software/trx64uk"
   [ -f "$T/sdk.pin" ] || exit 0
   GITEA_URL="${GITEA_URL:-${GITHUB_SERVER_URL:-}}" sh "$T/fetch_sdk.sh" "${SDK_FETCH:---release}" >/tmp/lint-sdk.log 2>&1 || { cat /tmp/lint-sdk.log; exit 1; }
   S="$T/.sdk/trx64-sdk-$(sed -n "s/^sdk_version=//p" "$T/sdk.pin")"
-  cd "$T" && python3 -I "$S/tools/rtl_check.py" lint-src base ring monitor uci --toml-a gateware/c64_basic.toml --maps "$S/maps" \
+  cd "$T" && python3 -I "$S/tools/rtl_check.py" lint-src base ring monitor uci --toml-a gateware/c64_kawari.toml --maps "$S/maps" \
       --allow trx_sha256.c:0x106aa070u'
-check "rtl_check (c64_basic's TOML A against the RTL)" bash -c '
-  T="$PWD/software/trx64u"
+check "rtl_check (c64_kawari's TOML A against the RTL)" bash -c '
+  T="$PWD/software/trx64uk"
   [ -f "$T/sdk.pin" ] || exit 0
   sh "$T/build.sh" --check || exit 1
   S="$T/.sdk/trx64-sdk-$(sed -n "s/^sdk_version=//p" "$T/sdk.pin")"
-  python3 -I "$S/tools/rtl_check.py" check --design designs/c64_basic --toml-a software/trx64u/gateware/c64_basic.toml --maps "$S/maps"'
+  python3 -I "$S/tools/rtl_check.py" check --design designs/c64_kawari --toml-a software/trx64uk/gateware/c64_kawari.toml --maps "$S/maps"'
 check "the monitor socket's gate (host test, U24 T2)" bash -c '
-  T="$PWD/software/trx64u"
+  T="$PWD/software/trx64uk"
   [ -f "$T/sdk.pin" ] || exit 0
   sh "$T/build.sh" --check || exit 1
   sh "$T/tests/monsrv/run.sh"'

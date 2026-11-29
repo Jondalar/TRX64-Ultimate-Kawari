@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# One iverilog bench of designs/c64_basic/sim: compile with the design's own
+# One iverilog bench of designs/c64_kawari/sim: compile with the design's own
 # directory as module library (-y: a module is found by its file name) and as
 # include path (-I: hdmi_modes.vh, U16) and run.
 #
@@ -10,7 +10,7 @@
 # are appended to it, one path per line: ci/sims.sh checks them against ci/sims.deps.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-here="$root/designs/c64_basic"
+here="$root/designs/c64_kawari"
 tb="$1"; shift
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT

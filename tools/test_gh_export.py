@@ -351,7 +351,7 @@ class Scrub(unittest.TestCase):
     def test_hits_become_placeholders(self):
         write(self.d, "tests/t.py", 'HOST = "10.1.2.189"\nsys.path.insert(0, "/Users/jdoe/tools")\n')
         write(self.d, "docs/a.md", "see http://ci.corp.lan/x and https://claude.ai/artifact/abc\n")
-        write(self.d, "software/trx64u/base/menu.toml", 'default = "192.168.2.64"\n')
+        write(self.d, "software/trx64uk/base/menu.toml", 'default = "192.168.2.64"\n')
         write(self.d, ".gitea/workflows/lint.yml", "      volumes:\n        - /share/CACHEDEV2_DATA/trx64-build/cache:/cache\n")
         done = dict(gx.scrub_stage(self.d))
         with open(os.path.join(self.d, "tests/t.py")) as fh:
@@ -359,7 +359,7 @@ class Scrub(unittest.TestCase):
         with open(os.path.join(self.d, "docs/a.md")) as fh:
             self.assertEqual(fh.read(), "see http://ci.example/x and (a private page)\n")
         # the vendor default stays (an allowed pair); the cache volume the Gitea runners need goes out as the placeholder
-        self.assertNotIn("software/trx64u/base/menu.toml", done)
+        self.assertNotIn("software/trx64uk/base/menu.toml", done)
         with open(os.path.join(self.d, ".gitea/workflows/lint.yml")) as fh:
             self.assertIn("/srv/trx64-build/cache:/cache", fh.read())
         self.assertEqual(gx.check_stage(self.d), [])

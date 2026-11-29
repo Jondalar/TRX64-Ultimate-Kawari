@@ -136,7 +136,7 @@ def main():
         check(False, "a 50T bitstream is refused")
     except S.Fail:
         check(True, "a 50T bitstream is refused")
-    real = list((Path.home() / "trx64-till").glob("pkg*/c64_basic_100t.bit"))
+    real = list((Path.home() / "trx64-till").glob("pkg*/c64_kawari_100t.bit"))
     for rb in real[:2]:
         s = S.bit_to_bin(rb.read_bytes())
         stamp = S.check_bitstream(s)

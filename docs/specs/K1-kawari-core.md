@@ -1,6 +1,7 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** SPEC, 2026-11-29. Decided: D1-D5 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3); nothing else.
+**Status:** BUILDING, 2026-11-29. Decided: D1-D5 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`); Kawari not yet.
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1).
 **Number:** K1 (registry: the TODO table in `TODO.md`; this repository counts K numbers, TRX64-Ultimate's U and T numbers stay theirs).
 **Origin:** Alex, 2026-11-29 (TRX64-Ultimate U25 D3): *"ich denke das wird ein 'fork' ohne ring usw ... also ein 2. Core, wie ein
@@ -70,7 +71,7 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
 
 ## 4. Plan
 
-- **K1.1 The rename (D4).** `software/trx64u` -> `software/trx64uk`, `designs/c64_basic` -> `designs/c64_kawari`, every reference in the
+- **K1.1 The rename (D4), done 2026-11-29.** `software/trx64u` -> `software/trx64uk`, `designs/c64_basic` -> `designs/c64_kawari`, every reference in the
   build, the CI and the benches; `README.md`, `BUILD.md`, `INSTALL.md` describe this core. Identifiers inside the code (`lib_trx64u.cc`,
   `trx64u_ops`) keep their names: they name the inherited library, not the core.
 - **K1.2 The CI (D5, Q8).** `ci/pkg.env` (this repository, its tag prefix), the lanes `bits:c64_kawari` and `core:trx64uk`, the artifacts,
@@ -86,3 +87,11 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
 
 - 2026-11-29: repository created (D1), private, then public (D3); 7ccd48d the import (D2), 88c63f3 the handover documents; Actions disabled.
   Spec written; TODO.md restarted with K numbers (TRX64-Ultimate's list stays in that repository and in 7ccd48d).
+- 2026-11-29: MultiCore put the builder row `kawari` on `TREX/trx64mc-builder` main 223c1b6 (Alex asked for it; `SOURCES` not yet switched).
+  K1.1: `designs/c64_basic` -> `designs/c64_kawari`, `software/trx64u` -> `software/trx64uk`, the TOML A `c64_kawari.toml`,
+  `tools/release_trx64uk.sh`, every reference outside `docs/` (paths, `trx64uk.cor`, the lane `core:trx64uk`, the artifacts, the bit file
+  `c64_kawari.bit`). K1.2 in part: `ci/keys.sh` prints `c64uk-<key>` (`ci/order.py`, `ci/fetch_bits.py`, `ci/lane.sh`, `ci/lint.sh` follow),
+  `ci/pkg.env` names this repository and the prefix `uk-`. Not renamed (Q2): the `.cor`'s `--id trx64u --name TRX64U`, `desc.toml`'s ID block
+  `TRX2`; the library names `trx64u`, `lib_trx64u.cc`, `trx64u_ops`. Checks run locally: `ci/lint.sh tree`, `bits:c64_kawari`,
+  `core:trx64uk`, `ci/test_builds.py`: all pass. The benches `cart_equiv` and `lat` read commits of TRX64-Ultimate's history (`git show`),
+  which this repository does not have (D2); they were already out of the CI (`ci/sims.txt`).

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Turn the stock C64 ROM images in roms/ into the $readmemh file the
-simulations of designs/c64_basic preload (sim only: the bitstream holds no
+simulations of designs/c64_kawari preload (sim only: the bitstream holds no
 ROM, the application on the RISC-V writes them, see c64_mem.v).
 
   rom2mem.py <dir>   -> <dir>/c64_rom.mem

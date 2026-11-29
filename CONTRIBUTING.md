@@ -81,7 +81,7 @@ The rules for the patch itself:
 - **Gateware** (`designs/`, `cores/`): a change to VHDL or Verilog is only reviewable with a Vivado run
   behind it. Put the worst slack and the LUT count of your run in the PR
   ([BUILD.md](BUILD.md) has the build). A design that does not close timing does not go in.
-- **Software**: the checks are `ci/lint.sh`, `ci/sims.sh` and, for `software/trx64u`, its `build.sh` and
+- **Software**: the checks are `ci/lint.sh`, `ci/sims.sh` and, for `software/trx64uk`, its `build.sh` and
   `pack_cor.sh`. Run what your change touches, and say in the PR which you ran and what came out.
 - Add or adapt the simulation bench that fails without your change.
 - Never make a check weaker so that it passes.

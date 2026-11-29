@@ -1,7 +1,7 @@
 name: Core
 
-# Stage cor: trx64u.cor (U18) from the package's bitstream, the pinned TRX64 SDK and software/trx64u, added to the same
-# package version (ci/cor.sh). Called by pipeline.yml (workflow_call) and runnable alone (workflow_dispatch). A branch without software/trx64u stays green after seconds with "cor SKIPPED" (decided in the
+# Stage cor: trx64uk.cor (U18) from the package's bitstream, the pinned TRX64 SDK and software/trx64uk, added to the same
+# package version (ci/cor.sh). Called by pipeline.yml (workflow_call) and runnable alone (workflow_dispatch). A branch without software/trx64uk stays green after seconds with "cor SKIPPED" (decided in the
 # script). No concurrency group, as in the other stages.
 on:
   workflow_call:
@@ -30,7 +30,7 @@ jobs:
           git clone --depth 1 --branch "${GITHUB_REF_NAME}" \
             "http://actions:${TOKEN}@${SERVER}/${GITHUB_REPOSITORY}.git" src
           git -C src log --oneline -1
-      - name: Build, pack and publish trx64u.cor
+      - name: Build, pack and publish trx64uk.cor
         env:
           PACKAGE_TOKEN: ${{ secrets.PACKAGE_TOKEN }}
         run: src/ci/cor.sh

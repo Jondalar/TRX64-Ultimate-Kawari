@@ -1,9 +1,9 @@
 name: Pipeline
 
 # U20 B (MultiCore T239.1, T239.5): the pipeline of this repository on GitHub. Its work is the matrix (matrix.yml: the dispatcher, lint per lane, the
-# benches on demand, the bitstream from the builder, the core trx64u, the emulator); a push to main or a v* tag then makes the pre-release of
-# trx64u.cor and its two sub-apps in the builds repository (job prerelease, environment `builds`). CI never makes a release: Alex tags,
-# tools/release_trx64u.sh publishes.
+# benches on demand, the bitstream from the builder, the core trx64uk, the emulator); a push to main or a v* tag then makes the pre-release of
+# trx64uk.cor and its two sub-apps in the builds repository (job prerelease, environment `builds`). CI never makes a release: Alex tags,
+# tools/release_trx64uk.sh publishes.
 # The builder (U20 D9: MultiCore's builder, serving N repositories) watches the runs of this file: it reads the work order of the dispatcher,
 # builds the missing bitstream entry and releases the environment `bitstreams`, where the bitstream job waits without a runner.
 # Pushes of this repository's branches run on `push`; a pull request from a fork runs on `pull_request` (a pull request from a branch of this
@@ -50,11 +50,11 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository }}
     uses: ./.github/workflows/matrix.yml
 
-  # The pre-release of a push to main or a v* tag (U20 D10, D12, D22): trx64u.cor, trex_crt.u2a and their manifest.json under
+  # The pre-release of a push to main or a v* tag (U20 D10, D12, D22): trx64uk.cor, trex_crt.u2a and their manifest.json under
   # <prefix><branch>-<sha8> in the builds repository; MultiCore's runners take the two files from there (base 4.0: the online search is linked into the app). The environment `builds` lets only those refs in; the job runs the commit's own scripts with the token
   # of that environment, so the push must be one of Alex's (rulesets of main and v* tags).
   prerelease:
-    name: Pre-release (trx64u.cor, trex_crt.u2a into the builds repository)
+    name: Pre-release (trx64uk.cor, trex_crt.u2a into the builds repository)
     needs: [matrix]
     if: >-
       ${{ !cancelled() && needs.matrix.result == 'success'
@@ -82,7 +82,7 @@ jobs:
           echo "CI_WS=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4.3.0
         with:
-          name: deliver-trx64u
+          name: deliver-trx64uk
           path: ${{ env.CI_TEMP }}/deliver
       - name: Pre-release
         env:

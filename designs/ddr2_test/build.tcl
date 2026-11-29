@@ -6,9 +6,9 @@ file mkdir build
 create_project -in_memory -part $part
 set_property target_language Verilog [current_project]
 
-# ddr2_lean (designs/c64_basic/ddr2_lean.v), our own DDR2 controller and PHY: no IP.
-read_verilog top.v ddr2_tester.v ../c64_basic/cal_seq.v ../c64_basic/ddr2_lean.v ../c64_basic/jtag_dbg.v
-read_xdc ../c64_basic/ddr2_pins.xdc
+# ddr2_lean (designs/c64_kawari/ddr2_lean.v), our own DDR2 controller and PHY: no IP.
+read_verilog top.v ddr2_tester.v ../c64_kawari/cal_seq.v ../c64_kawari/ddr2_lean.v ../c64_kawari/jtag_dbg.v
+read_xdc ../c64_kawari/ddr2_pins.xdc
 read_xdc pins.xdc
 
 synth_design -top top -part $part

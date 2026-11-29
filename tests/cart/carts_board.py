@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The cartridge-type tests of the simulation (designs/c64_basic/sim/cart/carts.py)
+"""The cartridge-type tests of the simulation (designs/c64_kawari/sim/cart/carts.py)
 on the board (T33 §4.2 B1/B3): every CRT is copied to the board over FTP, started
 with PUT /v1/runners:run_crt, and its result block ($0400.., done when $07E7 =
 $AA) read with REST readmem and compared with what the simulation expects.
 
-    carts.py --emit DIR [name ...]          (once, in designs/c64_basic/sim/cart)
+    carts.py --emit DIR [name ...]          (once, in designs/c64_kawari/sim/cart)
     carts_board.py DIR [name ...]
 
 TRX64_HOST (default 192.0.2.189), TRX64_CART_DIR (default /USB1/t33). Uploads

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""I2C by hand over JTAG, for exploring the board's buses (c64_basic,
+"""I2C by hand over JTAG, for exploring the board's buses (c64_kawari,
 register 10: the design lets go of the buses while bit 31 is set).
 
     tools/i2cx.py levels                     line levels and KBJOY_INT

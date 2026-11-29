@@ -3,7 +3,7 @@
 # Stages `bit-c64u` and `bit-ue2`: Vivado builds, in vivado-env:2024.1.
 #
 #   ci/bitstream.sh c64u    every designs/*/build.tcl, XC7A50T (the C64 Ultimate)
-#   ci/bitstream.sh ue2     designs/c64_basic for the XC7A100T (Ultimate 64 Elite II)
+#   ci/bitstream.sh ue2     designs/c64_kawari for the XC7A100T (Ultimate 64 Elite II)
 #
 # A bitstream is built only when something that goes into it changed
 # (gateware_key in lib.sh): a push that only moves the software, the docs, the
@@ -20,7 +20,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 board="${1:?c64u or ue2}"
 case "$board" in
   c64u) part=xc7a50tfgg484-1; suffix=""; designs=("$ROOT"/designs/*/build.tcl) ;;
-  ue2)  part=xc7a100tfgg484-1; suffix="_100t"; designs=("$ROOT/designs/c64_basic/build.tcl")
+  ue2)  part=xc7a100tfgg484-1; suffix="_100t"; designs=("$ROOT/designs/c64_kawari/build.tcl")
         export TRX_PART="$part" TRX_BUILD=build_100t ;;
   *) echo "unknown board $board" >&2; exit 2 ;;
 esac

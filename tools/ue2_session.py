@@ -58,7 +58,7 @@ APP_LIMIT = 0x580000                # 0x3C0000 + 0x1C0000; the FAT flash drive s
 FORBIDDEN = {"--unprotect-flash", "--protect-flash", "--bulk-erase", "--enable-quad", "--disable-quad",
              "--target-flash", "--external-flash", "--flash-sector", "--misc-device"}
 PKG_PATH = "/api/packages/TREX/generic/trx64-ultimate"
-PKG_FILES = ["c64_basic_100t.bit", "ultimate.app", "manifest.json", "manifest_100t.json", "SHA256SUMS"]
+PKG_FILES = ["c64_kawari_100t.bit", "ultimate.app", "manifest.json", "manifest_100t.json", "SHA256SUMS"]
 NICE = ["nice", "-n", "15"]
 
 DRY = False
@@ -296,7 +296,7 @@ def cmd_backup(args):
 def bit_to_bin(bit):
     """Xilinx .bit -> raw configuration stream (what `write_cfgmem`/the flash holds): the data of field 'e'."""
     if bit[:2] != b"\x00\x09":
-        raise Fail("c64_basic_100t.bit: not a Xilinx .bit header")
+        raise Fail("c64_kawari_100t.bit: not a Xilinx .bit header")
     p = 2 + 9
     p += 2                                  # 0x0001
     for tag in b"abcd":
@@ -360,7 +360,7 @@ def expected_sums(pkg):
 
 def load_pkg(pkg=None):
     pkg = Path(pkg) if pkg else PKG
-    need = ["c64_basic_100t.bit", "ultimate.app"]
+    need = ["c64_kawari_100t.bit", "ultimate.app"]
     for n in need:
         if not (pkg / n).exists():
             raise Fail(f"{pkg / n} missing. Run `fetch` (needs the VPN) or copy the package folder here.")
@@ -369,7 +369,7 @@ def load_pkg(pkg=None):
         if n in want and sha((pkg / n).read_bytes()) != want[n]:
             raise Fail(f"{n} does not match the recorded sha256 (SHA256SUMS / manifest_100t.json): damaged download")
     verified = [n for n in need if n in want]
-    bit = (pkg / "c64_basic_100t.bit").read_bytes()
+    bit = (pkg / "c64_kawari_100t.bit").read_bytes()
     app = (pkg / "ultimate.app").read_bytes()
     stream = bit_to_bin(bit)
     stamp = check_bitstream(stream)
@@ -518,7 +518,7 @@ def cmd_sram(args):
     p = load_pkg(args.pkg)
     describe_pkg(p)
     detect()
-    bit = Path(p["pkg"]) / "c64_basic_100t.bit"
+    bit = Path(p["pkg"]) / "c64_kawari_100t.bit"
     ok = False
     for attempt in range(3):
         rc, text = ofl(["-m", bit], capture=True)
@@ -703,7 +703,7 @@ def cmd_fetch(args):
                 (dest / n).write_bytes(r.read())
             say(f"  {n}")
         except urllib.error.HTTPError as e:
-            if n == "c64_basic_100t.bit":
+            if n == "c64_kawari_100t.bit":
                 raise Fail(f"package {ver} has no 100T bitstream (HTTP {e.code}). The 100T stage runs only for a dispatch with ue2=true. "
                            "Only when this prints 0 (one waiting run is the most the queue keeps, a new one replaces it):\n"
                            "  tea api --login nas \"/repos/TREX/TRX64-Ultimate/actions/runs?status=waiting\" | grep -c head_sha\n"

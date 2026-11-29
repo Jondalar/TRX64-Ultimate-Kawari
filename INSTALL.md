@@ -1,5 +1,7 @@
 # Installing TRX64 Ultimate
 
+> Inherited from TRX64 Ultimate (7ccd48d) and not yet rewritten for trx64uk: it describes the base, not this core (K1 Q7).
+
 For the C64 Ultimate and the Ultimate 64 Elite II (Artix-7 XC7A50T). An update package is one file,
 `trx64_update_<commit>_<YYYYMMDD>.cfw` (or the same as `.ue2`): the TRX64 Ultimate Updater with the bitstream and the app.
 It contains no ROMs; the ROMs already in the machine's flash (from 0x400000) are not touched.

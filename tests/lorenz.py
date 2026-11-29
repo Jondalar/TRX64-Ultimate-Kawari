@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Wolfgang Lorenz's 6510/CIA test suite (VICE testprogs, lorenz-2.15) on a
-running c64_basic, over JTAG. The Ultimate app must have booted first: the
+running c64_kawari, over JTAG. The Ultimate app must have booted first: the
 bitstream holds no ROM, the app writes them and lets the C64 out of reset.
 
     tests/run_lorenz.sh [disk ...] [--only NAME ...] [--timeout S] [--old-cia]

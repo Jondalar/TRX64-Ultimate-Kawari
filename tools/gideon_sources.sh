@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# vendor/gideon is our own copy of the parts of Gideon Zweijtzer's 1541ultimate that the c64_basic bitstream and its benches use
+# vendor/gideon is our own copy of the parts of Gideon Zweijtzer's 1541ultimate that the c64_kawari bitstream and its benches use
 # (U20 D3, D5); it is in git, there is no submodule behind it.
 #
 #   tools/gideon_sources.sh                       check that the copy is there (what the builds and benches call; changes nothing)

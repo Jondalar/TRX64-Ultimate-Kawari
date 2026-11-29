@@ -16,7 +16,7 @@
         Print the access lists and stop; no JTAG.
     tools/flashgate_test.py stage0|stage1 --sim DIR [--sim-generics ...]
         No JTAG: the same lists on Gideon's rvlite, the gate and a flash model
-        under ghdl (designs/c64_basic/sim/flash_gate/run.sh elaborates tb_cpu
+        under ghdl (designs/c64_kawari/sim/flash_gate/run.sh elaborates tb_cpu
         in DIR and calls this).
 
     tools/flashgate_test.py stage2 [--out FILE] [--wel1-probe]

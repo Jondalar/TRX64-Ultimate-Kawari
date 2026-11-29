@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A ue2emu session of trx64u.cor that stays up between commands, for UX pictures of the real application (test tooling).
+"""A ue2emu session of trx64uk.cor that stays up between commands, for UX pictures of the real application (test tooling).
 
-    python3 -I tests/ui/emu_session.py start --cor <trx64u.cor> --app <app.elf> --work <dir> [--speed realtime|max] [--net user|none] [--hours N]
+    python3 -I tests/ui/emu_session.py start --cor <trx64uk.cor> --app <app.elf> --work <dir> [--speed realtime|max] [--net user|none] [--hours N]
     python3 -I tests/ui/emu_session.py do --work <dir> "<control line>" ...        (S08: key f3, wait 500, png <path>, screen, type "x", button)
     python3 -I tests/ui/emu_session.py state --work <dir> [--keys k1,k2]           (GET /v1/ui/state, the UI service's snapshot)
     python3 -I tests/ui/emu_session.py stop --work <dir>
 
-`start` builds the machine exactly as software/trx64u/tools/emu_ops.py does (its read_cor, run_image, make_sd, Control, wait_ready; the stick with
+`start` builds the machine exactly as software/trx64uk/tools/emu_ops.py does (its read_cor, run_image, make_sd, Control, wait_ready; the stick with
 cores/<id>.cor and the core folder's ROMs, an empty SD card, --net user with REST and TCP 4312 forwarded), starts ue2emu in a session of its own,
 waits for READY. of the core, writes the ports to <dir>/session.json and leaves the emulator running. The default speed is realtime: the online
 client's timeouts (HTTP_CONNECT_MS, HTTP_IDLE_MS) count emulated milliseconds, so at --speed max a slow server would time out early.

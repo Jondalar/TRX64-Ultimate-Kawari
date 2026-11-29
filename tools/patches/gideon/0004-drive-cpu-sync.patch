@@ -1,5 +1,5 @@
 Drive 6502: the opcode fetch (sync) on bit 31 of cpu_part_1541's debug
-stream, for the drive's debug comparator and step (designs/c64_basic/drv_dbg.v).
+stream, for the drive's debug comparator and step (designs/c64_kawari/drv_dbg.v).
 
 --- a/fpga/1541/vhdl_source/cpu_part_1541.vhd
 +++ b/fpga/1541/vhdl_source/cpu_part_1541.vhd

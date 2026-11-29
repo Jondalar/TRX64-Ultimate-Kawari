@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// cal_seq (designs/c64_basic/cal_seq.v, shift-register storage of the hits and results) against the frozen
+// cal_seq (designs/c64_kawari/cal_seq.v, shift-register storage of the hits and results) against the frozen
 // reference cal_seq_ref.v (the version that ran 4 hours on the board): the same register block model
 // feeds both, every output and every register write of the two is compared on every clock, over
 // RUNS random calibrations. Each run draws, per bitslip position and lane, a window of hit taps (start,
@@ -7,7 +7,7 @@
 // window, spurious hits at other read delays `a`, and random DQS words everywhere else. The model follows
 // the reference's writes (taps, bitslip pulses, calibration reads) and answers the reads of ddr2_lean's
 // register block that cal_seq makes (status bit 4, the four DQS capture words).
-//   iverilog -g2012 -o tb.vvp tb_cal_equiv.v cal_seq_ref.v ../../c64_basic/cal_seq.v && vvp tb.vvp
+//   iverilog -g2012 -o tb.vvp tb_cal_equiv.v cal_seq_ref.v ../../c64_kawari/cal_seq.v && vvp tb.vvp
 `timescale 1ns/1ps
 module tb #(parameter integer RUNS = 240, parameter integer SEED = 1);
     reg clk = 0;

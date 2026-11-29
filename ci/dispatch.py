@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # PROVENANCE: TRX64U-MultiCore ci/dispatch.py (t239.3 d9ddadeb1; Alex Damhuis' code in both repositories), U20 B.
-# Changed here: our three lanes (tree, bits:c64_basic, core:trx64u; no SDK lane, no host lane), and the plan is made here (MultiCore's ci/plan.sh
+# Changed here: our three lanes (tree, bits:c64_kawari, core:trx64uk; no SDK lane, no host lane), and the plan is made here (MultiCore's ci/plan.sh
 # decides per core what changed; we have one bitstream and one core, so the plan is the base commit and the count of changed files).
 """U20 B (MultiCore T239.5 D9): the dispatcher of the matrix - what this push has to do. It runs in the first job of .github/workflows/matrix.yml and
 decides the lanes and their steps (T239.5 D8). Every lane starts on every push; a lane whose inputs did not change is served from its content-keyed
@@ -23,8 +23,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 STEPS = ["Lint", "Unit tests", "What has changed?", "Comparison", "What must be in it", "Build", "Complete and fits", "Tests: mock bitstream -> service",
          "Tests: service -> UI", "Tests: service -> API", "Package", "Emulator tests", "Deliver"]
-BITS = ["c64_basic"]      # one bitstream lane: the entry c64u-<key> of ci/keys.sh (every designs/*/build.tcl; c64_basic is the one the core packs)
-CORES = ["trx64u"]        # one core lane: software/trx64u, packed with the bitstream into trx64u.cor
+BITS = ["c64_kawari"]      # one bitstream lane: the entry c64uk-<key> of ci/keys.sh (every designs/*/build.tcl; c64_kawari is the one the core packs)
+CORES = ["trx64uk"]        # one core lane: software/trx64uk, packed with the bitstream into trx64uk.cor
 
 
 def git(*args):

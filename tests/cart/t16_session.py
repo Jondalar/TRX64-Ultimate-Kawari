@@ -1833,7 +1833,7 @@ def cmd_boot(args) -> int:
     if args.bit:
         load = [str(ROOT / "tools/load.sh"), args.bit]
     else:
-        load = [str(ROOT / "tools/load.sh"), "c64_basic", args.version]
+        load = [str(ROOT / "tools/load.sh"), "c64_kawari", args.version]
     if args.dry_run:
         print("dry run: would run", " ".join(load), "then trxdbg boot staged", args.app or f"<{args.version} ultimate.app>")
         return 0

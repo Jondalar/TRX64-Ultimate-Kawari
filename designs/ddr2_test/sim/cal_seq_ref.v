@@ -1,7 +1,7 @@
-// FROZEN REFERENCE for tb_cal_equiv.v: designs/c64_basic/cal_seq.v as it ran on the board in ddr2_test (OPT-ddr2 §8,
+// FROZEN REFERENCE for tb_cal_equiv.v: designs/c64_kawari/cal_seq.v as it ran on the board in ddr2_test (OPT-ddr2 §8,
 // before the shift-register rewrite of §9), module renamed. Do not edit; not part of any build.
 // cal_seq: DDR2 init and read calibration through ddr2_lean's register block, without a CPU
-// (test design only; the c64_basic boot ROM will run the same steps in software).
+// (test design only; the c64_kawari boot ROM will run the same steps in software).
 //
 //  1. init (JEDEC order, Gideon's calibrator): CK on, CKE, 200 us, PALL, EMR2, EMR3, EMR (DLL on,
 //     AL1, RTT 150, reduced drive), MR (BL8, CL3, WR3, DLL reset), PALL, REF, REF, MR (DLL reset

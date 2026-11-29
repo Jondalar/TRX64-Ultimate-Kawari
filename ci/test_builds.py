@@ -4,9 +4,9 @@
 ci/order.py (missing, published, draft), ci/fetch_bits.py (a good entry, the cache record reused, a wrong digest, a SHA256SUMS that lists a missing asset,
 a draft), ci/publish_release.py (a ref that publishes nothing, a tag without our prefix, a pull request event, main: draft -> published, the same files
 again, other files refused, a manifest.json that does not name the files), tools/builds.py fetch (a good asset, a wrong digest).
-U20 D22, the sub-app beside the .cor: ci/prerelease.sh staging trx64u.cor and trex_crt.u2a with manifest.json and SHA256SUMS (and refusing an
-artifact without it); tools/release_trx64u.sh on a pre-release of a small .cor made here (good; the sub-app missing, a sub-app that is not the one
-the .cor carries, a manifest.json size that is not the file's: stopped); software/trx64u/tools/emu_ops.py's reader of record 8 on that .cor. The online
+U20 D22, the sub-app beside the .cor: ci/prerelease.sh staging trx64uk.cor and trex_crt.u2a with manifest.json and SHA256SUMS (and refusing an
+artifact without it); tools/release_trx64uk.sh on a pre-release of a small .cor made here (good; the sub-app missing, a sub-app that is not the one
+the .cor carries, a manifest.json size that is not the file's: stopped); software/trx64uk/tools/emu_ops.py's reader of record 8 on that .cor. The online
 search is no file since base 4.0 (MultiCore T239.3 D58): it is linked into the app.
 
   python3 -I ci/test_builds.py"""
@@ -28,7 +28,7 @@ import urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 REPO = "owner/builds"
-KEY = "c64u-0123456789abcdef"
+KEY = "c64uk-0123456789abcdef"
 
 
 class Fake:
@@ -180,7 +180,7 @@ def reports_tar():
     b = io.BytesIO()
     with tarfile.open(fileobj=b, mode="w:gz") as t:
         data = b"| Slice LUTs | 100 |\n"
-        ti = tarfile.TarInfo("c64_basic.utilization.rpt")
+        ti = tarfile.TarInfo("c64_kawari.utilization.rpt")
         ti.size = len(data)
         t.addfile(ti, io.BytesIO(data))
     return b.getvalue()
@@ -204,16 +204,16 @@ def main():
         open(keys, "w").write(KEY + "\n")
         plan = os.path.join(td, "plan.json")
         json.dump({"version": 1}, open(plan, "w"))
-        base = {"MC_BUILDS_REPO": REPO, "BUILDS_TAG_PREFIX": "fw-", "BUILDS_API": api, "PUBLISH_API": api}
+        base = {"MC_BUILDS_REPO": REPO, "BUILDS_TAG_PREFIX": "uk-", "BUILDS_API": api, "PUBLISH_API": api}
 
         # ci/order.py
         wo = os.path.join(td, "wo.json")
         oenv = dict(base, ORDER_KEYS=keys, PLAN_JSON_FILE=plan, WORK_ORDER_OUT=wo, ORDER_SHA="a" * 40)
         r = run(["ci/order.py"], oenv)
         expect("order: no release -> missing", r, 0, "1 of 1 needed entries are missing: " + KEY)
-        if r.returncode == 0 and json.load(open(wo)) != {"version": 1, "sha": "a" * 40, "lanes": ["bits:c64_basic"], "entries": [KEY]}:
+        if r.returncode == 0 and json.load(open(wo)) != {"version": 1, "sha": "a" * 40, "lanes": ["bits:c64_kawari"], "entries": [KEY]}:
             errs.append("order: work-order.json"); print("FAIL order: work-order.json %s" % open(wo).read())
-        rid = fake.add("fw-bit-" + KEY, {"c64_basic.bit": b"BIT", "from": b"abcd1234\n"}, draft=True)
+        rid = fake.add("uk-bit-" + KEY, {"c64_kawari.bit": b"BIT", "from": b"abcd1234\n"}, draft=True)
         expect("order: a draft -> missing", run(["ci/order.py"], oenv), 0, "1 of 1 needed entries are missing")
         fake.releases[rid]["draft"] = False
         expect("order: published -> none missing", run(["ci/order.py"], oenv), 0, "0 of 1 needed entries are missing")
@@ -223,24 +223,24 @@ def main():
 
         # ci/fetch_bits.py
         fake.releases.pop(rid)
-        fake.add("fw-bit-" + KEY, {"c64_basic.bit": b"BIT", "from": b"abcd1234\n", "reports.tar.gz": reports_tar()})
+        fake.add("uk-bit-" + KEY, {"c64_kawari.bit": b"BIT", "from": b"abcd1234\n", "reports.tar.gz": reports_tar()})
         cache = os.path.join(td, "bit")
         fenv = dict(base, FETCH_KEYS=keys, CI_BIT_CACHE=cache, CI_HANDOFF=os.path.join(td, "ho"))
         r = run(["ci/fetch_bits.py"], fenv)
-        expect("fetch: a good entry", r, 0, "fetched fw-bit-" + KEY)
+        expect("fetch: a good entry", r, 0, "fetched uk-bit-" + KEY)
         e = os.path.join(cache, KEY)
-        if not (os.path.isfile(os.path.join(e, "DONE")) and open(os.path.join(e, "c64_basic.bit"), "rb").read() == b"BIT"
-                and os.path.isfile(os.path.join(e, "c64_basic.utilization.rpt"))):
+        if not (os.path.isfile(os.path.join(e, "DONE")) and open(os.path.join(e, "c64_kawari.bit"), "rb").read() == b"BIT"
+                and os.path.isfile(os.path.join(e, "c64_kawari.utilization.rpt"))):
             errs.append("fetch: the entry on disk"); print("FAIL fetch: the entry on disk: %s" % (os.listdir(e) if os.path.isdir(e) else "none"))
-        expect("fetch: the cache record is used again", run(["ci/fetch_bits.py"], fenv), 0, "cached  fw-bit-" + KEY)
-        open(os.path.join(e, "c64_basic.bit"), "wb").write(b"OTHER")
-        expect("fetch: a changed cached file is fetched again", run(["ci/fetch_bits.py"], fenv), 0, "fetched fw-bit-" + KEY)
+        expect("fetch: the cache record is used again", run(["ci/fetch_bits.py"], fenv), 0, "cached  uk-bit-" + KEY)
+        open(os.path.join(e, "c64_kawari.bit"), "wb").write(b"OTHER")
+        expect("fetch: a changed cached file is fetched again", run(["ci/fetch_bits.py"], fenv), 0, "fetched uk-bit-" + KEY)
         expect("fetch: --names", run(["ci/fetch_bits.py", "--names"], fenv), 0, KEY)
-        for label, kw, text in (("a wrong digest", {"bad_digest": "c64_basic.bit"}, "GitHub lists"),
+        for label, kw, text in (("a wrong digest", {"bad_digest": "c64_kawari.bit"}, "GitHub lists"),
                                 ("SHA256SUMS lists a missing asset", {"extra_sums": ["gone.bit"]}, "SHA256SUMS lists"),
                                 ("a draft", {"draft": True}, "is a draft")):
             fake.releases.clear()
-            fake.add("fw-bit-" + KEY, {"c64_basic.bit": b"BIT"}, **kw)
+            fake.add("uk-bit-" + KEY, {"c64_kawari.bit": b"BIT"}, **kw)
             c2 = os.path.join(td, "bit-" + label.replace(" ", "_"))
             r = run(["ci/fetch_bits.py"], dict(fenv, CI_BIT_CACHE=c2))
             expect("fetch: %s is refused" % label, r, 1, text)
@@ -263,7 +263,7 @@ def main():
         fake.releases.clear()
         st = os.path.join(td, "stage")
         os.makedirs(st)
-        assets = ("trex_crt.u2a", "trx64u.cor")
+        assets = ("trex_crt.u2a", "trx64uk.cor")
         for n, b in zip(assets, (b"TREX", b"COR")):
             open(os.path.join(st, n), "wb").write(b)
 
@@ -276,41 +276,41 @@ def main():
         penv = dict(base, MC_SRC_REPO="owner/src", BUILDS_TOKEN="t", GITHUB_ACTIONS="true", GITHUB_EVENT_NAME="push", GITHUB_REPOSITORY="owner/src",
                     GITHUB_SHA=sha, CI_BRANCH="main", CI_REF_TYPE="branch", GITHUB_REF="refs/heads/main")
         pub = ["ci/publish_release.py", "--dir", st, "--sha", sha, "--tag"]
-        expect("publish: a feature branch publishes nothing", run(pub + ["fw-t1-bbbbbbbb"], dict(penv, CI_BRANCH="t1", GITHUB_REF="refs/heads/t1")), 0,
+        expect("publish: a feature branch publishes nothing", run(pub + ["uk-t1-bbbbbbbb"], dict(penv, CI_BRANCH="t1", GITHUB_REF="refs/heads/t1")), 0,
                "nothing is published")
         expect("publish: a tag without our prefix", run(pub + ["main-bbbbbbbb"], penv), 1, "prefix")
-        expect("publish: a pull request event", run(pub + ["fw-main-bbbbbbbb"], dict(penv, GITHUB_EVENT_NAME="pull_request")), 1, "push only")
-        expect("publish: another repository's run", run(pub + ["fw-main-bbbbbbbb"], dict(penv, GITHUB_REPOSITORY="fork/src")), 1, "belongs to")
-        expect("publish: main without a token", run(pub + ["fw-main-bbbbbbbb"], dict(penv, BUILDS_TOKEN="")), 1, "BUILDS_TOKEN")
-        r = run(pub + ["fw-main-bbbbbbbb"], penv)
+        expect("publish: a pull request event", run(pub + ["uk-main-bbbbbbbb"], dict(penv, GITHUB_EVENT_NAME="pull_request")), 1, "push only")
+        expect("publish: another repository's run", run(pub + ["uk-main-bbbbbbbb"], dict(penv, GITHUB_REPOSITORY="fork/src")), 1, "belongs to")
+        expect("publish: main without a token", run(pub + ["uk-main-bbbbbbbb"], dict(penv, BUILDS_TOKEN="")), 1, "BUILDS_TOKEN")
+        r = run(pub + ["uk-main-bbbbbbbb"], penv)
         expect("publish: main", r, 0, "(4 files)")
-        rel = [x for x in fake.releases.values() if x["tag_name"] == "fw-main-bbbbbbbb"]
+        rel = [x for x in fake.releases.values() if x["tag_name"] == "uk-main-bbbbbbbb"]
         if len(rel) != 1 or rel[0]["draft"] or sorted(a["name"] for a in rel[0]["assets"]) != sorted(("SHA256SUMS", "manifest.json") + assets):
             errs.append("publish: the release"); print("FAIL publish: the release %s" % rel)
-        expect("publish: the same files again", run(pub + ["fw-main-bbbbbbbb"], penv), 0, "already published with exactly these files")
-        open(os.path.join(st, "trx64u.cor"), "wb").write(b"COR2")
-        expect("publish: a changed SHA256SUMS is refused", run(pub + ["fw-main-bbbbbbbb"], penv), 1, "SHA256SUMS lists")
+        expect("publish: the same files again", run(pub + ["uk-main-bbbbbbbb"], penv), 0, "already published with exactly these files")
+        open(os.path.join(st, "trx64uk.cor"), "wb").write(b"COR2")
+        expect("publish: a changed SHA256SUMS is refused", run(pub + ["uk-main-bbbbbbbb"], penv), 1, "SHA256SUMS lists")
         write_sums(st, ("manifest.json",) + assets)
-        expect("publish: a manifest.json with another SHA-256 or size is refused", run(pub + ["fw-main-bbbbbbbb"], penv), 1, "trx64u.cor: manifest.json says")
+        expect("publish: a manifest.json with another SHA-256 or size is refused", run(pub + ["uk-main-bbbbbbbb"], penv), 1, "trx64uk.cor: manifest.json says")
         stage_meta(drop=("trex_crt.u2a",))
-        expect("publish: a manifest.json that does not name every file is refused", run(pub + ["fw-main-bbbbbbbb"], penv), 1, "manifest.json's files name")
+        expect("publish: a manifest.json that does not name every file is refused", run(pub + ["uk-main-bbbbbbbb"], penv), 1, "manifest.json's files name")
         stage_meta()
-        expect("publish: other files under a published tag are refused", run(pub + ["fw-main-bbbbbbbb"], penv), 1, "immutable")
-        expect("publish: a v* tag", run(pub + ["fw-v0.4.0-bbbbbbbb"], dict(penv, CI_BRANCH="v0.4.0", CI_REF_TYPE="tag", GITHUB_REF="refs/tags/v0.4.0")), 0,
-               "published fw-v0.4.0-bbbbbbbb")
+        expect("publish: other files under a published tag are refused", run(pub + ["uk-main-bbbbbbbb"], penv), 1, "immutable")
+        expect("publish: a v* tag", run(pub + ["uk-v0.4.0-bbbbbbbb"], dict(penv, CI_BRANCH="v0.4.0", CI_REF_TYPE="tag", GITHUB_REF="refs/tags/v0.4.0")), 0,
+               "published uk-v0.4.0-bbbbbbbb")
 
         # ci/prerelease.sh (U20 D22): staged, nothing published
         head = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         dl = os.path.join(td, "deliver")
         os.makedirs(dl)
-        delivered = ("trx64u.cor", "trex_crt.u2a", "trx64u.elf", "deliver.json")
+        delivered = ("trx64uk.cor", "trex_crt.u2a", "trx64uk.elf", "deliver.json")
         for n, b in zip(delivered[:3], (b"COR", b"TREX", b"ELF")):
             open(os.path.join(dl, n), "wb").write(b)
         json.dump({"commit": head, "version": "main-" + head[:8], "bitstream": {"entry": KEY}, "sdk": {"version": "0.0.1"}}, open(os.path.join(dl, "deliver.json"), "w"))
         write_sums(dl, delivered)
         pst = os.path.join(td, "pstage")
         prenv = dict(base, MC_SRC_REPO="owner/src", CI_DELIVER_IN=dl, CI_STAGE=pst, PRERELEASE_NO_PUBLISH="1", CI_BRANCH="main", CI_REF_TYPE="branch")
-        expect("prerelease: the .cor and the sub-app staged", run_sh(["ci/prerelease.sh"], prenv), 0, "fw-main-%s staged" % head[:8])
+        expect("prerelease: the .cor and the sub-app staged", run_sh(["ci/prerelease.sh"], prenv), 0, "uk-main-%s staged" % head[:8])
         staged = sorted(os.listdir(pst)) if os.path.isdir(pst) else []
         m = json.load(open(os.path.join(pst, "manifest.json"))) if "manifest.json" in staged else {}
         sums = sorted(line.split()[1] for line in open(os.path.join(pst, "SHA256SUMS"))) if "SHA256SUMS" in staged else []
@@ -322,8 +322,8 @@ def main():
         os.remove(os.path.join(dl, "trex_crt.u2a"))
         expect("prerelease: an artifact without trex_crt.u2a is refused", run_sh(["ci/prerelease.sh"], prenv), 1, "has no trex_crt.u2a")
 
-        # tools/release_trx64u.sh (U20 D22): download and check, on a pre-release of a small .cor made here
-        spec = importlib.util.spec_from_file_location("emu_ops", os.path.join(ROOT, "software", "trx64u", "tools", "emu_ops.py"))
+        # tools/release_trx64uk.sh (U20 D22): download and check, on a pre-release of a small .cor made here
+        spec = importlib.util.spec_from_file_location("emu_ops", os.path.join(ROOT, "software", "trx64uk", "tools", "emu_ops.py"))
         emu_ops = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(emu_ops)
         trex = u2a("trex_crt", b"T" * 33)
@@ -343,12 +343,12 @@ def main():
             if size:
                 m["files"][size]["size"] += 1
             fake.releases.clear()
-            fake.add("fw-main-cccccccc", dict(files, **{"manifest.json": json.dumps(m).encode()}))
+            fake.add("uk-main-cccccccc", dict(files, **{"manifest.json": json.dumps(m).encode()}))
             out = os.path.join(td, "dist-" + re.sub(r"\W", "_", label))
-            os.makedirs(os.path.join(out, "pkg-fw-main-cccccccc"))
-            open(os.path.join(out, "pkg-fw-main-cccccccc", "trex_crt.u2a"), "wb").write(trex)  # a file of an earlier download must not count
-            expect("release: " + label, run_sh(["tools/release_trx64u.sh", "fw-main-cccccccc", "--out", out], renv), rc, text)
-        good = {"trx64u.cor": corb, "trex_crt.u2a": trex}
+            os.makedirs(os.path.join(out, "pkg-uk-main-cccccccc"))
+            open(os.path.join(out, "pkg-uk-main-cccccccc", "trex_crt.u2a"), "wb").write(trex)  # a file of an earlier download must not count
+            expect("release: " + label, run_sh(["tools/release_trx64uk.sh", "uk-main-cccccccc", "--out", out], renv), rc, text)
+        good = {"trx64uk.cor": corb, "trex_crt.u2a": trex}
         release("a good pre-release", good, 0, "is the file the .cor carries")
         release("trex_crt.u2a missing", {n: b for n, b in good.items() if n != "trex_crt.u2a"}, 1, "has no trex_crt.u2a")
         release("a trex_crt.u2a the .cor does not carry", dict(good, **{"trex_crt.u2a": u2a("trex_crt", b"Q" * 33)}), 1, "apps/trex_crt.u2a the .cor's record 8")

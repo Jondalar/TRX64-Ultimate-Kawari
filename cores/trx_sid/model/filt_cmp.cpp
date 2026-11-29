@@ -21,7 +21,7 @@
 //        both sides; MAXLAG=<n>: the lag search window in cycles (default 256)
 //   The log's idle count is decimal (gen_logs.py), reg and val hex.
 //        OURS=<file>: our side from that file, one sample per C64 cycle (reDIP's output from
-//        designs/c64_basic/sim/redip/tb_cmp, U12), instead of the model; memdir and curve are then unused
+//        designs/c64_kawari/sim/redip/tb_cmp, U12), instead of the model; memdir and curve are then unused
 #include "sidref.h"
 #include "SID.h"
 #include <cmath>

@@ -105,7 +105,7 @@ tool_versions() {
 # entry, not what is under it, so ':(exclude)designs/*/sim' excluded nothing and
 # every bench edit rebuilt the bitstream (found 2026-10-30, U5). Check with
 #   git ls-files designs ':(exclude)designs/*/sim/**' | grep -c /sim/   -> 0
-# GATEWARE_SPECS: the pathspecs of the key (also ci/lane.sh core:trx64u changed, which asks git whether they changed since the base).
+# GATEWARE_SPECS: the pathspecs of the key (also ci/lane.sh core:trx64uk changed, which asks git whether they changed since the base).
 GATEWARE_SPECS=(designs constraints cores vendor/gideon tools/vivado_lib.tcl tools/vendor_gideon.sh tools/patches/gideon
   ':(exclude)designs/*/sim/**' ':(exclude)designs/*/build/**'
   ':(exclude)vendor/gideon/VENDOR.md' ':(exclude)vendor/gideon/software/io/audio/**')

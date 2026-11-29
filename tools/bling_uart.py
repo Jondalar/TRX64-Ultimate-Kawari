@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Decode the BLING_KEYB edge recorder of c64_basic (0x300000, register 11)
+"""Decode the BLING_KEYB edge recorder of c64_kawari (0x300000, register 11)
 as UART, 8N1, LSB first; the recorder keeps the first 1024 changes after
 loading the bitstream.
 

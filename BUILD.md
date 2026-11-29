@@ -1,5 +1,7 @@
 # Building and loading TRX64 Ultimate
 
+> Inherited from TRX64 Ultimate (7ccd48d) and not yet rewritten for trx64uk: it describes the base, not this core (K1 Q7).
+
 ## Status of the bring-up
 
 - Pinout: `constraints/c64u.xdc`, Gideon's constraints from
@@ -12,7 +14,7 @@
 ## Build and load
 
 - Every push runs the pipeline of `.gitea/workflows/pipeline.yml` on Gitea's runners, one stage after the other
-  (`docs/specs/T31-ci-pipeline.md`): lint, the XC7A50T bitstreams, package, then sims and cor (`trx64u.cor`).
+  (`docs/specs/T31-ci-pipeline.md`): lint, the XC7A50T bitstreams, package, then sims and cor (`trx64uk.cor`).
   The 100T (Elite II) stage `bit-ue2` is commented out in `pipeline.yml` since 2026-10-16 (no Elite II at home).
   A push that changes nothing that goes into a bitstream gets the last good one (`ci/bitstream.sh`). The stages are
   `ci/*.sh`; `ci/lint.sh` and `ci/sims.sh` run the same way on the Mac. The result is the generic package
@@ -31,7 +33,7 @@ What comes next and in which order: [TODO.md](TODO.md).
 - `designs/hdmi_test`: 720p60 test picture on HDMI through the four GTP lanes; programs
   the board's clock synthesizers to 148.5 MHz. First picture 2026-09-30. Lane 2 (TMDS 0)
   has P and N swapped on the board.
-- `designs/c64_basic`: the icepi-zero-c64 C64 core (6502n, vicii-kawari, reDIP SID/CIA)
+- `designs/c64_kawari`: the icepi-zero-c64 C64 core (6502n, vicii-kawari, reDIP SID/CIA)
   from block RAM, its ROMs written by the Ultimate app (no ROM in the bitstream: without
   the app the C64 stays in reset); own 1080p50 scaler (`vic_scaler.v`, 4x, pillarbox,
   frame-locked to the VIC); C64U keyboard over I2C (`c64u_keyboard.v`), joysticks and
@@ -47,7 +49,7 @@ What comes next and in which order: [TODO.md](TODO.md).
   telnet, FTP), the ESP32 UART, the app's C64 control (reset, pause, DMA into C64
   RAM, run_prg through its boot cartridge, keyboard buffer) and the U64 UDP video
   stream; checks: `tests/run_app_c64_test.sh <ip>`, `tools/stream_shot.py <ip>`.
-- `designs/ddr2_test`: the 128 MB DDR2 through our own controller `designs/c64_basic/ddr2_lean.v`
+- `designs/ddr2_test`: the 128 MB DDR2 through our own controller `designs/c64_kawari/ddr2_lean.v`
   (DDR2-300, `docs/specs/OPT-ddr2.md`), calibrated by a hardware sequencer, full-memory test in
   both orders with write masks and pingpong; result on the case LEDs and over JTAG
   (`tools/ddr2_status.py`: calibration window, rounds, errors, first error).
@@ -81,12 +83,12 @@ Origin, version and licence of every gateware block in the bitstreams: [PROVENAN
   only checks that the copy is there (builds and simulations call it); never the files
   marked "not to be used in other projects". `software/bootrom`: our rvlite boot ROM from his `bootloader_u64ii.c`,
   built by `tools/build_bootrom.sh` (1541ultimate build image) into
-  `designs/c64_basic/bootrom_pkg.vhd`.
+  `designs/c64_kawari/bootrom_pkg.vhd`.
 - The Ultimate app (Gideon's firmware with our changes, the fork `TREX/1541ultimate`,
   branch `trx64/main`) is no longer in this tree (U20 A5, D13): the Gitea branch
   `gideon-app` pins it as the submodule `software/ultimate-app` and builds it by hand;
   its `ultimate.bin` is what `tools/trxdbg.sh riscv` loads. This tree's application side
-  is `software/trx64u` (`trx64u.cor`, built against MultiCore's SDK, `software/trx64u/README.md`).
+  is `software/trx64uk` (`trx64uk.cor`, built against MultiCore's SDK, `software/trx64uk/README.md`).
 - `roms/`: the stock C64 and 1541-II ROMs (Commodore/Cloanto) for the simulations only,
   not tracked (U20 D14): `ci/roms.py fetch` puts them there from the pins of `ci/roms.txt`
   (`roms/README.md`); no bitstream contains them. On the board the Ultimate app loads

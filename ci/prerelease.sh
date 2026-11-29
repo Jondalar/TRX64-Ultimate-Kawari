@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # U20 B (MultiCore T239.1 D1, ci/prerelease.sh form): the last job of a push to main or a v* tag. Its pre-release in the builds repository (D10, D12) is
-# what MultiCore's runners take trx64u.cor and its sub-app from (D22, MultiCore T261 D7), each by its SHA-256 and size, unchanged:
-#   trx64u.cor      the .cor the core lane packed (artifact deliver-trx64u), byte for byte
+# what MultiCore's runners take trx64uk.cor and its sub-app from (D22, MultiCore T261 D7), each by its SHA-256 and size, unchanged:
+#   trx64uk.cor      the .cor the core lane packed (artifact deliver-trx64uk), byte for byte
 #   trex_crt.u2a    the sub-app TREX CRT, the file the .cor carries in record 8 (apps/trex_crt.u2a)
 #                   (the core lane's step deliver checked it against the .cor; softboot is not ours to ship, D22; the online search is no file since
 #                   base 4.0, MultiCore T239.3 D58: it is linked into the app)
@@ -11,7 +11,7 @@
 #   SHA256SUMS      the four files
 # No ELF, report or bitstream goes in: the bitstream release <prefix>bit-<entry> holds the bitstream and its reports.
 #
-#   ci/prerelease.sh     env: CI_DELIVER_IN (the directory of the artifact deliver-trx64u), CI_STAGE (default ./prerelease-stage),
+#   ci/prerelease.sh     env: CI_DELIVER_IN (the directory of the artifact deliver-trx64uk), CI_STAGE (default ./prerelease-stage),
 #                        PRERELEASE_NO_PUBLISH=1 (tests: stage and check, publish nothing); for the publish ci/publish_release.py's env (BUILDS_TOKEN, ...)
 # Tag: <prefix><branch>-<sha8> (ci/pkg.env BUILDS_TAG_PREFIX; a v* tag's branch slug is the tag: fw-v0.4.0-<sha8>).
 set -euo pipefail
@@ -22,12 +22,12 @@ source "$HERE/lib.sh"
 for v in MC_BUILDS_REPO MC_SRC_REPO BUILDS_TAG_PREFIX; do
   [ -n "${!v:-}" ] || printf -v "$v" %s "$(sed -n "s/^$v=//p" "$CI_CODE/ci/pkg.env")"
 done
-: "${CI_DELIVER_IN:?CI_DELIVER_IN: the directory of the artifact deliver-trx64u}"
+: "${CI_DELIVER_IN:?CI_DELIVER_IN: the directory of the artifact deliver-trx64uk}"
 D="$CI_DELIVER_IN"
 stage="${CI_STAGE:-$PWD/prerelease-stage}"
 die() { echo "prerelease: $*" >&2; exit 1; }
-ASSETS=(trx64u.cor trex_crt.u2a)
-for f in "${ASSETS[@]}" deliver.json SHA256SUMS; do [ -s "$D/$f" ] || die "the artifact deliver-trx64u has no $f"; done
+ASSETS=(trx64uk.cor trex_crt.u2a)
+for f in "${ASSETS[@]}" deliver.json SHA256SUMS; do [ -s "$D/$f" ] || die "the artifact deliver-trx64uk has no $f"; done
 for f in "${ASSETS[@]}"; do grep -q "  $f\$" "$D/SHA256SUMS" || die "the artifact's SHA256SUMS does not list $f"; done
 (cd "$D" && sha256sum -c --quiet SHA256SUMS) || die "the artifact's SHA256SUMS does not match its files"
 sha="$(git -C "$ROOT" rev-parse HEAD)"

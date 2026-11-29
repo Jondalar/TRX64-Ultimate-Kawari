@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""REU round trip on a running c64_basic, over JTAG (tools/trxdbg.py).
+"""REU round trip on a running c64_kawari, over JTAG (tools/trxdbg.py).
 
 Assembles reu_roundtrip.asm with the repository's 64tass (tools/64tass.sh),
 puts it at $C000, types SYS49152 through the keyboard buffer, then checks that

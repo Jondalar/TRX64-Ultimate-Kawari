@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Memory lenses on the board (T21 §3.4.1): REST machine:readmem with lens=cpu|cart|io|rom
 on an emulated cartridge, running and with the freeze menu up, against the bytes the
-simulation's test CRTs hold (designs/c64_basic/sim/cart/carts.py: every ROM chip is filled
+simulation's test CRTs hold (designs/c64_kawari/sim/cart/carts.py: every ROM chip is filled
 with P(bank, half, offset), one value per 256-byte page).
 
-    carts.py --emit DIR easyflash easyflash_xl     (once, in designs/c64_basic/sim/cart)
+    carts.py --emit DIR easyflash easyflash_xl     (once, in designs/c64_kawari/sim/cart)
     lens_board.py DIR [name ...]                   (default: easyflash easyflash_xl)
 
 Per cartridge: the CRT is started with PUT /v1/runners:run_crt (carts_board.run), then the

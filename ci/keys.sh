@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # U20 A7 (MultiCore's ci/keys.sh form): the cache entry names of this tree's gateware, one per line. One entry today:
-#   c64u-<K>    every designs/*/build.tcl for the XC7A50T (ci/bitstream.sh c64u), K = gateware_key of ci/lib.sh
+#   c64uk-<K>    every designs/*/build.tcl for the XC7A50T (ci/bitstream.sh c64u), K = gateware_key of ci/lib.sh
 # The name is the directory ci/bitstream.sh keeps in its bitstream cache and, with $BUILDS_TAG_PREFIX "bit-" in front (ci/pkg.env), the tag of the
 # builder's release. Build options come from ci/vivado.env, the part from the c64u branch of ci/bitstream.sh: nothing is read from the caller's
 # environment, so every caller gets the same names.
@@ -51,4 +51,4 @@ part="$(sed -n 's/^  c64u) part=\([^;]*\);.*/\1/p' "$ROOT/ci/bitstream.sh")"
 [ -n "$part" ] || { echo "ci/keys.sh: no c64u part in ci/bitstream.sh" >&2; exit 1; }
 key="$(gateware_key "$part")"
 [[ "$key" =~ ^[0-9a-f]{16}$ ]] || { echo "ci/keys.sh: gateware_key gave '$key'" >&2; exit 1; }
-echo "c64u-$key"
+echo "c64uk-$key"

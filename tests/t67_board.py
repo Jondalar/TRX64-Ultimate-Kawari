@@ -14,7 +14,7 @@ run (action "echo") but do nothing.
 """
 import argparse, ftplib, io, json, os, struct, subprocess, sys, time, urllib.request, urllib.error, urllib.parse
 
-BITSTREAM = "/tmp/b/c64_basic.bit"   # the c64_basic.bit of the package the app comes from
+BITSTREAM = "/tmp/b/c64_kawari.bit"   # the c64_kawari.bit of the package the app comes from
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 

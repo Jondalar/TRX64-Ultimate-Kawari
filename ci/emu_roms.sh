@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # PROVENANCE: the ROM part of TRX64U-MultiCore ci/emu_kit.sh (t239.3 d9ddadeb1; Alex Damhuis' code in both repositories), U20 B. Changed here: only
-# the ROM folder (software/trx64u/tools/emu_ops.py makes its own stick, SD card and flash).
+# the ROM folder (software/trx64uk/tools/emu_ops.py makes its own stick, SD card and flash).
 # The emulator's ROM folder for the emulator step of the core lane, made in the run from a public source (the repository holds no ROM, U20 D14):
 # roms/ of GideonZ/1541ultimate at the commit pinned below, which git checks byte for byte through the commit id, and the folder is checked against
 # the git tree id of roms/ at that commit. emu_ops.py takes the C64 and 1541 ROMs of its core folder from there (basic.901226-01.bin,

@@ -20,7 +20,7 @@ From TODO.md section 2 (2026-10-01); moved here 2026-10-03.
 - Out-of-context checkpoint of the C64 core (`c64_core.v`), rebuilt only when its
   sources change (`tools/vivado_lib.tcl`, cache in `$TRX_NAS_DATA/trx64-build/cache`);
   cached GTP IP; clock groups (route 8.2 → 0.7 min).
-- Result for c64_basic: 18 min → 4 min when only the glue changes, 12 min cold.
+- Result for c64_kawari: 18 min → 4 min when only the glue changes, 12 min cold.
 - Bitstream work is one target, so builds run one at a time; items that can be
   done in simulation run beside it in their own worktrees and are merged before a
   combined build.

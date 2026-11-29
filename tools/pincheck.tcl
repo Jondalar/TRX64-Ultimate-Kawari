@@ -3,7 +3,7 @@
 #
 #   PART_A=xc7a50tfgg484-1 PART_B=xc7a100tfgg484-1 vivado -mode batch -source tools/pincheck.tcl
 #
-# Run from the repository root. Reads the PACKAGE_PIN of designs/c64_basic/*.xdc and
+# Run from the repository root. Reads the PACKAGE_PIN of designs/c64_kawari/*.xdc and
 # constraints/c64u.xdc and the PADName of constraints/mig_ddr2.prj; prints, per
 # ball, nothing when bank and pin function agree and a line when they do not.
 # Exit status 1 when a constrained ball differs.
@@ -21,7 +21,7 @@ set b [expr {[info exists ::env(PART_B)] ? $::env(PART_B) : "xc7a100tfgg484-1"}]
 set pa [part_pins $a]
 set pb [part_pins $b]
 set used {}
-foreach f [concat [glob designs/c64_basic/*.xdc] constraints/c64u.xdc] {
+foreach f [concat [glob designs/c64_kawari/*.xdc] constraints/c64u.xdc] {
   set fh [open $f]; set txt [read $fh]; close $fh
   foreach {m pin} [regexp -all -inline {PACKAGE_PIN\s+(\w+)} $txt] { lappend used $pin }
 }

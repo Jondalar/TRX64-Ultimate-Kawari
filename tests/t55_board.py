@@ -9,7 +9,7 @@ The monitor screen is driven too: a breakpoint makes the detached trxmon ask the
 and `POST /v1/machine:input` types into it (the overlay takes the keys while it is up). What the screen
 shows cannot be read back, so its keys are checked by what they do to the machine.
 
-  --package VER  load the bitstream (tools/load.sh c64_basic VER) and boot that package's ultimate.app
+  --package VER  load the bitstream (tools/load.sh c64_kawari VER) and boot that package's ultimate.app
                  (tools/trxdbg.sh boot staged), then wait for REST. Needs the USB-Blaster. After an app
                  crash or hang this is the only way back (never power-cycle).
   --app FILE     a trxmon.u2a (the Gideon-app line builds it: fork TREX/1541ultimate apps/trxmon; no default since the
@@ -138,7 +138,7 @@ def load_package(version):
     url = "%s/api/packages/TREX/generic/trx64-ultimate/%s/ultimate.app" % (server.rstrip("/"), version)
     req = urllib.request.Request(url, headers={"Authorization": "token " + tea_token()})
     open(tmp, "wb").write(urllib.request.urlopen(req, timeout=120).read())
-    for cmd in (["tools/load.sh", "c64_basic", version], ["tools/trxdbg.sh", "boot", "staged", tmp]):
+    for cmd in (["tools/load.sh", "c64_kawari", version], ["tools/trxdbg.sh", "boot", "staged", tmp]):
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=300)
         if r.returncode != 0:
             check("package load: " + " ".join(cmd[:3]), False, (r.stdout + r.stderr)[-300:])

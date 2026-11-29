@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The Ultimate app's C64 control on c64_basic, from the Mac (step C).
+"""The Ultimate app's C64 control on c64_kawari, from the Mac (step C).
 
     tests/run_app_c64_test.sh <board ip>
 
-Needs c64_basic with the app running (tools/trxdbg.sh riscv ultimate.bin) and
+Needs c64_kawari with the app running (tools/trxdbg.sh riscv ultimate.bin) and
 on the network. Checks, each against the C64 RAM read over JTAG as well:
   1. REST writemem / readmem round trip at $C000;
   2. REST run_prg (POST, a BASIC program that prints a marker): the marker on

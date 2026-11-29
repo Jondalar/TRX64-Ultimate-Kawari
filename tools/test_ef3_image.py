@@ -68,7 +68,7 @@ class Ef3Image(unittest.TestCase):
         self.assertEqual(E.slot_names(img)[3], "Slot 3")
 
     @unittest.skipUnless(EAPI_SRC or os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                         "../software/trx64u/apps/trex_crt/src/eapi_drivers.c")), "no eapi_drivers.c in software/trx64u/apps/trex_crt")
+                         "../software/trx64uk/apps/trex_crt/src/eapi_drivers.c")), "no eapi_drivers.c in software/trx64uk/apps/trex_crt")
     def test_insert_extract(self):
         self.system()
         E.main(["new", "-o", self.p("ef3.crt"), "--system", self.p("sys.crt")])

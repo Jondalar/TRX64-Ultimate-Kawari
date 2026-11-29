@@ -6,7 +6,7 @@
     vice_testprogs.py [--only NAME ...] [--group G ...] [--all] [--list]
 
 A baseline of icepi's cartridge model (cores/icepi/c64_cartridge.v, mapped by
-designs/c64_basic/cart_slot.v) against the cartridge tests of the VICE
+designs/c64_kawari/cart_slot.v) against the cartridge tests of the VICE
 testprogs (C64-carts, C64-freezer, C64-bankio, C64-openio). For each test:
 
 - a CRT is started over REST (POST /v1/runners:run_crt with the file as body;
@@ -281,7 +281,7 @@ TESTS = [
     Test("8kgame", "carts", crt=C + "8kgame.crt", fail_c=(LRED,)),
     Test("16kgame", "carts", crt=C + "16kgame.crt", fail_c=(LRED,)),
     Test("romram", "carts", crt=C + "romram.crt"),
-    Test("rr-reu", "carts", crt=C + "rr-reu.crt", note="REU always on in c64_basic"),
+    Test("rr-reu", "carts", crt=C + "rr-reu.crt", note="REU always on in c64_kawari"),
     Test("exos", "carts", prg=C + "exos.prg", check="unsupported", why="EXOS (CRT 44): external KERNAL, no CRT id in the model"),
     Test("mmcr", "carts", crt=C + "mmcr-64krom.crt", check="unsupported", why="MMC Replay (CRT 38)"),
     Test("ocean", "carts", crt=C + "ocean/ocean.crt", type_="SYS32777\r",

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # PROVENANCE: TRX64U-MultiCore ci/order.py (t239.3 d9ddadeb1; Alex Damhuis' code in both repositories), U20 B.
-# Changed here: one entry (c64u-<key>), no lanes of cores, our tag prefix (ci/pkg.env BUILDS_TAG_PREFIX).
+# Changed here: one entry (c64uk-<key>), no lanes of cores, our tag prefix (ci/pkg.env BUILDS_TAG_PREFIX).
 """U20 B (MultiCore T239.1 D11, D13, D19): the work order. The dispatcher job asks which gateware entries this run needs and which of them the builds
 repository does not hold yet.
 
@@ -14,9 +14,9 @@ repository does not hold yet.
          ORDER_SHA        the commit of the run (default: HEAD of the checkout)
          ORDER_KEYS       a file with the entry names instead of ci/keys.sh (tests)
 
-The entries are the names ci/keys.sh prints (c64u-<16 hex>); the release of an entry is <BUILDS_TAG_PREFIX>bit-<entry>. An entry is missing when that
+The entries are the names ci/keys.sh prints (c64uk-<16 hex>); the release of an entry is <BUILDS_TAG_PREFIX>bit-<entry>. An entry is missing when that
 release does not exist or is still a draft. work-order.json is {"version": 1, "sha": ..., "lanes": [...], "entries": [...]}: entries lists the missing
-ones in the order of ci/keys.sh (the builder reads nothing else), lanes the matrix lanes that wait for them (bits:c64_basic). An empty list means no
+ones in the order of ci/keys.sh (the builder reads nothing else), lanes the matrix lanes that wait for them (bits:c64_kawari). An empty list means no
 gateware is built for this run. Every run needs every entry: the core lane packs its .cor with the bitstream of this commit.
 """
 import json
@@ -30,8 +30,8 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-ENTRY = re.compile(r"^(c64u)-([0-9a-f]{16})$")
-LANE = {"c64u": "bits:c64_basic"}
+ENTRY = re.compile(r"^(c64uk)-([0-9a-f]{16})$")
+LANE = {"c64uk": "bits:c64_kawari"}
 
 
 class OrderError(Exception):

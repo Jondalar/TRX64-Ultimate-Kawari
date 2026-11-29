@@ -4,7 +4,7 @@ CROSS  = riscv32-unknown-elf-
 CFLAGS = -march=rv32i -mabi=ilp32 -Os -ffreestanding -fno-builtin -nostdlib \
          -ffunction-sections -fdata-sections -Wall
 OUT    = build
-PKG    = ../../designs/c64_basic/bootrom_pkg.vhd
+PKG    = ../../designs/c64_kawari/bootrom_pkg.vhd
 
 all: $(PKG)
 

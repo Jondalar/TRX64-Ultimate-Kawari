@@ -76,10 +76,10 @@ def prepare():
         pkg.mkdir(parents=True)
         bit, _ = make_bit(rng)
         app = struct.pack("<III", 0x30000, 0x100000, 0x30000) + bytes(rng.getrandbits(8) for _ in range(0x100000))
-        (pkg / "c64_basic_100t.bit").write_bytes(bit)
+        (pkg / "c64_kawari_100t.bit").write_bytes(bit)
         (pkg / "ultimate.app").write_bytes(app)
         (pkg / "SHA256SUMS").write_text("".join(f"{hashlib.sha256((pkg / n).read_bytes()).hexdigest()}  {n}\n"
-                                                for n in ("c64_basic_100t.bit", "ultimate.app")))
+                                                for n in ("c64_kawari_100t.bit", "ultimate.app")))
         (pkg / "INFO.txt").write_text("synthetic package of ue2_fake.py\n")
 
 

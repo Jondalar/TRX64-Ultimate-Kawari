@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Stage `cor`: the large core of this commit's CI package, trx64u.cor (U18): the package's c64_basic.bit, the pinned TRX64 SDK from
-# MultiCore's release in the builds repository (software/trx64u/sdk.pin, fetch_sdk.sh --release) and our libraries, TOMLs, icon and files (software/trx64u/pack_cor.sh:
-# the app linked from the SDK with c64_basic's TOML A and our TOML B, the SDK's symbol check, the heap of word 0 checked against the
+# Stage `cor`: the large core of this commit's CI package, trx64uk.cor (U18): the package's c64_kawari.bit, the pinned TRX64 SDK from
+# MultiCore's release in the builds repository (software/trx64uk/sdk.pin, fetch_sdk.sh --release) and our libraries, TOMLs, icon and files (software/trx64uk/pack_cor.sh:
+# the app linked from the SDK with c64_kawari's TOML A and our TOML B, the SDK's symbol check, the heap of word 0 checked against the
 # image) make trx64u_<commit8>.cor. It goes into the same package version (<branch>-<commit8> and <branch>-latest of trx64-ultimate)
-# with its SHA256SUMS extended. Runs in u64-build-env:ci after `package`, on every branch that has software/trx64u; on any other it
+# with its SHA256SUMS extended. Runs in u64-build-env:ci after `package`, on every branch that has software/trx64uk; on any other it
 # prints "cor SKIPPED" and ends green at once (decided here, never by a job-level `if:`, docs/specs/T31-ci-pipeline.md decision 2).
 # trx64g.cor (MultiCore T239.3 D46: this bitstream with Gideon's ultimate.app) left with the firmware submodule (U20 A5, D13); the
 # Gitea branch gideon-app packs it, on demand.
@@ -13,9 +13,9 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-T="$ROOT/software/trx64u"
+T="$ROOT/software/trx64uk"
 if [ ! -f "$T/pack_cor.sh" ]; then
-  echo "cor SKIPPED: this branch has no software/trx64u"
+  echo "cor SKIPPED: this branch has no software/trx64uk"
   exit 0
 fi
 : "${PACKAGE_TOKEN:?PACKAGE_TOKEN is not set: the package cannot be read or extended}"
@@ -37,7 +37,7 @@ import json, sys
 m = json.load(open(sys.argv[1]))
 if m["trx64_commit"] != sys.argv[2]:
     sys.exit("package commit %s is not the commit of this run %s" % (m["trx64_commit"], sys.argv[2]))
-for f in ("c64_basic.bit",):
+for f in ("c64_kawari.bit",):
     print(f, m["files"][f]["sha256"])
 PY
 while read -r f sum; do
@@ -49,8 +49,8 @@ echo "inputs match the manifest ($(cut -d' ' -f1 "$W/in/files.txt" | tr '\n' ' '
 echo "=== SDK"
 sh "$T/fetch_sdk.sh" --release
 
-echo "=== trx64u.cor"
-sh "$T/pack_cor.sh" --bit "$W/in/c64_basic.bit" --bit-commit "$sha8" --version "$ver" --out "$W/pub/trx64u_$sha8.cor"
+echo "=== trx64uk.cor"
+sh "$T/pack_cor.sh" --bit "$W/in/c64_kawari.bit" --bit-commit "$sha8" --version "$ver" --out "$W/pub/trx64uk_$sha8.cor"
 
 # SHA256SUMS of the package version: its lines for earlier .cor files (a rerun) go, ours is added; those earlier files are
 # removed from both versions below.

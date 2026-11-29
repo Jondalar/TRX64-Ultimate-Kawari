@@ -4,8 +4,8 @@
  * (docs/specs/T15-flash-boot.md):
  *
  *   - initializeDDR2() (his own DDR2 PHY) becomes a wait for the DDR2 controller's
- *     calibration (done in hardware, designs/c64_basic/cal_seq.v), read at 0x10100100
- *     bit 0 (designs/c64_basic/ultimate_sys.vhd); it waits for ever when that fails.
+ *     calibration (done in hardware, designs/c64_kawari/cal_seq.v), read at 0x10100100
+ *     bit 0 (designs/c64_kawari/ultimate_sys.vhd); it waits for ever when that fails.
  *   - init_ext_pll() is left out: the clock synthesizers belong to our top
  *     level, and the app programs them itself later.
  *   - JTAG load first, as in the original: tools/trxdbg.py writes the app to

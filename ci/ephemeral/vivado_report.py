@@ -11,7 +11,7 @@ Environment (job `start`): T_CREATE, T_RUNNING, T_ONLINE (epoch seconds), T_JOB 
 SERVER_LOCATION, PRICE_HOURLY (EUR net, the API's price).
 
 Compared per design: Vivado's own elapsed time per command (*.steps.txt, the lines ci/bitstream.sh keeps), their sum, WNS
-(wns.txt), and for c64_basic the utilization (Slice LUTs, Slice Registers, Block RAM Tile, DSPs of *.utilization.rpt).
+(wns.txt), and for c64_kawari the utilization (Slice LUTs, Slice Registers, Block RAM Tile, DSPs of *.utilization.rpt).
 The bitstreams are not compared byte for byte: the .bit header carries the build's date and time, and placement may
 differ between machines; equal criteria are timing met and the board. The configuration data after the sync word is
 compared byte for byte all the same, and the differing offsets are listed.
@@ -21,7 +21,7 @@ import os
 import re
 import sys
 
-DESIGNS = ("c64_basic", "ddr2_test", "hdmi_test")
+DESIGNS = ("c64_kawari", "ddr2_test", "hdmi_test")
 UTIL = ("Slice LUTs", "Slice Registers", "Block RAM Tile", "DSPs")
 
 
@@ -154,7 +154,7 @@ def main():
     p("| **all** | %s |" % " | ".join(total))
     p()
 
-    p("### c64_basic per command (elapsed; the n-th run of a command against the n-th)")
+    p("### c64_kawari per command (elapsed; the n-th run of a command against the n-th)")
     p()
     p("| command | " + " | ".join(n for n, _ in cols) + " |")
     p("|---|" + "---|" * len(cols))
@@ -163,7 +163,7 @@ def main():
     for n, d in cols:
         seen = {}
         per[n] = {}
-        for c, t in steps(d, "c64_basic") or []:
+        for c, t in steps(d, "c64_kawari") or []:
             seen[c] = seen.get(c, 0) + 1
             per[n][(c, seen[c])] = t
             if (c, seen[c]) not in order:
@@ -194,15 +194,15 @@ def main():
                         len(diff), ", ".join(str(i) for i in diff[:8]) + (", ..." if len(diff) > 8 else "")))
             p("| %s | %s |" % (design, " | ".join(cells)))
         p()
-        p("The header before the sync word (name, part, date, time) always differs. c64_basic sets"
-          " BITSTREAM.CONFIG.USR_ACCESS TIMESTAMP (designs/c64_basic/pins.xdc): its word and the CRC after it differ in every build.")
+        p("The header before the sync word (name, part, date, time) always differs. c64_kawari sets"
+          " BITSTREAM.CONFIG.USR_ACCESS TIMESTAMP (designs/c64_kawari/pins.xdc): its word and the CRC after it differ in every build.")
         p()
 
-    p("### c64_basic utilization")
+    p("### c64_kawari utilization")
     p()
     p("| | " + " | ".join(n for n, _ in cols) + " |")
     p("|---|" + "---|" * len(cols))
-    us = {n: util(d, "c64_basic") for n, d in cols}
+    us = {n: util(d, "c64_kawari") for n, d in cols}
     for name in UTIL:
         p("| %s | %s |" % (name, " | ".join(us[n][name] for n, _ in cols)))
 

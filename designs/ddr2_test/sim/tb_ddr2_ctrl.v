@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ddr2_ctrl (designs/c64_basic/ddr2_ctrl.v: ddr2_lean + cal_seq, the block c64_basic instantiates in
+// ddr2_ctrl (designs/c64_kawari/ddr2_ctrl.v: ddr2_lean + cal_seq, the block c64_kawari instantiates in
 // place of the MIG) against the DDR2 model. Two runs, chosen by NODRAM:
 //   0  a board: the calibration ends ok by itself, init_calib_complete rises, cal_res says what
 //      the calibration found (the word the app and trxdbg read), app_rdy opens, then random
 //      words written and read back through the app_* port;
 //   1  no DRAM on the pins: the calibration ends with cal_done = 1 and cal_ok = 0, init_calib_complete
-//      and app_rdy stay low (what c64_basic does on a dead DDR2: the boot ROM waits for ever, the
+//      and app_rdy stay low (what c64_kawari does on a dead DDR2: the boot ROM waits for ever, the
 //      result word shows it).
-//   iverilog -g2012 -Ptb.NODRAM=1 -o tb.vvp tb_ddr2_ctrl.v ../../c64_basic/cal_seq.v ../../c64_basic/ddr2_lean.v \
-//     ../../c64_basic/ddr2_ctrl.v xilinx_models.v ddr2_model.v && vvp tb.vvp
+//   iverilog -g2012 -Ptb.NODRAM=1 -o tb.vvp tb_ddr2_ctrl.v ../../c64_kawari/cal_seq.v ../../c64_kawari/ddr2_lean.v \
+//     ../../c64_kawari/ddr2_ctrl.v xilinx_models.v ddr2_model.v && vvp tb.vvp
 `timescale 1ps/1ps
 module tb #(
     parameter integer WR_DLY = 700,

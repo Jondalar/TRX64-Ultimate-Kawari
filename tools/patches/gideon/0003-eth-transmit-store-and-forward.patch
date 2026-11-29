@@ -9,7 +9,7 @@ valid) and sent the rest as fragments. TCP then lost every full-size
 segment, retransmissions included (FTP RETR, large HTTP replies stalled).
 The FIFO now holds 2048 bytes and the early start is at 1536 bytes, beyond
 any Ethernet frame (1514), so frames go out store-and-forward whatever the
-memory latency. designs/c64_basic/sim/eth/run.sh checks it.
+memory latency. designs/c64_kawari/sim/eth/run.sh checks it.
 
 --- a/fpga/io/rmii/vhdl_source/eth_transmit.vhd	2026-10-02 02:47:24
 +++ b/fpga/io/rmii/vhdl_source/eth_transmit.vhd	2026-10-02 02:47:24

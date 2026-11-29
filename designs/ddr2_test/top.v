@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ddr2_test: bring up the C64U's DDR2 through our own controller (designs/c64_basic/ddr2_lean.v)
+// ddr2_test: bring up the C64U's DDR2 through our own controller (designs/c64_kawari/ddr2_lean.v)
 // and test it.
 //
 // ddr2_lean: DDR2-300 (150 MHz memory clock, controller ui_clk 75 MHz), 16 bits, CL3 AL1 BL8,
@@ -10,7 +10,7 @@
 // No CPU: cal_seq runs the init sequence and the read calibration (Gideon's search) through
 // ddr2_lean's register block, then ddr2_tester tests all 128 MB round after round (sequential and
 // LFSR order, write masks, pingpong write/read, optional retention hold, refresh on all the time)
-// and counts errors. Everything is readable over JTAG (USER1, the debug port of c64_basic:
+// and counts errors. Everything is readable over JTAG (USER1, the debug port of c64_kawari:
 // tools/ddr2_status.py, or Dbg.read() of tools/trxdbg.py), word addresses:
 //   0x00 ID DD2A0002            0x01 STATUS: 0 init done, 1 calibration done, 2 calibration ok,
 //        3 controller up (init_calib_complete), 4 tester run, 5 errors seen, 6 first error kept,

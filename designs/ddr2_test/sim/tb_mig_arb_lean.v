@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The real mig_arb (designs/c64_basic/ddr2_port.v) with all its clients in front of ddr2_lean and the
+// The real mig_arb (designs/c64_kawari/ddr2_port.v) with all its clients in front of ddr2_lean and the
 // DDR2 model, a mixed load: cpu_mem_bridge (RISC-V), ddr2_port (REU/JTAG), the drive's toggle port,
 // cart_fill's line reads, the video client (streams of reads, sometimes urgent) and the engine
 // client, all at once from their own clocks, each checked: reads of a region preloaded in the
 // DRAM model (cart, video, engine, drive lines), read-after-write of private regions against a
-// shadow memory (cpu, port, drive). First the functional list of designs/c64_basic/sim/tb_mig_arb.v.
+// shadow memory (cpu, port, drive). First the functional list of designs/c64_kawari/sim/tb_mig_arb.v.
 //
-//   iverilog -g2012 -o tb.vvp tb_mig_arb_lean.v ../cal_seq.v ../../c64_basic/ddr2_lean.v \
-//     ../../c64_basic/ddr2_port.v xilinx_models.v ddr2_model.v && vvp tb.vvp
+//   iverilog -g2012 -o tb.vvp tb_mig_arb_lean.v ../cal_seq.v ../../c64_kawari/ddr2_lean.v \
+//     ../../c64_kawari/ddr2_port.v xilinx_models.v ddr2_model.v && vvp tb.vvp
 `timescale 1ps/1ps
 module tb #(
     parameter integer WR_DLY = 700,

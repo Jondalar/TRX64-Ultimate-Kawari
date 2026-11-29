@@ -4,7 +4,7 @@
 // filters, all state in RAM (docs/specs/T25.1-sid-engine.md).
 //
 // Bit-level behaviour = cores/trx_sid/model/sidref.cpp (the M1 reference
-// model); the benches in designs/c64_basic/sim/sid compare the two cycle by
+// model); the benches in designs/c64_kawari/sim/sid compare the two cycle by
 // cycle. Provenance as in the model: the digital voice follows libresidfp
 // (GPL-2.0-or-later), the filter reSID 1.0's linear 8580 path (GPL-2.0-or-
 // later), and for a 6581 the mixing node through the op-amp curve libresidfp

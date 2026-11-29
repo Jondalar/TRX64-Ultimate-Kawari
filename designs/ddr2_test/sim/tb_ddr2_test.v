@@ -6,7 +6,7 @@
 // it: one error word, the address, expected and actual data), clear, more rounds clean.
 //
 //   iverilog -g2012 -o tb.vvp tb_ddr2_test.v ../top.v ../cal_seq.v ../ddr2_tester.v \
-//     ../../c64_basic/ddr2_lean.v ../../c64_basic/jtag_dbg.v xilinx_models.v ddr2_model.v
+//     ../../c64_kawari/ddr2_lean.v ../../c64_kawari/jtag_dbg.v xilinx_models.v ddr2_model.v
 `timescale 1ps/1ps
 module tb #(
     parameter integer WR_DLY = 900,

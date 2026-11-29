@@ -8,7 +8,7 @@ register (M register), and exec_r.mul_result takes it two cycles later. A MUL,
 MULH, MULHSU or MULHU holds in execute for those cycles: mul_hold hands a
 bubble on, rdy_o is low, decode and fetch wait, the register file output is
 not re-read. Every other instruction is as before; the program sees the same
-results, two cycles later per multiply (designs/c64_basic/sim/rvmul).
+results, two cycles later per multiply (designs/c64_kawari/sim/rvmul).
 
 --- a/fpga/cpu_unit/rvlite/vhdl_source/execute.vhd
 +++ b/fpga/cpu_unit/rvlite/vhdl_source/execute.vhd

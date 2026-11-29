@@ -265,7 +265,7 @@ always @(posedge clk2x) rst_e <= {rst_e[0], rst};
 // instead of the T25.1 engine
 `ifdef SID_MULTI
 `ifdef SID_MULTI_EQUIV
-    // the bench against the original reDIP (designs/c64_basic/sim/redip): its cutoff
+    // the bench against the original reDIP (designs/c64_kawari/sim/redip): its cutoff
     // curve, variant B, its pulse behaviour. Never in a build.
     sid_multi #(.NS(8), .LEGACY_FC(1), .VARIANT_B(1), .PULSE_FIX(0), .FILTER_FRAC(0), .OPAMP_6581(0),
                 .MEMDIR(MEMDIR)) eng (

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Prints the MMCM DRP words of designs/c64_basic/mode_ctl.v (T40 §9.2) from
+// Prints the MMCM DRP words of designs/c64_kawari/mode_ctl.v (T40 §9.2) from
 // AMD's XAPP888 functions, which are not ours and stay in the Vivado image:
 //   docker run --rm vivado-env:2024.1 cat \
 //     /opt/Xilinx/Vivado/2024.1/data/ip/xilinx/clk_wiz_v6_0/mmcm_pll_drp_func_7s_mmcm.vh > x/mmcm_pll_drp_func_7s_mmcm.vh

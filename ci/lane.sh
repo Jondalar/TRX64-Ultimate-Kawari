@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # PROVENANCE: TRX64U-MultiCore ci/lane.sh (t239.3 d9ddadeb1; Alex Damhuis' code in both repositories), U20 B. Changed here: our lanes (no SDK lane, no
-# host lane, one flat bitstream, one core) and the core lane's steps (software/trx64u's build.sh and pack_cor.sh).
+# host lane, one flat bitstream, one core) and the core lane's steps (software/trx64uk's build.sh and pack_cor.sh).
 # One cell of the matrix - one step of one lane - run by its job in .github/workflows/matrix.yml. Each cell prints what it checked; a red cell stops its
 # lane and the lanes that need it.
 #
 #   ci/lane.sh <lane> <step>
-#     bits:c64_basic   key | fetch | report     (the entry c64u-<key> of ci/keys.sh: the builder builds a missing key, ci/fetch_bits.sh restores it)
-#     core:trx64u      changed | build | package | deliver | emu
+#     bits:c64_kawari   key | fetch | report     (the entry c64uk-<key> of ci/keys.sh: the builder builds a missing key, ci/fetch_bits.sh restores it)
+#     core:trx64uk      changed | build | package | deliver | emu
 #   The tree lane has step 1 only (ci/lint.sh tree, its own job).
 #
 # The steps (MultiCore T239.5 D8): 1 lint (ci/lint.sh <lane>), 2 unit tests (the bitstream lane: the benches, on demand, job sims; the core's one host
-# test, tests/monsrv of software/trx64u, runs in step 1 beside the reverse lint, U24 T2), 3 changed, 4 comparison (in step 1: the reverse lint and the TOML A against the RTL, rtl_check.py check),
+# test, tests/monsrv of software/trx64uk, runs in step 1 beside the reverse lint, U24 T2), 3 changed, 4 comparison (in step 1: the reverse lint and the TOML A against the RTL, rtl_check.py check),
 # 5 what must be in it and 7 complete and fits (both inside pack_cor.sh: app_build.py's link against the TOML A and B, the symbol check, cor_pack.py's
 # --ops check, the heap check), 6 build, 8-10 none (the SDK's coreapp test units name no trx64u test), 11 package, 12 emulator (emu, its own job),
 # 13 deliver (the artifact of the job).
@@ -33,7 +33,7 @@ differs() {   # differs <base> <pathspec>... : yes or no; a failing git diff (ex
 }
 entry() {   # the one entry of ci/keys.sh (an assignment in the caller: a failure ends the step)
   local e; e="$("$CI_CODE/ci/fetch_bits.sh" --names)"
-  [[ "$e" =~ ^c64u-[0-9a-f]{16}$ ]] || die "ci/keys.sh printed '$e', not one entry c64u-<key>"
+  [[ "$e" =~ ^c64uk-[0-9a-f]{16}$ ]] || die "ci/keys.sh printed '$e', not one entry c64uk-<key>"
   printf '%s\n' "$e"
 }
 # the version the .cor carries: a v<x.y.z> tag's x.y.z, else <branch>-<sha8> (as the Gitea stage cor names it)
@@ -44,7 +44,7 @@ cor_version() {
 }
 
 case "$lane" in
-bits:c64_basic)
+bits:c64_kawari)
   case "$step" in
     # 3: the content key (ci/keys.sh: the cache entry and the name of its release)
     key)
@@ -52,15 +52,15 @@ bits:c64_basic)
       say "$e, release ${BUILDS_TAG_PREFIX}bit-$e in $MC_BUILDS_REPO" ;;
     # 6, 11: the entry from the builds repository (the builder built a missing one on the dispatcher's work order; this job waited at `bitstreams`)
     fetch) "$CI_CODE/ci/fetch_bits.sh" ;;
-    # 7: what the builder reported: the commit it built from, WNS per design (wns.txt), the timing verdict and the LUTs of c64_basic
+    # 7: what the builder reported: the commit it built from, WNS per design (wns.txt), the timing verdict and the LUTs of c64_kawari
     report)
       e="$(entry)"; d="${CI_BIT_CACHE:?CI_BIT_CACHE}/$e"
       [ -f "$d/DONE" ] || die "no restored entry $d (step fetch)"
-      [ -s "$d/c64_basic.bit" ] || die "$e holds no c64_basic.bit"
+      [ -s "$d/c64_kawari.bit" ] || die "$e holds no c64_kawari.bit"
       say "$e: built from $(cat "$d/from" 2>/dev/null || echo ?)"
       [ ! -f "$d/wns.txt" ] || sed 's/^/    WNS (ns) /' "$d/wns.txt"
       # awk, not grep | head: a report without such a line is no failure (MultiCore run 45476822869: grep's exit 1 ended the step under pipefail)
-      for f in "$d"/c64_basic.timing.rpt "$d"/c64_basic.utilization.rpt; do
+      for f in "$d"/c64_kawari.timing.rpt "$d"/c64_kawari.utilization.rpt; do
         [ -f "$f" ] || continue
         awk -v n="${f##*/}" '/All user specified timing constraints are met|Timing constraints are not met/ { print "    " n ": " $0 }
                               /^\| Slice LUTs/ && !l { gsub(/[ ]+/, " "); print "    " n ": " $0; l = 1 }' "$f"
@@ -68,20 +68,20 @@ bits:c64_basic)
     *) die "the bitstream lane has no step $step" ;;
   esac ;;
 
-core:trx64u)
-  T="$ROOT/software/trx64u"; out="$HANDOFF/core-trx64u"; d="$HANDOFF/deliver-trx64u"
+core:trx64uk)
+  T="$ROOT/software/trx64uk"; out="$HANDOFF/core-trx64uk"; d="$HANDOFF/deliver-trx64uk"
   mkdir -p "$out"
   case "$step" in
     # 3: what this push changed for the core against the dispatcher's base: the gateware (the pathspecs of gateware_key in ci/lib.sh; the key hashes
-    # blob ids, so "yes" here means a new key), its TOML A, the app (software/trx64u)
+    # blob ids, so "yes" here means a new key), its TOML A, the app (software/trx64uk)
     changed)
       [ -f "$HANDOFF/plan.json" ] || die "no plan.json from the dispatcher"
       base="$(python3 -I -c 'import json,sys; print((json.load(open(sys.argv[1])).get("base") or {}).get("commit") or "")' "$HANDOFF/plan.json")"
       gw=unknown ta=unknown ap=unknown
       if [ -n "$base" ] && git -C "$ROOT" cat-file -e "$base^{commit}" 2>/dev/null; then
         gw="$(differs "$base" "${GATEWARE_SPECS[@]}")"
-        ta="$(differs "$base" software/trx64u/gateware/c64_basic.toml)"
-        ap="$(differs "$base" software/trx64u)"
+        ta="$(differs "$base" software/trx64uk/gateware/c64_kawari.toml)"
+        ap="$(differs "$base" software/trx64uk)"
       fi
       printf '%s\n' "gateware=$gw" "toml_a=$ta" "app=$ap" > "$out/changed"
       say "the gateware: $gw, its TOML A: $ta, the app: $ap (base ${base:-none})" ;;
@@ -91,45 +91,45 @@ core:trx64u)
       sh "$T/build.sh" ;;
     # 11 (with 5 and 7): the app linked from the SDK with the TOML A and B, the symbol check, the .cor with this commit's bitstream, its ops and heap checks
     package)
-      e="$(entry)"; bit="${CI_BIT_CACHE:?CI_BIT_CACHE}/$e/c64_basic.bit"
-      [ -s "$bit" ] || die "no $e/c64_basic.bit among the restored bitstreams (the lane bits:c64_basic)"
+      e="$(entry)"; bit="${CI_BIT_CACHE:?CI_BIT_CACHE}/$e/c64_kawari.bit"
+      [ -s "$bit" ] || die "no $e/c64_kawari.bit among the restored bitstreams (the lane bits:c64_kawari)"
       ver="$(cor_version)"
-      say "$e/c64_basic.bit, version $ver"
-      sh "$T/pack_cor.sh" --no-build --bit "$bit" --bit-commit "$(git -C "$ROOT" rev-parse --short=8 HEAD)" --version "$ver" --out "$out/cor/trx64u.cor" ;;
+      say "$e/c64_kawari.bit, version $ver"
+      sh "$T/pack_cor.sh" --no-build --bit "$bit" --bit-commit "$(git -C "$ROOT" rev-parse --short=8 HEAD)" --version "$ver" --out "$out/cor/trx64uk.cor" ;;
     # 13: the .cor, the sub-app it carries (U20 D22: the fw- pre-release ships it beside it, checked to be the bytes in the .cor's record 8),
     # the app's ELF (the emulator's symbols) and deliver.json (what ci/prerelease.sh puts into manifest.json)
     deliver)
-      [ -s "$out/cor/trx64u.cor" ] || die "no trx64u.cor (step package)"
+      [ -s "$out/cor/trx64uk.cor" ] || die "no trx64uk.cor (step package)"
       e="$(entry)"
       rm -rf "$d"; mkdir -p "$d"
-      cp "$out/cor/trx64u.cor" "$d/trx64u.cor"
+      cp "$out/cor/trx64uk.cor" "$d/trx64uk.cor"
       cp "$T/build/trex_crt/trex_crt.u2a" "$d/"
-      python3 -I - "$T/tools" "$d" <<'PY' || die "the sub-app is not the one trx64u.cor carries"
+      python3 -I - "$T/tools" "$d" <<'PY' || die "the sub-app is not the one trx64uk.cor carries"
 import os, sys
 sys.path.insert(0, sys.argv[1])
 import emu_ops
 try:
-    _, recs, _ = emu_ops.read_cor(os.path.join(sys.argv[2], "trx64u.cor"))
+    _, recs, _ = emu_ops.read_cor(os.path.join(sys.argv[2], "trx64uk.cor"))
     emu_ops.check_subapps(recs, {n: open(os.path.join(sys.argv[2], n), "rb").read() for n in emu_ops.SUBAPPS})
 except emu_ops.Failed as e:
     sys.exit("deliver: %s" % e)
-print("    " + ", ".join(sorted(emu_ops.SUBAPPS)) + ": the bytes trx64u.cor carries")
+print("    " + ", ".join(sorted(emu_ops.SUBAPPS)) + ": the bytes trx64uk.cor carries")
 PY
-      cp "$T/build/app/app.elf" "$d/trx64u.elf"
+      cp "$T/build/app/app.elf" "$d/trx64uk.elf"
       pin() { sed -n "s/^$1=//p" "$T/sdk.pin"; }
       python3 -I - "$d/deliver.json" "$(git -C "$ROOT" rev-parse HEAD)" "$(cor_version)" "$e" "${BUILDS_TAG_PREFIX}bit-$e" \
-        "$(sha256sum "${CI_BIT_CACHE:?}/$e/c64_basic.bit" | cut -d' ' -f1)" "$(pin sdk_version)" "$(pin source_commit)" "$(pin sdk_release)" "$(pin sdk_tarball_sha256)" <<'PY'
+        "$(sha256sum "${CI_BIT_CACHE:?}/$e/c64_kawari.bit" | cut -d' ' -f1)" "$(pin sdk_version)" "$(pin source_commit)" "$(pin sdk_release)" "$(pin sdk_tarball_sha256)" <<'PY'
 import json, sys
 out, commit, ver, entry, tag, bitsha, sdkv, sdkc, sdkr, sdks = sys.argv[1:]
-json.dump({"commit": commit, "version": ver, "bitstream": {"entry": entry, "release": tag, "c64_basic.bit": bitsha},
+json.dump({"commit": commit, "version": ver, "bitstream": {"entry": entry, "release": tag, "c64_kawari.bit": bitsha},
            "sdk": {"version": sdkv, "commit": sdkc, "release": sdkr, "tarball_sha256": sdks}}, open(out, "w"), indent=2, sort_keys=True)
 PY
-      (cd "$d" && sha256sum trx64u.cor trex_crt.u2a trx64u.elf deliver.json | tee SHA256SUMS) ;;
-    # 12: the .cor in ue2emu with its own app (software/trx64u/tools/emu_ops.py: READY., the ping of the monitor library, the operations and states the
+      (cd "$d" && sha256sum trx64uk.cor trex_crt.u2a trx64uk.elf deliver.json | tee SHA256SUMS) ;;
+    # 12: the .cor in ue2emu with its own app (software/trx64uk/tools/emu_ops.py: READY., the ping of the monitor library, the operations and states the
     # running app registers against base/ops_trx64u.txt, both ways)
     emu)
-      [ -s "$d/trx64u.cor" ] && [ -s "$d/trx64u.elf" ] || die "no trx64u.cor and trx64u.elf (artifact deliver-trx64u)"
-      (cd "$d" && sha256sum -c --quiet SHA256SUMS) || die "the artifact deliver-trx64u does not match its SHA256SUMS"
+      [ -s "$d/trx64uk.cor" ] && [ -s "$d/trx64uk.elf" ] || die "no trx64uk.cor and trx64uk.elf (artifact deliver-trx64uk)"
+      (cd "$d" && sha256sum -c --quiet SHA256SUMS) || die "the artifact deliver-trx64uk does not match its SHA256SUMS"
       emu="$(command -v ue2emu || true)"; [ -n "$emu" ] || die "no ue2emu on PATH (the emulator image)"
       roms="$HANDOFF/emu-roms"
       if [ -n "${CI_EMU_ROMS_CACHE:-}" ] && [ -d "$CI_EMU_ROMS_CACHE" ]; then "$CI_CODE/ci/emu_roms.sh" "$roms" --from "$CI_EMU_ROMS_CACHE"
@@ -138,12 +138,12 @@ PY
         [ -z "${CI_EMU_ROMS_CACHE:-}" ] || cp -R "$roms" "$CI_EMU_ROMS_CACHE"      # the job's cache saves it under the commit's key
       fi
       rm -rf "$HANDOFF/emu"; mkdir -p "$HANDOFF/emu"
-      python3 -I "$T/tools/emu_ops.py" --ue2emu "$emu" --roms "$roms" --cor "$d/trx64u.cor" --app "$d/trx64u.elf" \
+      python3 -I "$T/tools/emu_ops.py" --ue2emu "$emu" --roms "$roms" --cor "$d/trx64uk.cor" --app "$d/trx64uk.elf" \
         --check "$T/base/ops_trx64u.txt" --out "$HANDOFF/emu/ops.txt" ;;     # no --keep: its work directory holds the ROMs, which no artifact may carry
     *) die "the core lane has no step $step" ;;
   esac ;;
 
 tree) die "the tree lane has step 1 only (ci/lint.sh tree)" ;;
-*) die "unknown lane (bits:c64_basic, core:trx64u)" ;;
+*) die "unknown lane (bits:c64_kawari, core:trx64uk)" ;;
 esac
 say "green"

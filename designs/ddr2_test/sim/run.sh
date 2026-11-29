@@ -1,18 +1,18 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Benches of ddr2_lean (designs/c64_basic/ddr2_lean.v) in iverilog, one process at a time, niced:
+# Benches of ddr2_lean (designs/c64_kawari/ddr2_lean.v) in iverilog, one process at a time, niced:
 #
 #   sh designs/ddr2_test/sim/run.sh cal       init and calibration at five board delays, light traffic
 #   sh designs/ddr2_test/sim/run.sh traffic   100k random read/write/mask commands against a reference memory
 #   sh designs/ddr2_test/sim/run.sh refresh   refresh every 0.53 us under back-to-back load
 #   sh designs/ddr2_test/sim/run.sh arb       the real mig_arb with all its clients, mixed load
 #   sh designs/ddr2_test/sim/run.sh test      the ddr2_test design: cal_seq, tester and JTAG register map
-#   sh designs/ddr2_test/sim/run.sh ctrl      ddr2_ctrl, the block c64_basic instantiates: calibration result word, 600 words
+#   sh designs/ddr2_test/sim/run.sh ctrl      ddr2_ctrl, the block c64_kawari instantiates: calibration result word, 600 words
 #                                             written and read back; and with no DRAM on the pins: calibration fails, never ready
 #   sh designs/ddr2_test/sim/run.sh equiv     cal_seq against the frozen board version cal_seq_ref, 240 random calibrations
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
-D=$here/../../c64_basic
+D=$here/../../c64_kawari
 T=$here/..
 out=$here/build
 mkdir -p "$out"

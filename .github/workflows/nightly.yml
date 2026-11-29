@@ -51,8 +51,8 @@ jobs:
         with:
           path: ${{ env.CI_TEMP }}/ci-cache
           # the matrix's key family: the nightly and the on-demand runs share their PASS markers
-          key: ci-cache-sims-c64_basic-${{ github.sha }}
+          key: ci-cache-sims-c64_kawari-${{ github.sha }}
           restore-keys: |
-            ci-cache-sims-c64_basic-
+            ci-cache-sims-c64_kawari-
       - name: Benches
         run: ci/sims.sh -t 2

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Debug access to a running TRX64 design over the USB-Blaster (JTAG USER1).
 
-    tools/trxdbg.sh regs                 status registers of c64_basic
+    tools/trxdbg.sh regs                 status registers of c64_kawari
     tools/trxdbg.sh peek 0400 [len]      read C64 RAM
     tools/trxdbg.sh poke 0400 01 02 ..   write C64 RAM
     tools/trxdbg.sh screen               the 40x25 text screen at $0400 as text
@@ -470,7 +470,7 @@ def ddr2_report(d, quiet=False):
     ident = d.read(REG_BASE + 0x50)
     if ident != DDR2_CAL_ID:
         print(f"ID 0x{ident:08X} at 0x{REG_BASE + 0x50:06X}: no DDR2 calibration block "
-              f"(a bitstream with the MIG, or not c64_basic); expected 0x{DDR2_CAL_ID:08X}")
+              f"(a bitstream with the MIG, or not c64_kawari); expected 0x{DDR2_CAL_ID:08X}")
         return 1
     c0, c1 = d.read(REG_BASE + 0x51), d.read(REG_BASE + 0x52)
     init, done, ok, up = (c0 >> 28) & 1, (c0 >> 29) & 1, (c0 >> 30) & 1, (c0 >> 31) & 1

@@ -4,7 +4,7 @@
 
     tests/t62_board.py [HOST] [--package VER]
 
-  --package VER  load the bitstream (tools/load.sh c64_basic VER) and boot that package's ultimate.app
+  --package VER  load the bitstream (tools/load.sh c64_kawari VER) and boot that package's ultimate.app
                  (tools/trxdbg.sh boot staged), then wait for REST. Needs the USB-Blaster.
 
 Checks (the machine is left at READY; no setting is changed except Speaker Enable -> Disabled, which is what
@@ -62,7 +62,7 @@ def wait_rest(seconds=120):
 
 
 if args.package:
-    subprocess.run([os.path.join(ROOT, "tools/load.sh"), "c64_basic", args.package], check=True)
+    subprocess.run([os.path.join(ROOT, "tools/load.sh"), "c64_kawari", args.package], check=True)
     pkg = "/tmp/t62_pkg"
     os.makedirs(pkg, exist_ok=True)
     print("fetch ultimate.app of the package into", pkg, "and run: tools/trxdbg.sh boot staged <ultimate.app> (done by the caller)")

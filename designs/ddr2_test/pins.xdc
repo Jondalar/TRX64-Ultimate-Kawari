@@ -1,4 +1,4 @@
-# ddr2_test pins: the DDR2 balls, standards and pad false paths are designs/c64_basic/ddr2_pins.xdc (shared with c64_basic).
+# ddr2_test pins: the DDR2 balls, standards and pad false paths are designs/c64_kawari/ddr2_pins.xdc (shared with c64_kawari).
 
 # the rest
 set_property PACKAGE_PIN B17 [get_ports RMII_REFCLK]

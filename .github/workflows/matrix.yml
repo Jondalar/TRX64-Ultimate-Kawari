@@ -2,8 +2,8 @@ name: Matrix
 run-name: "matrix @${{ github.event.pull_request.head.sha || github.sha }}"
 
 # U20 B (MultiCore T239.5 D8-D10, copied in their form): the pipeline as a matrix. The lanes from top to bottom: the tree checks and the dispatcher of every
-# push (tree), the bitstream (bits:c64_basic: the entry c64u-<key>, every designs/*/build.tcl, built by the builder), the core (core:trx64u: our
-# libraries linked with MultiCore's SDK into trx64u.cor). The thirteen steps from left to right (1 lint, 2 unit tests, 3 what has changed, 4 comparison,
+# push (tree), the bitstream (bits:c64_kawari: the entry c64uk-<key>, every designs/*/build.tcl, built by the builder), the core (core:trx64uk: our
+# libraries linked with MultiCore's SDK into trx64uk.cor). The thirteen steps from left to right (1 lint, 2 unit tests, 3 what has changed, 4 comparison,
 # 5 what must be in it, 6 build, 7 complete and fits, 8-10 tests, 11 package, 12 emulator tests, 13 deliver); a lane leaves a step empty when it does
 # not have it (ci/lane.sh names which). No SDK lane (we take MultiCore's SDK by its pin, sdk.pin sdk_release, D11), no host lane, no DFX lanes.
 # ci/dispatch.py decides what this push has to do; ci/lane.sh runs one step of one lane. Called by pipeline.yml, whose runs the builder serves.
@@ -91,7 +91,7 @@ jobs:
     steps:
       - run: echo "approved; the builder builds the missing keys of this commit"
 
-  # 1 Lint, one leg per lane (MultiCore T239.5 D7): tree, bits:c64_basic, core:trx64u (ci/lint.sh <group>)
+  # 1 Lint, one leg per lane (MultiCore T239.5 D7): tree, bits:c64_kawari, core:trx64uk (ci/lint.sh <group>)
   lint:
     name: "1 Lint (${{ matrix.group }})"
     needs: dispatch
@@ -120,10 +120,10 @@ jobs:
           echo "CI_TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
           echo "CI_WS=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
       - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684   # v4.2.3
-        if: ${{ matrix.group == 'core:trx64u' }}
+        if: ${{ matrix.group == 'core:trx64uk' }}
         with:
-          path: software/trx64u/.sdk/release
-          key: sdk-release-${{ hashFiles('software/trx64u/sdk.pin') }}
+          path: software/trx64uk/.sdk/release
+          key: sdk-release-${{ hashFiles('software/trx64uk/sdk.pin') }}
       - name: Lint
         run: ci/lint.sh "$GROUP"
 
@@ -273,15 +273,15 @@ jobs:
           mkdir -p "$RUNNER_TEMP/handoff" "$RUNNER_TEMP/bit"
       - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684   # v4.2.3
         with:
-          path: software/trx64u/.sdk/release
-          key: sdk-release-${{ hashFiles('software/trx64u/sdk.pin') }}
+          path: software/trx64uk/.sdk/release
+          key: sdk-release-${{ hashFiles('software/trx64uk/sdk.pin') }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4.3.0
         with:
           name: plan
           path: ${{ env.CI_TEMP }}/handoff
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4.3.0
         with:
-          name: bits-c64_basic
+          name: bits-c64_kawari
           path: ${{ env.CI_TEMP }}/bit
       - name: 3 What has changed
         run: ci/lane.sh "$LANE" changed
@@ -298,7 +298,7 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-  # 12 Emulator tests: the core's .cor in ue2emu with its own app (software/trx64u/tools/emu_ops.py: READY., the monitor's ping, the operations and
+  # 12 Emulator tests: the core's .cor in ue2emu with its own app (software/trx64uk/tools/emu_ops.py: READY., the monitor's ping, the operations and
   # states the running app registers against base/ops_trx64u.txt, both ways)
   emu:
     name: "12 Emulator tests: ${{ matrix.core }} with its own app"

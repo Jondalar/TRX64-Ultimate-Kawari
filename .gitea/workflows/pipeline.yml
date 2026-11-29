@@ -12,7 +12,7 @@ on:
 
 # The chain (docs/specs/T31-ci-pipeline.md), each stage its own workflow file that
 # also runs alone:
-#   lint -> bitstream 50t -> package -> cor (trx64u.cor), and sims behind the package
+#   lint -> bitstream 50t -> package -> cor (trx64uk.cor), and sims behind the package
 #   (bitstream 100t commented out 2026-10-16, see bit-ue2 at the end)
 # The Gideon-app line (the firmware submodule, ultimate.app, the .cfw/.ue2 update files, trx64g.cor and
 # the Gitea release that packed them) left this tree with U20 A5 (D13): it lives on the Gitea branch
@@ -56,10 +56,10 @@ jobs:
     needs: package
     uses: ./.gitea/workflows/sims.yml
     secrets: inherit
-  # trx64u.cor (U18) from the package's bitstream and software/trx64u; a branch without software/trx64u prints
+  # trx64uk.cor (U18) from the package's bitstream and software/trx64uk; a branch without software/trx64uk prints
   # "cor SKIPPED" and is green in seconds.
   cor:
-    name: cor (trx64u.cor)
+    name: cor (trx64uk.cor)
     needs: package
     uses: ./.gitea/workflows/cor.yml
     secrets: inherit
