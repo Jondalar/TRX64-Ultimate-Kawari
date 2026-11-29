@@ -5,7 +5,6 @@
 // media_pending and the mount slots. The program loader (relink, pointers, typed keys) is MultiCore's export "cbmprg"; the T64 reader is their
 // coreapp/src/t64.cc cut to what this core uses. Every handler and hook runs with the core lock (svc_io.h: the register and RAM window calls need it).
 #include "c64core.h"
-#include "c64_go.h"
 #include "trx64u_ops.h"
 #include "u64cfg.h"
 #include "trx64u_lib.h"
@@ -206,7 +205,7 @@ static struct {
     char path[FS_PATH_MAX];              // the file the job came from
     char program_path[FS_PATH_MAX];      // the last program started (the Library's [P] mark)
     uint16_t start;
-    bool p00, go;
+    bool p00;
     uint32_t size;
     uint32_t ran_ms, last_ms, ready_at, ready_ms;
     char script[64];                     // J_TYPE: the pieces to type, '|' between them
@@ -327,13 +326,11 @@ static int queue_prg(CoreCtx *c, int kind, const char *path, uint16_t start, cha
     }
     trx64u_load_assoc_cfg(c, path, true);                      // filetype_prg.cc:186-190: the .cfg (or .usr) beside the file goes in before the program runs
     bool p00 = is_p00(path);
-    bool go = kind == J_LOAD && c64_go_available();
-    if (kind == J_LOAD && !go) {
+    if (kind == J_LOAD) {                                     // trx64uk has no debugger to set the CPU's address (K1 D8): the start is typed
         uint32_t skip = p00 ? m.p00_header : 0;
         uint16_t load = (uint16_t)(prgbuf[skip] | (prgbuf[skip + 1] << 8));
         if (load < 0x0400) {
-            snprintf(msg, msglen, "$%04X is in the zero page, stack or KERNAL work area: a typed SYS cannot start it, and this bitstream "
-                     "cannot set the CPU's address", load);
+            snprintf(msg, msglen, "$%04X is in the zero page, stack or KERNAL work area: a typed SYS cannot start it", load);
             return 1;
         }
     }
@@ -343,26 +340,11 @@ static int queue_prg(CoreCtx *c, int kind, const char *path, uint16_t start, cha
     start_job(kind, path);
     g_st.start = start;
     g_st.p00 = p00;
-    g_st.go = go;
     g_st.size = size;
     lib_logf("[c64] %s: reset, %s queued for READY", path, kind == J_RUN ? "run" : (kind == J_PLACE ? "load" : "load and start"));
     return 0;
 }
 
-struct GoPlace {
-    const CbmPrgApi *x;
-    const CbmPrgMachine *m;
-    CbmPrgPlaced *r;
-};
-static int go_place(void *user, char *msg, int msglen)
-{
-    GoPlace *a = (GoPlace *)user;
-    int rc = place(a->x, g_st.size, *a->m, g_st.p00, a->r, msg, msglen);
-    if (!rc) {
-        poke_dma_id();
-    }
-    return rc;
-}
 
 // The service's half, with the machine at READY.
 static int fire(char *msg, int msglen)
@@ -387,20 +369,13 @@ static int fire(char *msg, int msglen)
         lib_logf("[c64] %s: $%04X-$%04X, %s", g_st.name, r.load, (unsigned)(r.end - 1) & 0xFFFF, r.basic ? "RUN" : "SYS");
         return 0;
     }
-    if (g_st.go) {
-        GoPlace pa = { x, &m, &r };
-        if (c64_go(g_st.start, go_place, &pa, msg, msglen)) {
-            return 1;
-        }
-    } else {
-        if (place(x, g_st.size, m, g_st.p00, &r, msg, msglen)) {
-            return 1;
-        }
-        poke_dma_id();
-        r.start = g_st.start;
-        x->type_start(&m, &r);
+    if (place(x, g_st.size, m, g_st.p00, &r, msg, msglen)) {
+        return 1;
     }
-    lib_logf("[c64] %s: $%04X-$%04X, start $%04X (%s)", g_st.name, r.load, (unsigned)(r.end - 1) & 0xFFFF, g_st.start, g_st.go ? "CPU address set" : "SYS typed");
+    poke_dma_id();
+    r.start = g_st.start;
+    x->type_start(&m, &r);
+    lib_logf("[c64] %s: $%04X-$%04X, start $%04X (SYS typed)", g_st.name, r.load, (unsigned)(r.end - 1) & 0xFFFF, g_st.start);
     return 0;
 }
 
@@ -573,7 +548,6 @@ int c64_run_t64(CoreCtx *, const OpArgs &a, OpOut &o)
     }
     start_job(J_RUN, a.s(0));
     g_st.p00 = false;
-    g_st.go = false;
     g_st.size = size;
     return OPE_OK;
 }

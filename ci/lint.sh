@@ -23,7 +23,6 @@
 #  - software/trx64uk (U18): the pinned SDK's reverse lint (rtl_check.py lint-src) on our libraries' sources and uci/; the SDK from SDK_FETCH
 #    (fetch_sdk.sh: --release, the default, MultiCore's release in the builds repository; --download, our Gitea registry, for a pin with sdk_package)
 #  - c64_kawari's TOML A against designs/c64_kawari (the same SDK's rtl_check.py check)
-#  - the monitor socket's gate (U24 T2): software/trx64uk/tests/monsrv/run.sh, a host test against the same SDK's headers
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 cd "$ROOT"
@@ -137,19 +136,13 @@ check "reverse lint (software/trx64uk)" bash -c '
   [ -f "$T/sdk.pin" ] || exit 0
   GITEA_URL="${GITEA_URL:-${GITHUB_SERVER_URL:-}}" sh "$T/fetch_sdk.sh" "${SDK_FETCH:---release}" >/tmp/lint-sdk.log 2>&1 || { cat /tmp/lint-sdk.log; exit 1; }
   S="$T/.sdk/trx64-sdk-$(sed -n "s/^sdk_version=//p" "$T/sdk.pin")"
-  cd "$T" && python3 -I "$S/tools/rtl_check.py" lint-src base ring monitor uci --toml-a gateware/c64_kawari.toml --maps "$S/maps" \
-      --allow trx_sha256.c:0x106aa070u'
+  cd "$T" && python3 -I "$S/tools/rtl_check.py" lint-src base uci --toml-a gateware/c64_kawari.toml --maps "$S/maps"'
 check "rtl_check (c64_kawari's TOML A against the RTL)" bash -c '
   T="$PWD/software/trx64uk"
   [ -f "$T/sdk.pin" ] || exit 0
   sh "$T/build.sh" --check || exit 1
   S="$T/.sdk/trx64-sdk-$(sed -n "s/^sdk_version=//p" "$T/sdk.pin")"
   python3 -I "$S/tools/rtl_check.py" check --design designs/c64_kawari --toml-a software/trx64uk/gateware/c64_kawari.toml --maps "$S/maps"'
-check "the monitor socket's gate (host test, U24 T2)" bash -c '
-  T="$PWD/software/trx64uk"
-  [ -f "$T/sdk.pin" ] || exit 0
-  sh "$T/build.sh" --check || exit 1
-  sh "$T/tests/monsrv/run.sh"'
 fi
 
 if [ ${#fails[@]} -gt 0 ]; then echo "FAILED: ${fails[*]}"; exit 1; fi

@@ -8,7 +8,6 @@
 #include "trx64u_ops.h"
 #include "u64cfg.h"
 #include "c64core.h"
-#include "../ring/ring_still.h"
 #include "libslot.h"
 #include "libslots.h"
 #include <string.h>
@@ -67,12 +66,12 @@ int op_call(const char *name, const OpIn *in, int nin, char *msg, int msglen)
     return rc;
 }
 
-// ---- the exports of the shared libraries and of the ring library -----------------------------------------------------------------------------------
+// ---- the exports of the shared libraries -----------------------------------------------------------------------------------------------------------
 // The slots of the app's link (libslot.h, libslots.h; base 4.0, MultiCore T239.3 D31, D58): the TOML B's [[library]] trx64u needs the libraries that
 // export them, so each slot is there when this file compiles, and its table function answers null on a core without the table. Every export at major 1.
-static const unsigned g_x[X_N] = { LIBSLOT_c64cart, LIBSLOT_cbm1541, LIBSLOT_uci, LIBSLOT_tempdisk, LIBSLOT_cbmprg, LIBSLOT_ringstill };
+static const unsigned g_x[X_N] = { LIBSLOT_c64cart, LIBSLOT_cbm1541, LIBSLOT_uci, LIBSLOT_tempdisk, LIBSLOT_cbmprg };
 static_assert(LIBSLOT_c64cart_MAJOR == 1 && LIBSLOT_cbm1541_MAJOR == 1 && LIBSLOT_uci_MAJOR == 1 && LIBSLOT_tempdisk_MAJOR == 1 &&
-                  LIBSLOT_cbmprg_MAJOR == 1 && LIBSLOT_ringstill_MAJOR == RING_STILL_MAJOR && RING_STILL_MAJOR == 1,
+                  LIBSLOT_cbmprg_MAJOR == 1,
               "x_table reads every export at major 1");
 
 const void *x_table(int which, uint32_t off)
@@ -89,62 +88,24 @@ const void *x_table(int which, uint32_t off)
 }
 
 // ---- the core hooks (core_hooks.h, the export "corehooks") ----------------------------------------------------------------------------------------
-// start: the command interface with this machine's side (uci.start, which does nothing when the bitstream lacks it) and the ring library's engine
-// ("ring.init", idempotent; no ring library: nothing; "ring.start" is the log's start, not this). A failure of the ring is the answer: the base logs
-// it and tells the person.
+// start: the command interface with this machine's side (uci.start, which does nothing when the bitstream lacks it).
 static int hook_start(char *msg, int msglen)
 {
     const UciApi *u = X_GET(X_UCI, UciApi, start);
     if (u) {
         u->start(trx64u_uci_hooks());
     }
-    char m[OP_MSG_MAX];
-    int rc = op_call("ring.init", 0, 0, m, sizeof(m));
-    if (rc != OPE_OK && rc != OPE_NOT_FOUND) {
-        snprintf(msg, msglen, "Timewarp ring: %s", m);
-        return 1;
-    }
+    (void)msg;
+    (void)msglen;
     return 0;
 }
 
-// menu_closed: what the debugger held is given back, then the ring lands its pending frame and lets the machine go on (core_hooks.h: the menu task, the
-// machine still stopped, no core lock; the monitor's when_frozen poll and an executor operation may run meanwhile). The hook keeps no state of its own; the
-// two operations guard what they share with their own tasks. A library that is not loaded has no operation: OPE_NOT_FOUND is no failure.
-static void hook_menu_closed(void)
-{
-    static const char *const ops[2] = { "monitor.release", "ring.unfreeze" };
-    char m[OP_MSG_MAX];
-    for (int i = 0; i < 2; i++) {
-        int rc = op_call(ops[i], 0, 0, m, sizeof(m));
-        if (rc != OPE_OK && rc != OPE_NOT_FOUND) {
-            lib_logf("[trx64u] %s: %s", ops[i], m);
-        }
-    }
-}
-
-// menu_video: the base's Timewarp page (layout "timeline") came up (1) or went (0); the menu task, no core lock. The base (SDK 0.4.3 and later) calls it for no
-// other screen: only screens.cc's timeline turns ui_live_key on (0.4.6: screens.cc:1437-1446). The picture under the page is the ring library's (U18 T-3, MultiCore T256 D11): its
-// export "ringstill" (ring/ring_still.h) takes the page's coming, with the palette the person set for the bar it paints, and its going; it paints the
-// frame of each scrub position itself. Without the ring library the page keeps the base's still, its capture of the menu's stop. c64_kawari shows no
-// picture of a halted machine by itself: vic_scaler.v shows black while the whole machine is halted (top.v: .blank(c64_halted)). The still's colours are
-// the person's once the base has the source (u64cfg.cc u64cfg_still_palette, tried here too).
-static void hook_menu_video(int behind)
-{
-    u64cfg_still_palette();
-    const RingStill *s = X_GET(X_RINGSTILL, RingStill, page);
-    lib_logf("[trx64u] menu_video(%d)%s", behind, s ? "" : ": no ring library, the page keeps the base's still");
-    if (s) {
-        uint8_t rgb[16][3];
-        u64cfg_palette(0, 0, rgb);
-        s->page(behind, rgb);
-    }
-}
-
 // init, release, media_flush, media_pending and the mount slots: the C64 descriptor's (c64core.cc, from MultiCore's c64.cc, whose descriptor had no
-// warm_reset and no cold_start). base_setting_changed is null: the core follows none of the base's settings. It names no "kbd_joystick" cap, so the base
+// warm_reset and no cold_start). menu_closed and menu_video are null (core_hooks.h allows it: the base resumes the machine itself, and menu_video
+// served only the Timewarp page, which trx64uk does not have, K1 D7). base_setting_changed is null: the core follows none of the base's settings. It names no "kbd_joystick" cap, so the base
 // has no "Joystick Input" for it, and the bitstream has no paddle swap register (designs/c64_kawari/ultimate_sys.vhd decodes no 0x1A in the C64 I/O page).
 static const CoreHooks core_hooks = { sizeof(CoreHooks), c64_hook_init, c64_hook_release, 0, 0, c64_hook_media_flush, c64_hook_media_pending, hook_start,
-                                      hook_menu_closed, 0, c64_hook_slot_spec, c64_hook_slot_mount, c64_hook_slot_eject, hook_menu_video };
+                                      0, 0, c64_hook_slot_spec, c64_hook_slot_mount, c64_hook_slot_eject, 0 };
 
 // The library's named exports (LibRecord::export_list); the TOML B's `exports` of [[library]] trx64u lists the same names and majors, and the base
 // refuses the start when trx64u_register does not return each of them.
@@ -269,8 +230,6 @@ static const LibStateDecl states[] = {
     { "machine.suggest.ram", state_suggest_ram },
     { "machine.suggest.reu", state_suggest_reu },
     { "machine.suggest.cart", state_suggest_cart },
-    { "machine.suggest.tw", state_suggest_tw },
-    { "machine.suggest.ring", state_suggest_ring },
     // u64cfg.cc
     { "u64.palette", state_palette },
     { "u64.palettes", state_palettes },

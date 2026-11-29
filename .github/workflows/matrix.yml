@@ -298,14 +298,14 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-  # 12 Emulator tests: the core's .cor in ue2emu with its own app (software/trx64uk/tools/emu_ops.py: READY., the monitor's ping, the operations and
-  # states the running app registers against base/ops_trx64u.txt, both ways)
+  # 12 Emulator tests: the core's .cor in ue2emu with its own app (software/trx64uk/tools/emu_ops.py: READY., the operations and states the
+  # running app registers against base/ops_trx64u.txt, both ways)
   emu:
     name: "12 Emulator tests: ${{ matrix.core }} with its own app"
     needs: [dispatch, core]
     if: ${{ !cancelled() && needs.dispatch.result == 'success' && needs.core.result == 'success' }}
     runs-on: ubuntu-latest
-    # MultiCore's emu image with ue2emu's `net` feature (T261 D8; libslirp 4.9.7 from source): emu_ops.py reads REST and the monitor over --net user
+    # MultiCore's emu image with ue2emu's `net` feature (T261 D8; libslirp 4.9.7 from source): emu_ops.py reads REST over --net user
     container:
       image: ghcr.io/jondalar/trx64u-emu@sha256:ba18a018b776cb3c96b9a7e62656fe7c2c190bf6b71bf36700c8615277da7984
     timeout-minutes: 30

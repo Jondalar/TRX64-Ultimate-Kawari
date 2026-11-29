@@ -26,25 +26,23 @@ The run, in a work directory made for it (--work: a new or empty directory, else
    folder (copied into the work directory). The SD card: an empty FAT volume, built by a first short ue2emu run with --usb-dir
    (ue2emu builds a volume from a directory only for a stick; --sd takes an image).
  - ue2emu headless at full speed, the hand-over page naming /Usb0/cores/<id>.cor: the application reads records 6, 7 and 8 from
-   there. The control port (docs/specs/S08) and the forwards of the guest's TCP 80 (REST) and 4312 (the monitor library's TRX64
-   runtime server) are on free ports of 127.0.0.1.
+   there. The control port (docs/specs/S08) and the forward of the guest's TCP 80 (REST) are on free ports of 127.0.0.1.
  - It waits for READY. from the C64 the application started (wait_ready: ue2emu's C64 shows READY. before the core's start) and
    prints the screen with the times of the steps; exports the list (when the service asks for a token, as it does when the core
-   folder exists, POST /v1/ui/grant gets one); sends a JSON-RPC ping over WebSocket to TCP 4312 and prints the answer; ends ue2emu
+   folder exists, POST /v1/ui/grant gets one); ends ue2emu
    (control `quit`, then its process group) and prints the lines of its log that show the start: the image, the hand-over, the
-   core identified, the libraries loaded, the menu's refusals, the files written, the monitor's server, a halt, the time emulated.
+   core identified, the libraries loaded, the menu's refusals, the files written, a halt, the time emulated.
  - It writes the list to --out (else stdout). --check compares the list with the golden as sets of lines (blank and # lines of the
    golden left out, as descrec.py's load_ops does).
 Everything but the list goes to stderr. Exit 0: done (and the list equals the golden); 1: the list differs from the golden; 2: no
-list or no ping answer (the reason, and the end of ue2emu's log).
+list (the reason, and the end of ue2emu's log).
 Defaults: --ue2emu $UE2EMU, else ~/Development/u64-emulator/target/release/ue2emu; --roms $UE2EMU_ROMS, else
-~/Development/u64-emulator/firmware/1541ultimate/roms; --timeout 300, the seconds from ue2emu's start to the ping's answer (ue2emu
+~/Development/u64-emulator/firmware/1541ultimate/roms; --timeout 300, the seconds from ue2emu's start to the exported list (ue2emu
 gets --max-seconds of that plus 60, so it ends by itself when this script cannot end it).
 The module is also the .cor reader of ci/lane.sh (step deliver) and tools/release_trx64uk.sh: read_cor, and for the sub-apps the fw-
 pre-release ships beside the .cor (U20 D22) cor_files and check_subapps.
 """
 import argparse
-import base64
 import hashlib
 import http.client
 import json
@@ -488,106 +486,6 @@ def export(rest):
     return lines, len(ops), len(states)
 
 
-# ---- TCP 4312 -------------------------------------------------------------------------------------------------------------------------
-def ws_send(sock, opcode, payload):
-    mask = os.urandom(4)
-    n = len(payload)
-    head = bytes([0x80 | opcode])
-    if n < 126:
-        head += bytes([0x80 | n])
-    elif n < 65536:
-        head += bytes([0x80 | 126]) + struct.pack(">H", n)
-    else:
-        head += bytes([0x80 | 127]) + struct.pack(">Q", n)
-    sock.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
-
-
-def ws_read(f, n):
-    b = f.read(n)
-    if len(b) != n:
-        raise EOFError("closed after %d of %d bytes" % (len(b), n))
-    return b
-
-
-def ws_message(f, sock):
-    """The next text or binary message; a ping is answered, a close ends it."""
-    parts = []
-    while True:
-        b0, b1 = ws_read(f, 2)
-        n = b1 & 0x7F
-        if n == 126:
-            n = struct.unpack(">H", ws_read(f, 2))[0]
-        elif n == 127:
-            n = struct.unpack(">Q", ws_read(f, 8))[0]
-        mask = ws_read(f, 4) if b1 & 0x80 else None
-        data = ws_read(f, n)
-        if mask:
-            data = bytes(c ^ mask[i % 4] for i, c in enumerate(data))
-        op = b0 & 0x0F
-        if op == 9:
-            ws_send(sock, 10, data)
-        elif op == 8:
-            raise EOFError("the server closed the socket (%s)" % (struct.unpack(">H", data[:2])[0] if len(data) >= 2 else "no code"))
-        elif op != 10:
-            parts.append(data)
-            if b0 & 0x80:
-                return b"".join(parts)
-
-
-def rpc_once(port, method):
-    """One JSON-RPC 2.0 call over the WebSocket of TCP 4312; the answer to it, as text."""
-    sock = socket.create_connection(("127.0.0.1", port), timeout=20)
-    try:
-        f = sock.makefile("rb")
-        key = base64.b64encode(os.urandom(16)).decode()
-        sock.sendall(("GET /?av=0 HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\n"
-                      "Sec-WebSocket-Version: 13\r\n\r\n" % (port, key)).encode())
-        head = []
-        while True:
-            line = f.readline()
-            if not line:
-                raise EOFError("closed during the handshake")
-            if line in (b"\r\n", b"\n"):
-                break
-            head.append(line.decode("latin-1").strip())
-        want = base64.b64encode(hashlib.sha1((key + WS_GUID).encode()).digest()).decode()
-        accept = [h.split(":", 1)[1].strip() for h in head[1:] if h.lower().startswith("sec-websocket-accept:")]
-        if not head or " 101 " not in head[0] + " " or accept != [want]:
-            raise EOFError("no WebSocket upgrade: %s" % " / ".join(head))
-        ws_send(sock, 1, json.dumps({"jsonrpc": "2.0", "id": 1, "method": method}).encode())
-        while True:
-            text = ws_message(f, sock).decode("utf-8", "replace")
-            try:
-                if json.loads(text).get("id") == 1:
-                    break
-            except ValueError:
-                continue
-        try:
-            ws_send(sock, 8, struct.pack(">H", 1000))
-        except OSError:
-            pass
-        return text
-    finally:
-        sock.close()
-
-
-def ping(port, deadline):
-    """The answer to ping. No server yet, no upgrade, or the server's busy refusal (an id-null error, then close 1013) are tried
-    again until the deadline; an error answer to the ping itself is not."""
-    last = None
-    while True:
-        try:
-            text = rpc_once(port, "ping")
-            if "result" not in json.loads(text):
-                raise Failed("TCP 4312 (127.0.0.1:%d) answered ping with: %s" % (port, text))
-            return text
-        except (OSError, EOFError, ValueError) as e:
-            last = str(e)
-        if time.time() > deadline:
-            raise Failed("TCP 4312 (127.0.0.1:%d) gave no ping result; last: %s" % (port, last))
-        time.sleep(1)
-
-
 # ---- the run --------------------------------------------------------------------------------------------------------------------------
 def run(args, work, state):
     """The run; `state` gets the log, the process and the control connection as they come, for finish() whatever happens."""
@@ -612,14 +510,14 @@ def run(args, work, state):
     base = [args.ue2emu, "run"] + BOARD + ["--firmware", image, "--roms", roms, "--c64-roms", roms]
     sd = make_sd(base, work)
 
-    ctl_port, rest_port, mon_port = free_ports(3)
+    ctl_port, rest_port = free_ports(2)
     cmd = base + ["--flash", os.path.join(work, "flash.bin"), "--usb-dir", stick, "--usb-dir-work", os.path.join(work, "usbwork"),
                   "--sd", sd, "--headless", "--speed", "max", "--control", "127.0.0.1:%d" % ctl_port, "--net", "user",
-                  "--hostfwd", "tcp:127.0.0.1:%d:80,tcp:127.0.0.1:%d:4312" % (rest_port, mon_port),
+                  "--hostfwd", "tcp:127.0.0.1:%d:80" % rest_port,
                   "--handover", "path=/Usb0/cores/%s.cor,core=%s,id=%s,version=%s" % (cid, name, cid, version),
                   "--max-seconds", str(args.timeout + 60)]
     say("ue2emu:", shlex.join(cmd))
-    say("ports: control 127.0.0.1:%d, REST 127.0.0.1:%d -> 80, monitor 127.0.0.1:%d -> 4312" % (ctl_port, rest_port, mon_port))
+    say("ports: control 127.0.0.1:%d, REST 127.0.0.1:%d -> 80" % (ctl_port, rest_port))
     log = os.path.join(work, "emu.log")
     state["log"] = log
     with open(log, "w") as f:
@@ -629,8 +527,7 @@ def run(args, work, state):
     state["ctl"] = ctl = Control(ctl_port, deadline, proc)
     wait_ready(ctl, proc, Log(log), name, t0, deadline)
     state["lines"], state["ops"], state["states"] = export(Rest(rest_port, deadline))
-    answer = ping(mon_port, deadline)
-    say("ping (TCP 4312 at 127.0.0.1:%d), %.1f s after ue2emu's start: %s" % (mon_port, time.time() - t0, answer))
+    say("the list, %.1f s after ue2emu's start" % (time.time() - t0))
 
 
 def finish(state):
@@ -662,7 +559,7 @@ def check(lines, golden):
 
 
 def main():
-    p = argparse.ArgumentParser(description="The operations and states trx64u's application registers, read from it in ue2emu.")
+    p = argparse.ArgumentParser(description="The operations and states trx64uk's application registers, read from it in ue2emu.")
     p.add_argument("--cor", required=True, help="the bundle, e.g. software/trx64uk/build/cor/trx64uk.cor")
     p.add_argument("--app", required=True, help="its app: build/app/app.elf (with symbols) or app.bin")
     p.add_argument("--ue2emu", default=UE2EMU, help="the emulator (default %(default)s)")
@@ -670,7 +567,7 @@ def main():
     p.add_argument("--work", help="a new or empty directory for the run (default: a temporary one)")
     p.add_argument("--out", help="the list (default: stdout)")
     p.add_argument("--check", metavar="GOLDEN", help="compare the list with this one (e.g. software/trx64uk/base/ops_trx64u.txt)")
-    p.add_argument("--timeout", type=int, default=300, help="seconds from ue2emu's start to the ping's answer (default %(default)s)")
+    p.add_argument("--timeout", type=int, default=300, help="seconds from ue2emu's start to the exported list (default %(default)s)")
     p.add_argument("--keep", action="store_true", help="keep the work directory")
     args = p.parse_args()
     for path, what in ((args.cor, "--cor"), (args.app, "--app"), (args.ue2emu, "--ue2emu")):

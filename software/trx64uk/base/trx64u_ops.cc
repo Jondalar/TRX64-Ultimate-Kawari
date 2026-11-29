@@ -1068,8 +1068,6 @@ int op_save_cart(CoreCtx *, const OpArgs &a, OpOut &o)
 const char *state_suggest_ram(CoreCtx *) { return "c64ram"; }
 const char *state_suggest_reu(CoreCtx *) { return "reu"; }
 const char *state_suggest_cart(CoreCtx *) { return "cartridge"; }
-const char *state_suggest_tw(CoreCtx *) { return "timewarp"; }
-const char *state_suggest_ring(CoreCtx *) { return "ring"; }
 
 // ---- states ----------------------------------------------------------------------------------------------------------------------------------------
 // the rows of the REU (size, preload) are listed while the expansion is not Disabled

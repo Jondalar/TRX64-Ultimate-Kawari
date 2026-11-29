@@ -1,5 +1,7 @@
 # The boundary of trx64u's libraries: what the moving code takes from outside the SDK (U18, MultiCore T239.3 P1)
 
+> History (TRX64 Ultimate U18): measured on trx64u. The ring and monitor libraries it names are not in trx64uk (K1 D7, D8).
+
 Measured 2026-11-22 on MultiCore commit `3b8e2955` (the SDK 0.1.0 source): the core application built from that
 commit in `u64-build-env` (`tools/build_coreapp.sh`'s steps, `make -k`), then `riscv64-elf-nm` over the objects of the
 files that move (`tools/boundary.py`). A symbol is listed when one of the moving objects uses it and no moving object

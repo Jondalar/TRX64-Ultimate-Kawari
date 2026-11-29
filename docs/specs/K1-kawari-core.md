@@ -138,3 +138,13 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   (`menu.pad_map_port`). Taken over from TRX64-Ultimate `u24-c64re` (TRX64U-FW's fixes, paths renamed): 2809c14 (the task's label
   "Map buttons, port 2"), 0bc824b (SDK `sdk-0.6.2-64bc8486`: `GET /v1/info` is JSON again), cda910a (the monitor's heap peak 50244),
   8438e6f (`ops_trx64u.txt`: the base's `picture.apply` 0-10 and `analog.apply` 0-3).
+- 2026-11-29: run 46302862292 (bd607aa) green end to end; `trx64uk.cor` pre-released as `uk-main-bd607aac`. Baseline of the bitstream
+  (`c64uk-1b38e084096dda68`, still trx64u's gateware): 28,538 LUT (87.5 %), 64 of 75 block RAM tiles, 34 DSP, WNS +0.232 ns; `trx_engine`
+  1,435 LUT / 4 RAMB36, `trx_dbg` 765 LUT / 2 RAMB36 / 2 DSP, `drv_dbg` 48 LUT.
+- 2026-11-29: K1.3, the application's part of D7/D8: the libraries `ring` and `monitor` and the folders `ring/`, `monitor/`, `trxmon/`,
+  `fwabi/`, `tests/monsrv/` removed; `c64_go` removed (the start is typed; a program below $0400 is refused); the menu's Timewarp and Monitor
+  pages, their keys and tasks, the Recording group (Save frame, Save the ring), Save .C64RE dump, Load state / Load ring (.c64re, .c64rering,
+  .trxring), the settings Timewarp Ring and Instruction Trace; their operations and states in `ops_trx64u.txt`; the core hooks `menu_closed`
+  and `menu_video` null; the capability `ring`; `pack_cor.sh` (no twfont, no ring/monitor sources), `ci/lint.sh` (lint-src on base and uci, no
+  monitor gate), `tools/emu_ops.py` (no ping on TCP 4312). Local: `ci/lint.sh tree` and `core:trx64uk` pass; pack and emulator in the CI.
+  Left for Q7: the board tests under `tests/` that use TCP 4312 or the JTAG debug path, `tools/c64re_read.py`.

@@ -1,5 +1,5 @@
 // What every file of the trx64u library shares: the base's table (lib_trx64u.cc keeps it), the log, the settings as the base holds them (setting.cc), the
-// groups (g_api->sync, settings, ctx, io, board), the exports of the app's libraries (MultiCore's shared ones, our UCI library, the ring library), and small
+// groups (g_api->sync, settings, ctx, io, board), the exports of the app's libraries (MultiCore's shared ones, our UCI library), and small
 // helpers over them. A group or an export the base does not give (null) makes its helper do nothing and read 0; the code that needs one checks it first.
 // Nothing is read at the registration: the groups and the exports are read at each use (io once the core is handed to the base). The registers are the
 // driver table's (drvtab.h, below), generated from c64_kawari's TOML A.
@@ -151,10 +151,10 @@ static inline void c64_rom_write(uint32_t off, const void *p, uint32_t n)
 // An operation of the registry by name (api->ops->call), its message copied to msg. Returns its OpErr (OPE_NOT_FOUND: no library has it).
 int op_call(const char *name, const OpIn *in, int nin, char *msg, int msglen);
 
-// ---- the exports of the app's libraries (MultiCore's shared ones, our UCI library's "uci": ../uci) and the ring library's "ringstill", major 1, at
+// ---- the exports of the app's libraries (MultiCore's shared ones, our UCI library's "uci": ../uci), major 1, at
 // the slots of the app's link (libslot.h, lib_trx64u.cc). x_table answers the table when its size covers the member at `off` and that member is set;
 // else null. X_GET names the member.
-enum { X_CART, X_DRIVE, X_UCI, X_TEMPDISK, X_PRG, X_RINGSTILL, X_N };   // "c64cart", "cbm1541", "uci", "tempdisk", "cbmprg", "ringstill"
+enum { X_CART, X_DRIVE, X_UCI, X_TEMPDISK, X_PRG, X_N };   // "c64cart", "cbm1541", "uci", "tempdisk", "cbmprg"
 const void *x_table(int which, uint32_t off);
 #define X_GET(which, T, m) ((const T *)x_table((which), (uint32_t)offsetof(T, m)))
 

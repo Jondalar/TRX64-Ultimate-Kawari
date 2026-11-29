@@ -11,7 +11,7 @@
 #    c64_kawari under this app is not; build.sh).
 #  - The app (MultiCore T239.3 D31, P3-3, D58): record 6 is compiled against the TOML B's [sizes], then the SDK's tools/app_build.py links the app in
 #    build/app/ (the driver table and the I/O addresses of the TOML A, the library table and the slot table of the TOML B, the base archive, the
-#    sources that depend on the core, and our libraries' sources: base/ (trx64u), ring/, monitor/ with trxmon/, apps/online/ and uci/, --src; the
+#    sources that depend on the core, and our libraries' sources: base/ (trx64u), apps/online/ and uci/, --src; the
 #    headers setting.cc and twbar.cc include are made in build/app/ first) and the SDK's symbol check (libtab.py symcheck) runs over its objects. The TOML A is
 #    in the app, not in the .cor: the .cor has one record 6, and a TOML A record (version 7) holds nothing but TOML A (api.md 6.14.1), so it cannot
 #    ride with our description (U18 §5).
@@ -23,7 +23,7 @@
 #    packed .cor in ue2emu and compares what the running app registers (REST /v1/ops and /v1/state) with the list, both ways (tools/emu_ops.py --check).
 #    The SDK's link step makes no operation table: app_build.py generates appsizes.h, the driver table, the library table (libtab_table.cc) and io.ld,
 #    and the operations are registered at run time by the code that table names (our libraries' entries among it), so the app's list is measured by
-#    running it. The Gitea stage cor runs only the first check; the GitHub matrix runs the second in its emulator job (ci/lane.sh core:trx64uk emu, U20 B).
+#    running it. The GitHub matrix runs the second in its emulator job (ci/lane.sh core:trx64uk emu, U20 B).
 #   software/trx64uk/pack_cor.sh --bit <c64_kawari.bit> --bit-commit <commit8> --version <v> [--out <file>] [--no-build] [--emu <ue2emu>]
 # --bit is the c64_kawari.bit of a commit: the Gitea CI package <branch>-<commit8> (.../api/packages/TREX/generic/trx64-ultimate/...) or, on
 # GitHub, the builder's release uk-bit-c64uk-<key> that ci/fetch_bits.sh restores (U20 B); --bit-commit names that commit. --no-build packs the sub-app already in build/ (the app is always linked; make redoes only what changed).
@@ -92,15 +92,14 @@ except descrec.DescError as e:
     sys.exit("pack_cor.sh: record 6: %s" % e)
 open(sys.argv[3], "wb").write(blob)
 PY
-# the headers our libraries' sources include that are made, not kept (base/Makefile and ring/Makefile made them until base 4.0): setting.cc's choice lists
-# of menu.toml, twbar.cc's font of the overlay (c64_kawari's ovl_font8.mem). In build/app/, the app's -I.; each is written only when its text changes.
+# the header our library's sources include that is made, not kept (base/Makefile made it until base 4.0): setting.cc's choice lists of menu.toml. In
+# build/app/, the app's -I.; it is written only when its text changes.
 python3 -I "$HERE/base/setlists.py" "$SDK/tools" "$HERE/base/menu.toml" "$A/setlists.h.new"
-python3 -I "$HERE/ring/twfont.py" "$ROOT/designs/c64_kawari/mem/ovl_font8.mem" "$A/twfont.h.new"
-for h in setlists.h twfont.h; do
+for h in setlists.h; do
     if cmp -s "$A/$h.new" "$A/$h"; then rm -f "$A/$h.new"; else mv "$A/$h.new" "$A/$h"; fi
 done
 python3 -I "$SDK/tools/app_build.py" build --sdk "$SDK" --toml-a "$HERE/gateware/c64_kawari.toml" --toml-b "$TB" --out "$A" --record "$A/desc.bin" \
-    --src "$HERE/base" --src "$HERE/ring" --src "$HERE/monitor" --src "$HERE/trxmon" --src "$HERE/apps/online" --src "$HERE/uci"
+    --src "$HERE/base" --src "$HERE/apps/online" --src "$HERE/uci"
 # An object whose source left the link (a library the TOML B no longer names, or names with other sources, as uci since U18's owner split) stays in
 # obj/, and the symbol check reads every object there: one the link did not load (no LOAD line in app.map) goes, with its dependency file.
 for o in "$A"/obj/*.o; do

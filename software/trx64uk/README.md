@@ -1,17 +1,15 @@
-# trx64u: TRX64 Ultimate as a core of the MultiCore app core (U18)
+# trx64uk: the application of the TRX64 Kawari core
 
-The application part of the `trx64u` core: four libraries and the UCI library, linked into trx64u's app with MultiCore's generic app core, and one
-sub-app, built here against the TRX64 SDK (docs/specs/U18-trx64u-app-part-moves-here.md, D1-D5). Base 4.0 (MultiCore T239.3 D57, D58, our P2-5) loads
+The application part of the `trx64uk` core: our library `trx64u`, the online search and the UCI library, linked into the app with MultiCore's generic
+app core, and one sub-app, built here against the TRX64 SDK. It started as TRX64 Ultimate's `trx64u` (its U18,
+docs/specs/U18-trx64u-app-part-moves-here.md); trx64uk has no ring, monitor, trxmon or fwabi (K1 D7, D8, docs/specs/K1-kawari-core.md), and the
+history paragraphs below that still name them describe trx64u. Base 4.0 (MultiCore T239.3 D57, D58, our P2-5) loads
 no library file: every library is a `[[library]]` of `app/toml_b.toml`, with its entry (`register`) and its exports.
 
 | Folder | Library | Holds |
 |---|---|---|
 | `base/` | `trx64u`, the base | the menu (`menu.toml`), its operations (`trx64u_ops`), the C64U settings (`u64cfg`), the core hooks (export `corehooks`) |
-| `ring/` | `ring` | the Timewarp ring, its files (`.c64re`, `.c64rering`, `.trxring`) and its operations; the picture under the Timewarp page, the frame and the bar (`twstill.cc`, `twbar.cc`) |
 | `uci/` | `uci`, linked into the app | the Ultimate Command Interface ($DF1C): DOS targets 1 and 2, NETWORK 3, CONTROL 4, the slot registers and the export `uci`; MultiCore's `uci.cc`, `uci_slot.cc`, `uci_exports.cc` and headers as `trxuci*` (PROVENANCE in each), ours since the owner split (U18 §5); the command interface server and its NETWORK target from SDK 0.4.6's hand-over (`command_intf.cc`, `network_target.cc`, T239.3 D48), its registers from the TOML A's block `cmd_if`, and six firmware headers the SDK no longer ships |
-| `monitor/` | `monitor`, needs `ring` | the monitor, its RPC server on TCP 4312, the debug block's hold (acquire, release: base 4.0 has no trx table); the engine is trxmon, `trxmon/` |
-| `trxmon/` | part of `monitor` | trxmon, the monitor's engine (mon, mach, trxmon_ring, trace, trxmon_rpc, trxmon_ui, ...: three files renamed for the app's link, whose objects are named by stem) and `trx_lens.*`: moved from the firmware fork `TREX/1541ultimate` at 0103c585 (U20 A2; `apps/trxmon/src` without `main.c`, `libc_min.c` and `trxsvc.h`, `software/io/c64/trx_lens.*`), Alex's own code; the only copy this tree builds, no longer one source with the firmware's (each file names its origin) |
-| `fwabi/` | - | the firmware's application ABI (major 2: `app_api.h`, `u2p_app.h`, `u2p_app_api.h`), which trxmon, `monitor/monitor.cc` and `ring/ring_api.cc` read: moved from the fork at 0103c585 (U20 A2; `software/app_loader/app_api.h`, `software/appsdk/include/`), Alex's own code |
 | `gateware/` | - | `c64_kawari.toml`: the TOML A of the bitstream (record version 7), the registers as the app's I/O bus sees them |
 | `app/` | - | `toml_b.toml`: the TOML B of trx64u's app, the libraries it is linked with: the SDK's shared ones, `uci/` and our four (MultiCore T239.3 D31, D58) |
 | `apps/trex_crt/` | sub-app `trex_crt` | TREX CRT, the cartridge tools (Dump, Inspect, Flash; Write to Cartridge on `.crt`), loaded on demand (D5); the C64's bus and the port through `api->root`'s io group and the driver table (base 4.0) |
@@ -67,11 +65,9 @@ reSID8, their settings and the socket detection.
 
 The registers (MultiCore T239.3 P1-7, 2026-11-24): `gateware/c64_kawari.toml` is c64_kawari's TOML A, written from what the
 RTL of `designs/c64_kawari` decodes, one block per register range and driver (D34), each with the RTL lines that decode it.
-`base/` and `ring/` take every register address from its driver table, `drvtab.h` (`DRV_<block>_<property>_*`, api.md
+`base/` takes every register address from its driver table, `drvtab.h` (`DRV_<block>_<property>_*`, api.md
 6.17), which the build makes with the SDK's `descrec.py drivers`; `c64u_regs.h` is gone, and `rtl_check.py lint-src` finds
-no literal I/O address in `base/`, `ring/`, `monitor/` or `uci/` (the SHA-256 constant of `ring/trx_sha256.c` allowed); the lint
-stage runs it (`ci/lint.sh`). `trxmon/` is not in it: `hw_trx.c` names the firmware's C64 windows by four literal addresses, and
-`ws.c`'s SHA-1 constant 0x10325476 lies in the I/O space (U20 A2, measured 2026-11-24). The owner split (Alex, 2026-11-24, U18 §5): the mixer's and the speaker's gains, both
+no literal I/O address in `base/` or `uci/`; the lint stage runs it (`ci/lint.sh`). The owner split (Alex, 2026-11-24, U18 §5): the mixer's and the speaker's gains, both
 palettes, reSID8, the command interface and the GCR coder are core blocks, their properties read from the RTL, and
 `trx_pixel` is the base's; `base/desc.toml` keeps record 6's data and no register window. A decided gap (Alex): trx64u
 has no Volume and no Tone of the base, because c64_kawari has no RTL for them (no block `audio_master`). The monitor's engine (trxmon, `trxmon/`) still reaches
@@ -89,10 +85,9 @@ firmware's copy is frozen, bug fixes only, each also here).
 `./build.sh [trex_crt]` builds the sub-app TREX CRT in `build/trex_crt/` (a copy of its folder; its Makefile makes the driver table of
 `gateware/c64_kawari.toml` there first with the SDK's `descrec.py drivers` and `maps/`). On a Mac it runs in the local `u64-build-env` container.
 `build.sh --check` only checks that the unpacked SDK matches `sdk.pin`. The libraries are compiled and linked into the app by `pack_cor.sh` (below),
-in `build/app/`, from their folders (`base/`, `ring/`, `monitor/`, `trxmon/`, `apps/online/`, `uci/`: app_build.py's `--src`); a source reaches a
-header of another folder by a relative path (`../ring/ring_still.h`, `../fwabi/u2p_app.h`, ...), the app's include path holds `drv/` (`drvtab.h`), `lib/`
-(`libslots.h`) and `build/app/` itself, where `pack_cor.sh` makes `setlists.h` (`base/setlists.py`) and `twfont.h` (`ring/twfont.py`). The objects are
-named by the source's stem, so no two sources of the link may share one (trxmon's `ring.c`, `rpc.c` and `ui.c` are `trxmon_*.c` for that). The build
+in `build/app/`, from their folders (`base/`, `apps/online/`, `uci/`: app_build.py's `--src`); a source reaches a header of another folder by a
+relative path, the app's include path holds `drv/` (`drvtab.h`), `lib/` (`libslots.h`) and `build/app/` itself, where `pack_cor.sh` makes
+`setlists.h` (`base/setlists.py`). The objects are named by the source's stem, so no two sources of the link may share one. The build
 folder keeps the sha256 of the SDK tarball it was built with in `.sdk`; a folder of another SDK starts clean (its objects' `.d` files name the old SDK's
 headers, which stay in `.sdk/`, so make would take them as up to date). Nothing of the firmware submodule is read (U20 A2).
 
@@ -131,7 +126,7 @@ What goes in:
 |---|---|
 | the app (record 3) | linked by `pack_cor.sh` from the SDK's base archive (`sdk.pin`) with `gateware/c64_kawari.toml` and `app/toml_b.toml` |
 | `cor_pack.py`, `app_build.py`, the symbol check | the SDK (`sdk.pin`) |
-| our libraries `trx64u`, `ring`, `monitor`, `online` | linked into the app (record 3) from `app/toml_b.toml` (base 4.0: no library file) |
+| our libraries `trx64u`, `online` | linked into the app (record 3) from `app/toml_b.toml` (base 4.0: no library file) |
 | record 7: the linked libraries' menu records | `cor_pack.py` from the TOML B's `menu` (the online search's `apps/online/app.toml`: the F3 tabs Online and Results) |
 | record 6 (menu and API) | `base/menu.toml`, `base/desc.toml` |
 | the registers | `gateware/c64_kawari.toml`: the app's and the libraries' driver table (`drvtab.h`) and the app's I/O addresses; no TOML A record in the `.cor` (record 6 holds a description or a TOML A, not both; the record type that carries it beside the description comes with a later MultiCore package: U18 §5) |
