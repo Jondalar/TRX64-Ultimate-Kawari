@@ -51,6 +51,15 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
     `ci/bitstream.sh c64u`. This repository needs its own row (lane `bits:c64_kawari`, entry pattern, key code file, prefix, workflow path) and
     the builder's `SOURCES`: a change in MultiCore's builder repository, so MultiCore's, after Alex's go. Asked MultiCore on 2026-11-29 after
     Alex's go ("So. Jetzt kannst du Multicore kurz fragen."; before that: "Aktuell nein bitte. Warte einfach.").
+  - MultiCore's answer (2026-11-29, read from `trx64mc-builder` main 545a5b6): a third row `kawari` in `pull/config.py` (env prefix `UK_`,
+    release prefix `uk-`, entry `^(c64uk)-([0-9a-f]{16})$` — a name of its own, so the bit cache and the release tags are not shared with
+    the `fw` row's `c64u-` entries —, lane `bits:c64_kawari`, at most one entry, mirror `mirror-kawari.git`, branch `main`, bit cache
+    `bit-uk`, hand-over `trx64uk`, command `ci/bitstream.sh c64u`, key code list `keycode-uk.txt`, no imports), `SOURCES` gains `kawari`.
+    More than the row: `pull/build.sh` knows two source repositories only and takes every `bits:*` lane as TRX64-Ultimate's (needs a
+    repository-to-row map from `ROWS`); the builder's Gitea workflows `pull.yml`, `build.yml` pass only `FW_*` variables (need `UK_*`).
+    Heavy lock: this repository's Vivado runs share slot 0 with TRX64-Ultimate's, one after the other (MultiCore keeps the other slot).
+    MultiCore makes the change on Alex's go, after his current board test. Our side: `ci/keys.sh` names the entry `c64uk-<key>`, a
+    `keycode-uk.txt` with the files the key is taken from, `pipeline.yml` in TRX64-Ultimate's form.
   - Alex's credentials: the `trx64-builder` App installed on this repository, the builder's `SRC_API_TOKEN` extended to it.
   - The builds repository stays `Jondalar/trx64mc-builds` (a separate one would be Alex's call); the tag prefix: no register exists, `fw-` is
     TRX64-Ultimate's; proposed `uk-` (MultiCore to avoid `uk-*` branch names there).
