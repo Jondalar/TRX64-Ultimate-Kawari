@@ -1,6 +1,6 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-11-29. Decided: D1-D7 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-11-29. Decided: D1-D8 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`); Kawari not yet.
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
 to 8438e6f taken over, SDK 0.6.2).
@@ -39,6 +39,13 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
 - **D7 (Alex, 2026-11-29: "monitor, trxmon, ring erstmal raus. Dann mal schauen was noch an 'platz' fehlen könnte."):** first cut:
   the monitor (app `monitor/`, `trxmon/`, the gateware's debug units) and the Timewarp ring (app `ring/`, the ring engine); what else goes
   (Q1) follows from the build reports after that cut and Kawari's extensions.
+- **D8 (Alex, 2026-11-29, on whether the .C64RE dump and the save states go with the ring: "Alles raus, plain C64, die Ultimate UCI
+  und Turbo nummer, Cart, REU, Kawari 1.2., Standard Laufwerks block mit 1541/81 bleiben drin"):** stays: the C64, the Ultimate's UCI, the
+  turbo, the cartridge port and slot, the REU, Kawari v1.20, the drive block (1541, 1581). Goes besides D7: the .C64RE dump and the save
+  states, the state bus and its restore path (CPU, CIAs, turbo), the snapshot/capture logic, the ring engine `trx_engine` and its write-log
+  taps, the debug units `trx_dbg`, `drv_dbg` (the drive halt moves to the machine pause), `rv_dbg`, `jtag_dbg`, `con_ring`, the monitor's
+  look unit; with them the base's `c64_go` start (the base then starts a program by typing), the JTAG board-test path, their benches.
+  What D8 leaves open is asked one at a time (Q1).
 
 ## 3. Questions (Alex, one at a time)
 
