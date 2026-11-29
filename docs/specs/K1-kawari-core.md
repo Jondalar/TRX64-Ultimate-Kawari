@@ -2,7 +2,8 @@
 
 **Status:** BUILDING, 2026-11-29. Decided: D1-D7 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`); Kawari not yet.
-**Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1).
+**Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
+to 8438e6f taken over, SDK 0.6.2).
 **Number:** K1 (registry: the TODO table in `TODO.md`; this repository counts K numbers, TRX64-Ultimate's U and T numbers stay theirs).
 **Origin:** Alex, 2026-11-29 (TRX64-Ultimate U25 D3): *"ich denke das wird ein 'fork' ohne ring usw ... also ein 2. Core, wie ein
 TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER.md](../handover/HANDOVER.md); the Kawari spec it builds on:
@@ -114,3 +115,8 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   waiting for heavy slot 0) and then refused it: "the build ended green without the entry": `ci/bitstream.sh` named its cache entry
   `c64u-<key>` (`$board-$key`), the row expects `c64uk-<key>`. Fixed: the board `c64u` builds the entry `c64uk-<key>`. The key
   (`c64uk-1b38e084096dda68`) does not read `ci/bitstream.sh`; MultiCore asked to rename the green result in the builder's cache.
+- 2026-11-29: MultiCore would not touch the builder's `/cache` (Alex's rule); Alex renamed the entry himself. Run 46301761085 (7e6df7e):
+  the bitstream a cache hit, released as `uk-bit-c64uk-1b38e084096dda68`; the core lane red in `pack_cor.sh`: SDK 0.6.1's T273 D4 menu rule
+  (`menu.pad_map_port`). Taken over from TRX64-Ultimate `u24-c64re` (TRX64U-FW's fixes, paths renamed): 2809c14 (the task's label
+  "Map buttons, port 2"), 0bc824b (SDK `sdk-0.6.2-64bc8486`: `GET /v1/info` is JSON again), cda910a (the monitor's heap peak 50244),
+  8438e6f (`ops_trx64u.txt`: the base's `picture.apply` 0-10 and `analog.apply` 0-3).
