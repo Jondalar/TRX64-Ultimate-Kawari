@@ -1,6 +1,6 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-11-29. Decided: D1-D6 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-11-29. Decided: D1-D7 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`); Kawari not yet.
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1).
 **Number:** K1 (registry: the TODO table in `TODO.md`; this repository counts K numbers, TRX64-Ultimate's U and T numbers stay theirs).
@@ -35,6 +35,9 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   gives `api->c64`, the cartridge port and `api->trx` only to a bitstream whose ID block reads `TRX2` (wiki Writing-a-core-application §2,
   `appsvc.cc`), and each large core is checked against its own bitstream. `desc.toml` `folder` stays `c64`: both cores take their ROMs from
   the same folder and share the settings file `c64.cfg` (the base's `cfg_path`).
+- **D7 (Alex, 2026-11-29: "monitor, trxmon, ring erstmal raus. Dann mal schauen was noch an 'platz' fehlen könnte."):** first cut:
+  the monitor (app `monitor/`, `trxmon/`, the gateware's debug units) and the Timewarp ring (app `ring/`, the ring engine); what else goes
+  (Q1) follows from the build reports after that cut and Kawari's extensions.
 
 ## 3. Questions (Alex, one at a time)
 
