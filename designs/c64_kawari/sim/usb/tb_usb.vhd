@@ -58,7 +58,6 @@ begin
         iec_atn_i => '1', iec_clk_i => '1', iec_data_i => '1', iec_clk_o => open, iec_data_o => open,
         dma_req_tgl => open, dma_addr => open, dma_we => open, dma_wdata => open, dma_bus => open,
         dma_done_tgl => '0', dma_rdata => X"00",
-        stream_ena => open, udp_we => open, udp_addr => open, udp_wdata => open,
         i2c_we => open, i2c_re => open, i2c_addr => open, i2c_wdata => open, i2c_rdata => X"00",
         ovl_we => open, ovl_addr => open, ovl_wdata => open, ovl_rdata => X"00",
         pal_we => open, pal_addr => open, pal_wdata => open,

@@ -49,7 +49,6 @@ bling_io: ci/sim_iv.sh designs/c64_kawari/sim/tb_bling_io.v designs/c64_kawari/b
 case_leds: ci/sim_iv.sh designs/c64_kawari/sim/tb_case_leds.v designs/c64_kawari/case_leds.v
 mig_arb: ci/sim_iv.sh designs/c64_kawari/sim/tb_mig_arb.v @mig
 reu_map: ci/sim_iv.sh designs/c64_kawari/sim/tb_reu_map.v designs/c64_kawari/reu_ddr_map.v @mig
-udp_audio: ci/sim_iv.sh designs/c64_kawari/sim/tb_udp_audio.v designs/c64_kawari/udp_stream.v designs/c64_kawari/udp_audio.v designs/c64_kawari/stream_mux.v
 scaler: designs/c64_kawari/sim/scaler/run.sh designs/c64_kawari/sim/tb_scaler.v designs/c64_kawari/vic_scaler.v designs/c64_kawari/kw_pal.v cores/icepi/vicii-kawari/hdl/colors.bin
   designs/c64_kawari/hdmi_timing.v designs/c64_kawari/hdmi_modes.vh
 avout: designs/c64_kawari/sim/avout/run.sh designs/c64_kawari/sim/tb_av_out.v designs/c64_kawari/av_out.v designs/c64_kawari/kw_pal.v

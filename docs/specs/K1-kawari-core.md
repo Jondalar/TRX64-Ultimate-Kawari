@@ -1,8 +1,8 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-11-29. Decided: D1-D20 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-11-29. Decided: D1-D20 (§2). Open: Q1-Q11 (§3) as far as §2 has not decided them, one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`), K1.3's application part and its gateware cut (D7/D8; the build's numbers not
-yet); K1.4 Kawari v1.20 with its extensions (board test open); K1.5 Kawari's picture (benches and synthesis, not on the board).
+yet); K1.4 Kawari v1.20 with its extensions (board test open); K1.5 Kawari's picture (benches and synthesis, not on the board); D20 the UDP streams out (benches and synthesis; Q10, Q11 open).
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
 to 8438e6f taken over, SDK 0.6.2).
 **Number:** K1 (registry: the TODO table in `TODO.md`; this repository counts K numbers, TRX64-Ultimate's U and T numbers stay theirs).
@@ -57,7 +57,7 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   the A/V output and the Ultimate's other services (Ethernet, the UDP streams, USB, REU). Added: the 1581 beside the 1541 (today the drive
   block has the 1541 only; c64scpu takes Gideon's `mm_drive`), the joystick swap and the small conveniences c64scpu has. Goes: D8's list
   (monitor, ring, save states and .C64RE, state bus, snapshots, debug units, look unit, `c64_go`) and what only they use (the text layer).
-  Room: a 95 % build is acceptable (MultiCore's cores route there).
+  Room: a 95 % build is acceptable (MultiCore's cores route there). The UDP streams: replaced by D20.
 - **D11 (Alex, 2026-11-29 evening: "Ziel wäre es einen kawari build herzustellen 'koste es was es wolle' ... also hier darfst du
   iterieren über nacht heute falls es nicht baut. Dann halt zu erstmal reSID8 auf resid 1 sid reduzieren, Sampler weg usw .."):** the goal
   of the night of 2026-11-29 is a Kawari v1.20 build with its extensions that routes; builds may be iterated without asking; where it does
@@ -133,6 +133,17 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   $D02F-$D03F return $FF and posted writes there reach nothing (`c64_turbo.v`), so unlock, ports, blitter and math are unusable while the
   turbo runs; and the turbo answers every read of $D030, $D031, $D03C at normal speed too (`c64_turbo.v`, `c64_bus_arbiter.v`), which
   hides Kawari's math result bytes and VIDEO_MEM_2_LO, while a Kawari write to $D030 toggles the turbo's C128 mode when that is on.
+- Q10. The base's streams after D20. MultiCore's base registers `stream.start`, `stream.stop`, `stream.start_to` and the nine `stream.*` states
+  for every core (SDK 0.6.2 `netops.cc` `netops_register`, called by `ops_register_base`: "the streams are the board's, every core has them";
+  contributor `net`, together with the WiFi and Ethernet operations). So they stay in what `trx64uk.cor` exports (`ops_trx64u.txt`, the emulator
+  check compares both ways), `/v1/streams/<video|audio|debug>:start|stop` and the DMA service's (TCP 64) stream commands keep reaching them, and
+  the SDK's 501 for an alias without an operation does not apply. A start with a destination still answers OK: it writes the header to
+  0x10190000 (no region now, acked and dropped) and sets its bit in U64_ETHSTREAM_ENA (0x1010040F, page RAM only now), and no packet leaves. A
+  start without a destination fails ("Set "Stream VIC to" first"): the setting is gone. To refuse it the base needs a switch (a core flag
+  like `no_tone`, or a capability): MultiCore's SDK, asked of no one yet.
+- Q11. The board tools that take the C64's picture from the UDP video stream: `tools/stream_shot.py` and its users `tests/t40_modes.py`,
+  `tests/freeze_raster/freeze_raster.py`, `tests/cart/vice_testprogs.py` (`tests/run_vice_testprogs.sh`, its picture compare) get no picture
+  from `c64_kawari` since D20: removed, or given another picture source (HDMI capture).
 
 ## 4. Plan
 
@@ -163,7 +174,7 @@ contents = `colors.bin`). Y/C: Kawari's composite registers (`luma_o`, trx64uk 0
 | `vic_scaler.v` (HDMI) | ring 56 lines x 800 half pixels (`hires_raster_x` 193-992, was 64 x 512 dots); output pixel reads half pixel `2 hpx + (2 hacc >= hd)`; `kw_pal` | 4 RAMB36 -> 5 RAMB36 + 1 RAMB18 (+1.5 tiles); 220 -> 259 LUT | - | ring margin 14.28 -> 6.28 lines (worst: 720p50 Integer); 576p/480p show 720 pixels for 800 half pixels (one in ten hires pixels dropped) |
 | `av_out.v` (A/V) | no 2x path needed: it samples `pix` every clock; RGB from `kw_pal`; Y/C from `luma_o`: Y = 75 + (L - black level) x 51/16, chroma `sin(burst phase + P) x M(A)`, burst amplitude M(burst register) | 2 RAMB18 (the sine ROM, three reads) -> 0 (LUT ROM); 488 -> 711 LUT; DSP 10 -> 13 | - | the gains (51/16, the M table anchored at burst amplitude 12) are a model, not measured on a Kawari board; black (luma 8) under the reset black level 12 gives Y 62 below blank 75; white line, NTSC-50, lumacode (GEN_LUMA_CHROMA) not built |
 | `pix_layer.v` still | 1x: one index per dot (the dot's last clock: in hires the odd half pixel) | 0 | decodes with the app's palette | 2x needs 108 KB a still for 64 KB slots (base and app format); Kawari's palette for the decode needs a read path (D14) |
-| `udp_stream.v` | 1x: U64 stream format, 384 x 4 bit indices (in hires the odd half pixel) | 0 | - | receivers use their own palette; the format has no room for 2x |
+| ~~`udp_stream.v`~~ | removed with the UDP streams (D20, §5 2026-11-30) | - | - | - |
 | `c64_text.v` (freeze text) | the app's C64_PALETTE (`pal_ram.v`), unchanged | 0 | `c64_palette` (TOML) now colours only the freeze text | - |
 
 The app: no register moved (TOML A comments only). Its palette choice no longer reaches the HDMI or A/V picture; to keep a palette
@@ -275,3 +286,23 @@ setting it must write Kawari's colour registers (D14, K1.6).
   Benches (local, iverilog): scaler PASS (21 runs, 5 hires, 3 controls caught; 4,853 s CPU, so about 1,620 s at CI's JOBS=3 of 2,400),
   avout PASS, overlay_sim PASS, hdmi_timing, mode_req, udp_audio, text_geom, still60 PASS; pixlayer fails as on main (frame 4 lines 64,
   82, 100 underrun; the A/V port's layer lines), its inputs untouched. Not run: the board.
+- 2026-11-30: D20, the UDP streams out of the gateware. Removed: `udp_stream.v` (the VIC stream), `udp_audio.v` (the audio stream),
+  `stream_mux.v` (it only took turns between those two), 375 lines; their instances in `top.v` and its arbiter (`own_mac`/`own_st`), which
+  gave the RMII transmitter to the MAC or the streams frame by frame: the MAC's byte stream now goes straight into Gideon's
+  `rmii_transceiver`, as his `ethernet_rmii.vhd` wires it (the RISC-V's Ethernet, lwIP with FTP, REST and the rest, keeps its path; the
+  receive side was never shared). `ultimate_sys.vhd`: the ports `stream_ena`, `udp_we`, `udp_addr`, `udp_wdata`, the region `r_udp`
+  (0x10190000-0x101900FF, the header templates: now no region, acked, reads 0) and U64_ETHSTREAM_ENA's register (0x1010040F: page RAM now,
+  reads back what was written). The debug stream (id 2) never had gateware. No clock-domain crossing is left: the senders' toggles and
+  synchronizers were inside the three modules; `snd_l`/`snd_r`, `audio_sample_en` and the pixel stream keep their other consumers (I2S,
+  HDMI, scaler, A/V, pixel layer). CAPS 0xF1, CAPS2 0x42, CAPS3 and the ITU capabilities 0x5E40202 stay: none of their bits names a stream
+  (CAPAB_ETH_RMII is the MAC). The TOML A had no stream block; its comments' line citations of `ultimate_sys.vhd` and `top.v` follow the
+  shift, and those that were stale before (page 2's and page 3's registers, the ICAP read, `mix_spk`, every `top.v` one) point at the
+  right lines now, as do `u64cfg.cc`'s and `cart_base.c`'s. Benches: `udp_audio` dropped (tier 1: `tb_udp_audio.v`, `check_audio.py`) and
+  the `udp_stream` half of `sim/ntsc` (not in the CI); `eth` without the stream sender and the arbiter (the MAC straight to the transceiver,
+  as `top.v` has it); `dma_bus`, `input`, `usb` without the stream ports. `build.tcl`, `PROVENANCE.md`, `ci/sims.txt`, `ci/sims.deps`,
+  `tools/check_public_tree.py` (the bench's exception), `BUILD.md` follow. Left: the base still registers the stream operations (Q10); the
+  board tools that read the video stream (Q11).
+  Local: yosys elaborates `top` (build.tcl's 42 glue files) with the same 65 warnings as before and no implicit net; nvc analyses
+  build.tcl's VHDL and the dma_bus, input, usb and eth benches (control: the old `tb_dma_bus.vhd` is refused, "no port named STREAM_ENA");
+  eth PASS under nvc (40 of 40 frames; control: Gideon's unpatched `eth_transmit.vhd` FAILs, 19 frames cut); ntsc's mode_ctl PASS;
+  `ci/lint.sh bits:c64_kawari`, `core:trx64uk` (rtl_check: 36 blocks, 145 properties), `tree` pass.

@@ -67,7 +67,6 @@ _TEXT_ALLOW = (
     ("vendor default of the ESP32 network settings (192.168.2.x) and its documentation, mock-ups of the settings screen", _ADDR, (
         "software/trx64uk/base/menu.toml", "docs/ultimate-app-hw-spec.md", "docs/lvgl_ui_project/screens/settings_network.xml",
         "docs/lvgl_ui_terminal/screens/settings_network.xml")),
-    ("QEMU/SLIRP gateway address (10.0.2.2) of the emulator, in a bench comment", _ADDR, ("designs/c64_kawari/sim/tb_udp_audio.v",)),
     ("the Ultimate's path form cartridge@computer of the U2 REST routes, no login", "login on an internal host", ("docs/specs/T71-robot-tests.md",)),
     ("the workflow lint's selftest plants an internal host form", "internal host", ("tools/check_workflows.py",)),
     ("the workflow lint's selftest plants a private address", _ADDR, ("tools/check_workflows.py",)),

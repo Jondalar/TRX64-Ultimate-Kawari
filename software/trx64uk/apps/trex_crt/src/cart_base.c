@@ -339,7 +339,7 @@ int cart_read(uint16_t addr, void *dst, int len)
 // =========================================================================
 // PROVENANCE: cart_setup_bus and cart_restore_bus follow MultiCore's coreapp/src/appsvc.cc c64_cart_setup_bus, c64_cart_restore_bus (TRX64U-MultiCore
 // t239.3), which follow vendor/gideon/software/app_loader/app_api_impl.cc api_c64_* (GPL-3.0, submodule commit aa2ef5dc). Changed: the registers by name
-// from the driver table; no write of the cartridge page's byte 0x0D ("serve while stopped"): c64_kawari decodes no such register (ultimate_sys.vhd:1089-1121
+// from the driver table; no write of the cartridge page's byte 0x0D ("serve while stopped"): c64_kawari decodes no such register (ultimate_sys.vhd:1045-1077
 // writes 0x00, 0x01, 0x05, 0x06, 0x08, 0x09, 0x0E of the page; 0x0D is page RAM only).
 static struct {
     uint8_t bus_bridge, bus_internal, bus_external;

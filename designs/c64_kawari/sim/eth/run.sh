@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Ethernet TX bench (tb_eth_tx.vhd) in GHDL: the MAC (ethernet_interface,
-# eth_flat.vhd), top.v's RMII arbiter, rmii_transceiver; every frame on the
+# eth_flat.vhd) and rmii_transceiver, wired as top.v wires them; every frame on the
 # wire checked. Needs ghdl on PATH (or GHDL=...).
 #   run.sh [orig] [-gname=value ...]
 # "orig": Gideon's eth_transmit.vhd as upstream has it, made from vendor/gideon's
@@ -43,5 +43,5 @@ $G -a $opts --work=unisim "$here/../usb/unisim_sim.vhd"
 $G -i $opts $files "$here/eth_flat.vhd" "$here/tb_eth_tx.vhd"
 nice -n 15 $G -m $opts tb_eth_tx > make.log 2>&1 || { tail -20 make.log; exit 1; }
 nice -n 15 $G -r $opts tb_eth_tx "$@" > run.log 2>&1 || true
-grep -E "came out|no app frame|stream frame|frames .* sent|PASS|FAIL" run.log | sed 's/^.*(report [a-z]*)://' | tail -25
+grep -E "came out|no app frame|frames .* sent|PASS|FAIL" run.log | sed 's/^.*(report [a-z]*)://' | tail -25
 grep -q PASS run.log

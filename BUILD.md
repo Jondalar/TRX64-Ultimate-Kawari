@@ -43,13 +43,15 @@ What comes next and in which order: [TODO.md](TODO.md).
   console is the UART (the JTAG console ring went with K1 D8). DDR2 map: app 0-64 MB, REU
   from 64 MB. Steps B-D: Ethernet (Gideon's RMII MAC on the KSZ8081, DHCP, REST,
   telnet, FTP), the ESP32 UART, the app's C64 control (reset, pause, DMA into C64
-  RAM, run_prg through its boot cartridge, keyboard buffer) and the U64 UDP video
-  stream; checks: `tests/run_app_c64_test.sh <ip>`, `tools/stream_shot.py <ip>`.
+  RAM, run_prg through its boot cartridge, keyboard buffer); check:
+  `tests/run_app_c64_test.sh <ip>`. The U64 UDP video and audio streams are gone (K1 D20).
 
 ## Tests on the board
 
 The scripts below that go over JTAG (`tools/trxdbg.py`: C64 RAM, the state bus, the RISC-V load) need the JTAG debug
-master, which `designs/c64_kawari` no longer has (K1 D8); what becomes of them is K1 Q7.
+master, which `designs/c64_kawari` no longer has (K1 D8); what becomes of them is K1 Q7. The ones that take the C64's
+picture from the UDP video stream (`tools/stream_shot.py`, `tests/t40_modes.py`, `tests/freeze_raster/freeze_raster.py`,
+the picture compare of `tests/run_vice_testprogs.sh`) get none since K1 D20; what becomes of them is K1 Q11.
 
 - `tests/run_lorenz.sh`: Lorenz's 6510/CIA suite over JTAG.
 - `tests/run_cart_tests.sh`: cartridge flash and EEPROM write-back (EasyFlash EAPI,
