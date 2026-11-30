@@ -1,6 +1,6 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-11-29. Decided: D1-D18 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-11-29. Decided: D1-D19 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`), K1.3's application part and its gateware cut (D7/D8; the build's numbers not
 yet); Kawari not yet.
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
@@ -82,6 +82,9 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
 - **D18 (Alex, 2026-11-30: "Ja", on Q9, "gesperrt" = Kawari shows nothing beyond the VIC-II):** while Kawari's extensions are unlocked
   (`extra_regs_activated`, "VIC2" into $D03F), $D02F-$D03F and their mirrors belong to Kawari, in turbo too (then a slow access); the turbo
   registers ($D030, $D031, $D0BC, $D07A/$D07B; `c64_turbo.v`) answer only while Kawari is locked and their own switch is on.
+- **D19 (Alex, 2026-11-30: "wie echte hardware"):** no reset of ours locks Kawari again: the unlock lasts until a program writes $D03F with
+  bit 7 or the core starts again (`registers_common.vi`: neither the VIC's nor the CPU's reset clears `extra_regs_activated`; a real VIC-II
+  has no reset pin).
 
 ## 3. Questions (Alex, one at a time)
 
