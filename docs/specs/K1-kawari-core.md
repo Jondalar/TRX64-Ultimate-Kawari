@@ -154,11 +154,11 @@ low-resolution dot X lands in half pixels `{X,1}` and `{X+1,0}` with the same co
 shows the old picture unchanged. Colours: Kawari's COLOR_REGS writes (`pal_w`, trx64uk 07) write copies in the host (`kw_pal.v`, reset
 contents = `colors.bin`). Y/C: Kawari's composite registers (`luma_o`, trx64uk 08, HOST_LUMA_CHROMA).
 
-| block | what it gets | block RAM / LUT (estimate; measured: §5) | app | stays open |
+| block | what it gets | block RAM / LUT / DSP (synthesis 285ecb3 against af7cb7d; §5) | app | stays open |
 |---|---|---|---|---|
-| Kawari (patches 0024-0026) | `pix_h`, `pal_w`, `luma_o` out; COLOR_REGS in distributed RAM (was a RAMB36) | -1 RAMB36; +~40 LUT | - | CAP_LO: config-luma bit 0 (upstream's `CONFIGURABLE_LUMA` typo), composite bit now 1: what Kawari's utility then offers is not verified |
-| `vic_scaler.v` (HDMI) | ring 56 lines x 800 half pixels (`hires_raster_x` 193-992, was 64 x 512 dots); output pixel reads half pixel `2 hpx + (2 hacc >= hd)`; `kw_pal` | 4 -> 5.5 RAMB36 (+1.5); +~120 LUT | - | ring margin 14.28 -> 6.28 lines (worst: 720p50 Integer); 576p/480p show 720 pixels for 800 half pixels (one in ten hires pixels dropped) |
-| `av_out.v` (A/V) | no 2x path needed: it samples `pix` every clock; RGB from `kw_pal`; Y/C from `luma_o`: Y = 75 + (L - black level) x 51/16, chroma `sin(burst phase + P) x M(A)`, burst amplitude M(burst register) | 0; +~300 LUT, +1-3 DSP | - | the gains (51/16, the M table anchored at burst amplitude 12) are a model, not measured on a Kawari board; black (luma 8) under the reset black level 12 gives Y 62 below blank 75; white line, NTSC-50, lumacode (GEN_LUMA_CHROMA) not built |
+| Kawari (patches 0024-0026) | `pix_h`, `pal_w`, `luma_o` out; COLOR_REGS in distributed RAM (was a RAMB36) | `vicii` 17 -> 16 RAMB36; 4,708 -> 4,811 LUT (COLOR_REGS 24 -> 48, 24 of them LUTRAM) | - | CAP_LO: config-luma bit 0 (upstream's `CONFIGURABLE_LUMA` typo), composite bit now 1: what Kawari's utility then offers is not verified |
+| `vic_scaler.v` (HDMI) | ring 56 lines x 800 half pixels (`hires_raster_x` 193-992, was 64 x 512 dots); output pixel reads half pixel `2 hpx + (2 hacc >= hd)`; `kw_pal` | 4 RAMB36 -> 5 RAMB36 + 1 RAMB18 (+1.5 tiles); 220 -> 259 LUT | - | ring margin 14.28 -> 6.28 lines (worst: 720p50 Integer); 576p/480p show 720 pixels for 800 half pixels (one in ten hires pixels dropped) |
+| `av_out.v` (A/V) | no 2x path needed: it samples `pix` every clock; RGB from `kw_pal`; Y/C from `luma_o`: Y = 75 + (L - black level) x 51/16, chroma `sin(burst phase + P) x M(A)`, burst amplitude M(burst register) | 2 RAMB18 (the sine ROM, three reads) -> 0: LUT ROM since 2026-11-30 (§5); 488 -> 657 LUT before that; DSP 10 -> 13 | - | the gains (51/16, the M table anchored at burst amplitude 12) are a model, not measured on a Kawari board; black (luma 8) under the reset black level 12 gives Y 62 below blank 75; white line, NTSC-50, lumacode (GEN_LUMA_CHROMA) not built |
 | `pix_layer.v` still | 1x: one index per dot (the dot's last clock: in hires the odd half pixel) | 0 | decodes with the app's palette | 2x needs 108 KB a still for 64 KB slots (base and app format); Kawari's palette for the decode needs a read path (D14) |
 | `udp_stream.v` | 1x: U64 stream format, 384 x 4 bit indices (in hires the odd half pixel) | 0 | - | receivers use their own palette; the format has no room for 2x |
 | `c64_text.v` (freeze text) | the app's C64_PALETTE (`pal_ram.v`), unchanged | 0 | `c64_palette` (TOML) now colours only the freeze text | - |
@@ -264,3 +264,7 @@ setting it must write Kawari's colour registers (D14, K1.6).
   `colors.bin`, `+extra` writes `pal_w`, `+hires` (five runs) shows 800 half pixels; `tb_av_out.v` checks hires at full resolution on
   RGB and Y/C, a COLOR_REGS write, Kawari's luma, amplitude and phase; `tb_overlay.v` on the new ports. Comments that named the app's
   palette as the picture's: `c64_text.v`, `ultimate_sys.vhd`, `u64cfg.cc`, the TOML A's `c64_palette`.
+- 2026-11-30: K1.5 measured (synthesis only, 285ecb3 against af7cb7d): 28,341 LUT (+338; routed about 27,540), 75.5 block RAM tiles
+  of 75 (63 RAMB36 + 25 RAMB18: does not fit), 38 DSP (+3). af7cb7d's ROM cut shows no block RAM in synthesis: `c64_mem` holds 24
+  RAMB36 at 414f0a93, af7cb7d and 285ecb3 alike. The half tile: `av_out.v`'s sine ROM (three reads, 2 RAMB18) goes to LUT ROM
+  (`rom_style "distributed"`, the same table and registered reads).

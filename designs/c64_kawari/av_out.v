@@ -255,7 +255,8 @@ module av_out (
                       vmode == 2'd2 ? 32'h22A4021D :      // PAL-60   4.43361875 MHz of 32.765152 MHz
                                       32'h1D0345E9;       // NTSC-50  3.579545 MHz of 31.584821 MHz
     always @(posedge clk) ph <= ph + inc;
-    reg signed [7:0] sn [0:255];
+    // LUT ROM (K1.5): three reads (sin, cos, Kawari's phase) took two RAMB18, the half tile the scaler's ring needs
+    (* rom_style = "distributed" *) reg signed [7:0] sn [0:255];
     initial begin                                     // round(127 sin(2 pi i / 256))
         sn[0] = 8'sd0; sn[1] = 8'sd3; sn[2] = 8'sd6; sn[3] = 8'sd9; sn[4] = 8'sd12; sn[5] = 8'sd16; sn[6] = 8'sd19; sn[7] = 8'sd22;
         sn[8] = 8'sd25; sn[9] = 8'sd28; sn[10] = 8'sd31; sn[11] = 8'sd34; sn[12] = 8'sd37; sn[13] = 8'sd40; sn[14] = 8'sd43; sn[15] = 8'sd46;
