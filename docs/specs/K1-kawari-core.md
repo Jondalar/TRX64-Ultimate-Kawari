@@ -1,6 +1,6 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-11-29. Decided: D1-D20 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-11-29. Decided: D1-D21 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`), K1.3's application part and its gateware cut (D7/D8; the build's numbers not
 yet); K1.4 Kawari v1.20 with its extensions (board test open); K1.5 Kawari's picture (benches and synthesis, not on the board).
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
@@ -88,6 +88,10 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
 - **D20 (Alex, 2026-11-30: "Kein UDP streaming, raus damit"):** the network streams go: the VIC, audio and debug streams over UDP
   (`udp_stream.v`, `udp_audio.v`, `stream_mux.v` as far as only the streams use it, their TOML A blocks), the menu's Streams page and its
   operations and states, `/v1/streams` as far as it is ours.
+- **D21 (Alex, 2026-11-30: "Dann so wie du empfiehlst", on the still behind the freeze menu):** the still stays (`pix_layer.v`'s capture;
+  without it the menu lies over black: the scaler blanks while the machine is paused) at one pixel per dot: in hires every second pixel,
+  the background only. Its colours, and the freeze text's (`c64_text.v`, C64_PALETTE), come from Kawari's palette in the config once K1.6
+  holds it (the app writes them as it writes the still palette today).
 
 ## 3. Questions (Alex, one at a time)
 
