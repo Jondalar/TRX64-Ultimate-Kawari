@@ -11,4 +11,4 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 
 | ID | Status | Title | Open | Details |
 |---|---|---|---|---|
-| K1 | 🔨 | trx64uk: the Kawari core (v1.20 + extensions) on the C64U, without monitor and ring | K1.5 build and board test; K1.6 the app's part (gateware built) and the shared `c64.cfg` (D13); D17 R56A; D20 rest: Q10, Q11; open 1x parts with Alex | [K1](docs/specs/K1-kawari-core.md) |
+| K1 | 🔨 | trx64uk: the Kawari core (v1.20 + extensions) on the C64U, without monitor and ring | K1.5 build and board test; K1.6 the app's part (gateware built); D17 R56A; D20 rest: Q10, Q11; open 1x parts with Alex | [K1](docs/specs/K1-kawari-core.md) |
