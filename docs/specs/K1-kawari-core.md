@@ -1,6 +1,6 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-11-29. Decided: D1-D19 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-11-29. Decided: D1-D20 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`), K1.3's application part and its gateware cut (D7/D8; the build's numbers not
 yet); K1.4 Kawari v1.20 with its extensions (board test open); K1.5 Kawari's picture (benches and synthesis, not on the board).
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
@@ -85,6 +85,9 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
 - **D19 (Alex, 2026-11-30: "wie echte hardware"):** no reset of ours locks Kawari again: the unlock lasts until a program writes $D03F with
   bit 7 or the core starts again (`registers_common.vi`: neither the VIC's nor the CPU's reset clears `extra_regs_activated`; a real VIC-II
   has no reset pin).
+- **D20 (Alex, 2026-11-30: "Kein UDP streaming, raus damit"):** the network streams go: the VIC, audio and debug streams over UDP
+  (`udp_stream.v`, `udp_audio.v`, `stream_mux.v` as far as only the streams use it, their TOML A blocks), the menu's Streams page and its
+  operations and states, `/v1/streams` as far as it is ours.
 
 ## 3. Questions (Alex, one at a time)
 
