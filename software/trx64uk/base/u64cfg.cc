@@ -397,7 +397,7 @@ static uint8_t mixer_side(uint8_t source_raw, uint8_t master_raw, uint16_t pan)
 
 // The mixer's gains (the TOML A's block audio_mixer, a run of 12): a right and a left byte per channel, in Gideon's channel order UltiSID 1, UltiSID 2,
 // socket 1, socket 2, sampler L, sampler R. Gideon's mixer goes on with drive 1 (the hidden settings "Vol Drive 1" and "Pan Drive 1"), drive 2, tape
-// read and tape write: c64_kawari decodes no byte of the mixer from 0x0C up (ultimate_sys.vhd:1257-1274), so those channels are not written.
+// read and tape write: c64_kawari decodes no byte of the mixer from 0x0C up (ultimate_sys.vhd:1205-1228), so those channels are not written.
 #define MIXER_CHANNELS 6
 static_assert(2 * MIXER_CHANNELS == DRV_audio_mixer_gain_COUNT, "a right and a left gain per channel");
 

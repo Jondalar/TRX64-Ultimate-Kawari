@@ -8,7 +8,7 @@
 # end, each opens a page), Input. F7 is one tab of sections (T212 D12); the sub-apps' rows are not here: each brings them in its own menu record (TREX CRT's
 # Dump, Inspect and Flash on F7; no Softboot in trx64u, Alex 2026-11-24: it runs a .cfw's firmware application, not on this bitstream), and the F3 tabs Online
 # and Results come with the online library (linked into the app, its menu record apps/online/app.toml in record 7; MultiCore T239.3 L-3, D58, U21; their keys are in its record too). R6: F8 is the one generic System tab; under its Network heading
-# three rows open the pages Network settings, Streams and FTP hosts. R7: the Ultimate's device settings (power, wake on Wi-Fi, LEDs) are in no tab
+# two rows open the pages Network settings and FTP hosts (K1 D20: no Streams page, the bitstream has no UDP streams). R7: the Ultimate's device settings (power, wake on Wi-Fi, LEDs) are in no tab
 # (group "hidden": the stored values still apply); R8: no diagnostics rows (the generic Bug report).
 # Drive A and the cartridge port are media slots whose rows open the drive list (T212 D5); the generic items (Persist mounts, Enter home, Menu opens at, Home
 # directory, hotkeys, Picture, Scale; no Tone: the core sets no_tone) are the base's rows and not declared here, and so is the USB mouse (U18: the five
@@ -115,8 +115,8 @@ name = "System"
   id = "expert"
   name = "System"
   widget = "system"
-  groups = ["Ethernet", "WiFi", "Services", "Time_synchronization", "Streams", "FTP_hosts"]
-  ui = { pages = "Network_settings=Ethernet+WiFi+Services+Time_synchronization,Streams,FTP_hosts" }
+  groups = ["Ethernet", "WiFi", "Services", "Time_synchronization", "FTP_hosts"]
+  ui = { pages = "Network_settings=Ethernet+WiFi+Services+Time_synchronization,FTP_hosts" }
   n = 1
 
 [[node]]                          # gate fix 2 (S1: F8 System > Actions): the generic System tab's Actions heading takes the nodes anchored to its group "actions"
@@ -182,46 +182,6 @@ state = "net.pw_scope"
 label = "Network password protects"
 order = 40
 ui = { sub = "@net.pw_scope" }
-
-[[node]]
-anchor = "F8/expert/Streams"
-kind = "op"
-label = "Start VIC stream"
-op = "stream.start"
-bind = [ { arg = "id", int = 0 } ]
-order = 50
-when_state = "stream.vic_off"
-ui = { sub = "@stream.vic", chip = "Stream", tone = "cyan", why = "The VIC stream runs already" }
-
-[[node]]
-anchor = "F8/expert/Streams"
-kind = "op"
-label = "Stop VIC stream"
-op = "stream.stop"
-bind = [ { arg = "id", int = 0 } ]
-order = 51
-when_state = "stream.vic_on"
-ui = { chip = "Stream", tone = "amber", why = "The VIC stream is not running" }
-
-[[node]]
-anchor = "F8/expert/Streams"
-kind = "op"
-label = "Start audio stream"
-op = "stream.start"
-bind = [ { arg = "id", int = 1 } ]
-order = 52
-when_state = "stream.audio_off"
-ui = { sub = "@stream.audio", chip = "Stream", tone = "cyan", why = "The audio stream runs already" }
-
-[[node]]
-anchor = "F8/expert/Streams"
-kind = "op"
-label = "Stop audio stream"
-op = "stream.stop"
-bind = [ { arg = "id", int = 1 } ]
-order = 53
-when_state = "stream.audio_on"
-ui = { chip = "Stream", tone = "amber", why = "The audio stream is not running" }
 
 [[node]]
 anchor = "F8/expert"
@@ -2626,23 +2586,6 @@ text = true
 default = "pool.ntp.org"
 maxlen = 31
 apply = "net.fx"
-
-[[core_setting]]
-group = "Streams"
-key = "Stream VIC to"
-text = true
-default = "239.0.1.64:11000"
-maxlen = 36
-apply = "settings.noop"
-
-[[core_setting]]
-group = "Streams"
-key = "Stream Audio to"
-label = "Stream audio to"
-text = true
-default = "239.0.1.65:11001"
-maxlen = 36
-apply = "settings.noop"
 
 [[core_setting]]
 group = "FTP_hosts"

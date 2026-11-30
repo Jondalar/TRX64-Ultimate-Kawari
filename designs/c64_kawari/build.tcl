@@ -125,7 +125,7 @@ read_verilog -sv hdmi_gtp.v
 read_verilog -sv [list {*}[glob hdmi_enc/*.sv] hdmi_enc/hdmi.v $core/hdmi/audio_sample_packet.sv $core/hdmi/audio_info_frame.sv \
   $core/hdmi/source_product_description_info_frame.sv]
 read_verilog $core_stub top.v vic_scaler.v pal_ram.v kw_pal.v av_out.v hdmi_timing.v mode_req.v cdce_mode.v tmds_rep.v mode_ctl.v c64u_keyboard.v bling_keyboard.v ddr2_port.v ddr2_ctrl.v ddr2_lean.v cal_seq.v i2s_out.v sock_audio.v \
-  udp_stream.v udp_audio.v stream_mux.v app_i2c.v overlay.v usb_phy.v iec_bus.v \
+  app_i2c.v overlay.v usb_phy.v iec_bus.v \
   cart_fill.v trx_io.v trx_sys.v dma_win.v pix_layer.v c64_text.v app_input.v
 read_verilog bling_io.v case_leds.v reu_ddr_map.v
 # Gideon's RISC-V and the blocks around it (vendor/gideon), our boot ROM package

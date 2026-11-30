@@ -13,7 +13,7 @@
 --   - Step B: Gideon's RMII MAC (ethernet_interface) at 0x10060800, its DMA
 --     next to the CPU on one memory bus (priority arbiter, the MAC first);
 --     MDIO bit-banged through u2p_io. The byte streams go out to top.v, which
---     puts the RMII transceiver and the UDP video stream next to them.
+--     puts the RMII transceiver next to them.
 --   - Step C: the C64 registers the app drives (spec 6.2) on our core: reset,
 --     pause, the cartridge registers (CART_TYPE, kill/force, ACTIVE; the
 --     cartridge itself is cart_slot in the C64 core),
@@ -198,12 +198,6 @@ port (
     dma_rom         : out std_logic;            -- into the ROM block: dma_addr = its byte offset
     dma_done_tgl    : in  std_logic;
     dma_rdata       : in  std_logic_vector(7 downto 0);   -- stable when done toggles
-
-    -- UDP streams (step D): U64_ETHSTREAM_ENA, header templates 0x10190000
-    stream_ena      : out std_logic_vector(7 downto 0);
-    udp_we          : out std_logic;
-    udp_addr        : out std_logic_vector(7 downto 0);
-    udp_wdata       : out std_logic_vector(7 downto 0);
 
     -- the app's I2C master 0x10100700-0F (app_i2c.v in top.v); read data the
     -- clock after i2c_re
@@ -414,7 +408,7 @@ architecture rtl of ultimate_sys is
     signal drv_resp     : t_io_resp;
     signal c64_reset_n  : std_logic;
 
-    type t_region is (r_none, r_itu, r_iec, r_drive, r_page, r_dma, r_u2p, r_mig, r_ovl, r_eth, r_udp, r_wifi,
+    type t_region is (r_none, r_itu, r_iec, r_drive, r_page, r_dma, r_u2p, r_mig, r_ovl, r_eth, r_wifi,
                       r_sd, r_flash, r_gcr, r_bl, r_i2c, r_usb, r_cw, r_sidcv, r_uci, r_rom, r_pal, r_icap);
     signal region       : t_region;
     signal region_r     : t_region := r_none;
@@ -460,7 +454,6 @@ architecture rtl of ultimate_sys is
     signal turbo_en_i     : std_logic_vector(7 downto 0) := X"00";
     signal turbo_prefer_i : std_logic_vector(7 downto 0) := X"80";
     signal turbo_upd_i    : std_logic := '0';
-    signal stream_ena_i : std_logic_vector(7 downto 0) := X"00";
     -- UltiSID registers (T25.1); until the app writes them: UltiSID 1 at
     -- $D400, UltiSID 2 off (base bit 0 outside the mask), 6581, digis Medium
     signal sid_base_i   : std_logic_vector(15 downto 0) := X"0140";
@@ -888,8 +881,6 @@ begin
             region <= r_page; page <= "011";
         elsif a(23 downto 12) = X"185" then                 -- 0x185000-0x185FFF
             region <= r_sidcv;
-        elsif a(23 downto 8) = X"1900" then
-            region <= r_udp;
         elsif a(23 downto 15) = "000110001" then    -- 0x188000-0x18FFFF: BASIC, KERNAL, CHAR ROM
             region <= r_rom;
         elsif a(23 downto 11) = "0001100000001" then       -- 0x180800-0x180FFF: C64_PALETTE
@@ -971,7 +962,6 @@ begin
         if rising_edge(clock) then
             ack_r   <= '0';
             dma_ack <= '0';
-            udp_we  <= '0';
             if io_req.read = '1' or io_req.write = '1' then
                 region_r <= region;
                 page_r   <= page;
@@ -1163,10 +1153,6 @@ begin
                 sidcv_addr  <= std_logic_vector(io_req.address(11 downto 0));
                 sidcv_wdata <= io_req.data;
             end if;
-            if io_req.write = '1' and region = r_page and page = "010" and
-               io_req.address(7 downto 0) = X"0F" then
-                stream_ena_i <= io_req.data;
-            end if;
             -- U64_HDMI_REG: 0x20 DDC on, 0x10 DDC off, 0x08 clears "HPD was low"
             hpd_s <= hpd_s(0) & hdmi_hpd;
             if hpd_s(1) = '0' then
@@ -1199,11 +1185,6 @@ begin
             -- ITU_USB_BUSY (ITU 0x24, the third block of its splitter)
             if io_req.write = '1' and region = r_itu and io_req.address(5 downto 0) = "100100" then
                 busy_usb_i <= io_req.data(0);
-            end if;
-            if io_req.write = '1' and region = r_udp then
-                udp_we    <= '1';
-                udp_addr  <= std_logic_vector(io_req.address(7 downto 0));
-                udp_wdata <= io_req.data;
             end if;
             active_s <= active_s(0) & cart_active;
             -- register pages: write, and read every clock (the read data is
@@ -1266,7 +1247,6 @@ begin
                 bus_ext_i <= X"0";
                 turbo_en_i <= X"00";
                 turbo_prefer_i <= X"80";
-                stream_ena_i <= X"00";
                 app_keys_i <= (others => '0');
                 app_ctl_i <= "000";
                 app_joy_i <= (others => '0');
@@ -1278,7 +1258,7 @@ begin
 
     -- constants the boot polls on (spec 4.7, 6.1, ue2emu c64.rs / u64io.rs)
     process(page_r, offset_r, page_rdata, sid_lv_data, c64_nmi, c64_reset_i, c64_ultimax, c64_stop,
-            cart_type_i, active_s, stream_ena_i, keyb_row, rst_sense_s, slot_pins, dbg_reg_i, restore_pin)
+            cart_type_i, active_s, keyb_row, rst_sense_s, slot_pins, dbg_reg_i, restore_pin)
         variable o : unsigned(7 downto 0);
     begin
         o := offset_r(7 downto 0);
@@ -1314,7 +1294,6 @@ begin
                 end if;
             when X"07" => page_data <= X"01";   -- BLACKBOARD
             when X"0B" => page_data <= keyb_row;    -- KEYB_ROW for the columns in KEYB_COL
-            when X"0F" => page_data <= stream_ena_i;
             when others => null;
             end case;
         when "101" =>                       -- debug 0x10181800: U64_DEBUG_REGISTER
@@ -1490,7 +1469,6 @@ begin
     turbo_en        <= turbo_en_i;
     turbo_prefer    <= turbo_prefer_i;
     turbo_upd_tgl   <= turbo_upd_i;
-    stream_ena    <= stream_ena_i;
     cart_type      <= cart_type_i;
     reu_enable     <= reu_enable_i;
     reu_size       <= reu_size_i;

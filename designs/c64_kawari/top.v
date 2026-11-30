@@ -372,16 +372,12 @@ module top #(
     wire [3:0]  m_byte_en;
     wire [31:0] m_wdata, m_rdata;
     wire        mdio_in, mdio_out, eth_rst;
-    // ports of ultimate_sys: Ethernet byte streams, C64 control, UDP stream
-    wire [7:0] erx_data, mac_tx_data, st_tx_data;
+    // ports of ultimate_sys: Ethernet byte streams, C64 control
+    wire [7:0] erx_data, mac_tx_data;
     wire       erx_sof, erx_eof, erx_valid;
-    wire       mac_tx_eof, mac_tx_valid, st_tx_eof, st_tx_valid, st_req;
+    wire       mac_tx_eof, mac_tx_valid;
     wire       mac_tx_ready;
     wire       app_mdc;
-    // video and audio stream senders, merged by stream_mux (T13)
-    wire [7:0]  vs_data, as_data;
-    wire        vs_req, vs_grant, vs_valid, vs_eof, vs_ready;
-    wire        as_req, as_grant, as_valid, as_eof, as_ready;
     // the app's I2C master (T14): register port from ultimate_sys, bus side below
     wire        ai2c_we, ai2c_re, ai2c_own, ai2c_scan, kb_pause, kb_parked;
     wire        mc_i2c_hold, ai2c_parked, mc_kb_pause;   // T40 mode switch (mode_ctl)
@@ -396,8 +392,6 @@ module top #(
     wire [3:0]  ai2c_addr;
     wire [7:0]  ai2c_wdata, ai2c_rdata;
     wire [2:0]  ai2c_scl_lo, ai2c_sda_lo;
-    wire [7:0]  stream_ena, udp_addr, udp_wdata;
-    wire        udp_we;
     wire        app_c64_reset, app_c64_pause;
     // T38: the app's keyboard/joystick state (cpu_clk), merged in app_input below
     wire [63:0] app_keys;
@@ -606,7 +600,6 @@ module top #(
         .dma_req_tgl(dma_req_tgl), .dma_addr(dma_addr), .dma_we(dma_we), .dma_wdata(dma_wdata),
         .dma_bus(dma_bus), .dma_rom(dma_rom),
         .dma_done_tgl(dma_done_tgl), .dma_rdata(dma_rdata_q),
-        .stream_ena(stream_ena), .udp_we(udp_we), .udp_addr(udp_addr), .udp_wdata(udp_wdata),
         .i2c_we(ai2c_we), .i2c_re(ai2c_re), .i2c_addr(ai2c_addr), .i2c_wdata(ai2c_wdata),
         .i2c_rdata(ai2c_rdata),
         .ovl_we(ovl_we), .ovl_addr(ovl_addr), .ovl_wdata(ovl_wdata), .ovl_rdata(ovl_rdata),
@@ -648,35 +641,15 @@ module top #(
     assign MDIO_CLK = app_mdc;
     rst_sync rs_eth (.clk(clk50), .arst(cpu_rst), .rst(eth_rst));
 
-    // ---- Ethernet: RMII transceiver, shared by the MAC and the UDP streams ----
-    wire [7:0] x_data;
-    wire       x_eof, x_valid, x_ready;
+    // ---- Ethernet: RMII transceiver, the MAC's alone (K1 D20: no UDP streams), wired as Gideon's ethernet_rmii.vhd wires it ----
     rmii_transceiver rmii (
         .clock(clk50), .reset(eth_rst),
         .rmii_crs_dv(RMII_CRS_DV), .rmii_rxd(RMII_RX_DATA),
         .rmii_tx_en(RMII_TX_EN), .rmii_txd(RMII_TX_DATA),
         .eth_rx_data(erx_data), .eth_rx_sof(erx_sof), .eth_rx_eof(erx_eof), .eth_rx_valid(erx_valid),
-        .eth_tx_data(x_data), .eth_tx_eof(x_eof), .eth_tx_valid(x_valid), .eth_tx_ready(x_ready),
+        .eth_tx_data(mac_tx_data), .eth_tx_eof(mac_tx_eof), .eth_tx_valid(mac_tx_valid), .eth_tx_ready(mac_tx_ready),
         .ten_meg_mode(1'b0)
     );
-    // whole frames in turn: whoever has one waiting gets the transmitter when it
-    // is free, the MAC first, and keeps it until its last byte is taken
-    reg own_mac = 1'b0, own_st = 1'b0;
-    always @(posedge clk50)
-        if (eth_rst) begin
-            own_mac <= 1'b0; own_st <= 1'b0;
-        end else if (!own_mac && !own_st) begin
-            if (mac_tx_valid) own_mac <= 1'b1;
-            else if (st_req)  own_st  <= 1'b1;
-        end else if (own_mac && mac_tx_valid && mac_tx_eof && x_ready)
-            own_mac <= 1'b0;
-        else if (own_st && st_tx_valid && st_tx_eof && x_ready)
-            own_st <= 1'b0;
-    assign x_data  = own_st ? st_tx_data : mac_tx_data;
-    assign x_eof   = own_st ? st_tx_eof  : mac_tx_eof;
-    assign x_valid = own_st ? st_tx_valid : own_mac & mac_tx_valid;
-    assign mac_tx_ready = own_mac & x_ready;
-
 
     wire        cpu_tgl, cpu_done_tgl, cpu_we;
     wire [25:0] cpu_addr;
@@ -847,7 +820,7 @@ module top #(
     (* ASYNC_REG = "TRUE" *) reg [1:0] pause_mclk = 2'b00;
     always @(posedge mclk) pause_mclk <= {pause_mclk[0], c64_mute};
     // T37: the real SIDs' audio from the codec's ADC, mixed by the app's Socket 1/2 gains, joins here: after the
-    // SID mix and the pause gate (the freezer mutes the sockets through the mixer bytes), before I2S, HDMI and UDP
+    // SID mix and the pause gate (the freezer mutes the sockets through the mixer bytes), before I2S and HDMI
     wire        [7:0] i2s_cnt;
     wire signed [23:0] sk_l, sk_r;
     sock_audio sockaud (
@@ -886,33 +859,6 @@ module top #(
                   .bling_led(BLING_LED));
     assign LED_DATA  = 1'b0;            // case LED strip: out (OPT-bling), idle level
     assign LED_CLOCK = 1'b0;
-
-    // ---- UDP video stream (step D) -------------------------------------------------
-    udp_stream vstream (
-        .vclk(sys_clk), .pix(pix_color), .px(pix_x), .py(pix_y), .v60(v60),
-        .cpu_clk(cpu_clk), .tpl_we(udp_we && udp_addr[7:6] == 2'd0), .tpl_addr(udp_addr[5:0]),
-        .tpl_wdata(udp_wdata),
-        .eth_clk(clk50), .eth_rst(eth_rst), .enable(stream_ena[0]),
-        .tx_req(vs_req), .tx_grant(vs_grant), .tx_data(vs_data), .tx_valid(vs_valid),
-        .tx_eof(vs_eof), .tx_ready(vs_ready), .frames_sent()
-    );
-    // audio stream (T13), sharing the stream port with the video
-    udp_audio astream (
-        .snd_clk(mclk), .snd_en(audio_sample_en), .in_l(snd_l), .in_r(snd_r),
-        .cpu_clk(cpu_clk), .tpl_we(udp_we && udp_addr[7:6] == 2'd1), .tpl_addr(udp_addr[5:0]),
-        .tpl_wdata(udp_wdata),
-        .eth_clk(clk50), .eth_rst(eth_rst), .enable(stream_ena[1]),
-        .tx_req(as_req), .tx_grant(as_grant), .tx_data(as_data), .tx_valid(as_valid),
-        .tx_eof(as_eof), .tx_ready(as_ready), .pkts_sent()
-    );
-    stream_mux smux (
-        .clk(clk50), .rst(eth_rst),
-        .a_req(vs_req), .b_req(as_req), .a_grant(vs_grant), .b_grant(as_grant),
-        .a_data(vs_data), .b_data(as_data), .a_valid(vs_valid), .b_valid(as_valid),
-        .a_eof(vs_eof), .b_eof(as_eof), .a_ready(vs_ready), .b_ready(as_ready),
-        .req(st_req), .grant(own_st), .data(st_tx_data), .valid(st_tx_valid), .eof(st_tx_eof),
-        .ready(own_st & x_ready)
-    );
 
     // ---- the app's C64 control (step C), into the C64 clock ------------------------
     // (CART_TYPE is static around the reset and the force that take it)

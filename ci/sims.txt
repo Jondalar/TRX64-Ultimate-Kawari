@@ -19,7 +19,6 @@
 1|case_leds|600|ci/sim_iv.sh tb_case_leds.v
 1|mig_arb|600|ci/sim_iv.sh tb_mig_arb.v designs/c64_kawari/ddr2_port.v designs/c64_kawari/sim/mig_ui_model.v
 1|reu_map|600|ci/sim_iv.sh tb_reu_map.v designs/c64_kawari/reu_ddr_map.v designs/c64_kawari/ddr2_port.v designs/c64_kawari/sim/mig_ui_model.v
-1|udp_audio|300|ci/sim_iv.sh tb_udp_audio.v
 1|drive_mem|600|sh designs/c64_kawari/sim/drive_mem/run.sh
 2|flash_gate|900|sh designs/c64_kawari/sim/flash_gate/run.sh
 2|flash_boot|900|sh designs/c64_kawari/sim/flash_boot/run.sh
