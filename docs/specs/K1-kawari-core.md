@@ -425,3 +425,6 @@ Not built: the co-processor's, hires cursor's and extended palettes' bytes a pro
   `u64-build-env` (`kwcfg.cc` without a warning of its own) and the symbol check passes; `pack_cor.sh --no-build` then stopped at
   copying the TREX CRT sub-app (not built here), so no `.cor`, no emulator run; `ci/lint.sh tree`, `bits:c64_kawari`, `core:trx64uk`
   pass.
+- 2026-11-30: SDK 0.6.3 pinned (`sdk-0.6.3-c76404e7`, MultiCore's #191): the crash guard's counter is cleared on the RUN/STOP way back
+  from the ROM dialog, and a start message says when the guard skipped the libraries (the lock-out found on the board, reported to
+  MultiCore with Alex's go). API headers and ABI unchanged; `build.sh --check` passes.
