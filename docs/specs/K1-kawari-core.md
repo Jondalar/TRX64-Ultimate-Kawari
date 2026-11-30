@@ -279,3 +279,5 @@ setting it must write Kawari's colour registers (D14, K1.6).
   Benches (local, iverilog): scaler PASS (21 runs, 5 hires, 3 controls caught; 4,853 s CPU, so about 1,620 s at CI's JOBS=3 of 2,400),
   avout PASS, overlay_sim PASS, hdmi_timing, mode_req, udp_audio, text_geom, still60 PASS; pixlayer fails as on main (frame 4 lines 64,
   82, 100 underrun; the A/V port's layer lines), its inputs untouched. Not run: the board.
+- 2026-11-30: K1.5 built: run 46420162295 (f4d8f1b) green end to end, bitstream `c64uk-badd07274dae7cfd`: 27,536 LUT (84.5 %), 74.5 of
+  75 block RAM tiles, 38 DSP, WNS +0.094 ns; `trx64uk.cor` pre-released as `uk-main-f4d8f1b1`. Not yet on the board.
