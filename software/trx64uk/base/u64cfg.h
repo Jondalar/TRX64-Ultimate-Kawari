@@ -29,8 +29,6 @@ int op_palette_apply(CoreCtx *c, const OpArgs &a, OpOut &o);
 int op_palette_default(CoreCtx *c, const OpArgs &a, OpOut &o);
 int op_power_off(CoreCtx *c, const OpArgs &a, OpOut &o);
 int op_power_cycle(CoreCtx *c, const OpArgs &a, OpOut &o);
-const char *state_palette(CoreCtx *c);
-const char *state_palettes(CoreCtx *c);
 const char *state_sid1(CoreCtx *c);
 const char *state_sid2(CoreCtx *c);
 const char *state_s1_swin(CoreCtx *c);
@@ -62,16 +60,19 @@ const char *state_sid_map3(CoreCtx *c);
 // the two (nor did anything in the core application at TRX64U-MultiCore 3b8e2955): a freeze hook of this library would.
 void u64cfg_mute_sids(void);
 // T228 R21 (FW u64_config.cc:1277-1283): CTRL+P / CTRL+N held at power-on = PAL / NTSC for this start only (the setting is overridden, never stored). Once per
-// start; the init hook calls it (c64core.cc).
+// start; the init hook calls it (c64core.cc). u64cfg_power_on_mode: the System Mode the keys chose (0 PAL, 1 NTSC), -1 none (kwcfg.cc: the chip then
+// follows for this start only, K1 D17).
 void u64cfg_power_on_keys(void);
+int u64cfg_power_on_mode(void);
 void u64cfg_restore_mixer(CoreCtx *c);
 
-// The command interface's palette and SID map commands (the export "uci" through UciHooks): what 0 reads the 16 colours, 1 sets all, 2 sets colour idx from
-// rgb[0], 3 resets; the SID map bytes. The core hook menu_video reads the 16 colours with 0 for the ring library's Timewarp bar (lib_trx64u.cc).
-void u64cfg_palette(int what, uint8_t idx, uint8_t (*rgb)[3]);
+// The palette in force, 8 bits a component: the C64 colours of the freeze text (c64_palette), the overlay's characters on HDMI (hdmi_palette) and the
+// colours the base paints the stopped machine's picture in. kwcfg.cc sets it from Kawari's running palette (K1 D21).
+void u64cfg_show_palette(const uint8_t rgb[16][3]);
 // Makes the palette in force the source of the colours the base paints the stopped machine's picture in (api->overlay->still_palette), once the base takes
-// it; until then each call tries again. Any task; the core's service poll and the hook menu_video call it.
+// it; until then each call tries again. Any task; the core's service poll calls it.
 void u64cfg_still_palette(void);
+// The command interface's SID map command (the export "uci" through UciHooks): the SID map bytes. Its palette commands are Kawari's (kwcfg.h kw_uci_palette).
 int u64cfg_sid_map(uint8_t *data);
 
 // Which SID sits in a socket (the last detection, 0 none, 1 6581, 2 8580, ...) and the names for the screen.

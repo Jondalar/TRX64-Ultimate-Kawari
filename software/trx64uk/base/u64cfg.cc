@@ -12,6 +12,7 @@
 // cartridge port's page. lib_trx64u.cc lists the operations and states of this file with their names and arguments.
 #include "u64cfg.h"
 #include "trx64u_lib.h"
+#include "kwcfg.h"
 #include "sid_decide.h"
 #include "resid8_filter.h"
 #include <string.h>
@@ -20,7 +21,7 @@
 // ---- the settings this file reads: id, key (the menu.toml `key`) -----------------------------------------------------------------------------------
 #define KEYS(X)                                                                                                                                      \
     X(SYSMODE, "System Mode") X(SCANLINES, "HDMI Scan lines") X(ANALOG, "Analog Video Mode") X(DIGITAL, "Digital Video Mode")                          \
-    X(PPM, "Adjust Color Clock") X(PALETTE, "Palette Definition")                                                                                    \
+    X(PPM, "Adjust Color Clock")                                                                                                                     \
     X(MASTER, "Vol Master")                                                                                                                          \
     X(VOL0, "Vol UltiSid 1") X(VOL1, "Vol UltiSid 2") X(VOL2, "Vol Socket 1") X(VOL3, "Vol Socket 2") X(VOL4, "Vol Sampler L") X(VOL5, "Vol Sampler R")  \
     X(PAN0, "Pan UltiSID 1") X(PAN1, "Pan UltiSID 2") X(PAN2, "Pan Socket 1") X(PAN3, "Pan Socket 2") X(PAN4, "Pan Sampler L") X(PAN5, "Pan Sampler R") \
@@ -52,7 +53,7 @@ static const char *const key_names[K_N] = {
 #undef X
 };
 
-// the keys the menu does not have, said once (their defaults are used). Not looked for: the palette (a text setting).
+// the keys the menu does not have, said once (their defaults are used)
 static void note_missing(void)
 {
     static bool done;
@@ -61,7 +62,7 @@ static void note_missing(void)
     }
     done = true;
     for (int i = 0; i < K_N; i++) {
-        if (i != K_PALETTE && !setting_known(key_names[i])) {
+        if (!setting_known(key_names[i])) {
             lib_logf("[u64cfg] the menu has no setting \"%s\"; its default is used", key_names[i]);
         }
     }
@@ -82,19 +83,13 @@ static int VN(int id, int def)
 }
 
 // ---- video ---------------------------------------------------------------------------------------------------------------------------------
-static const uint8_t default_colors[16][3] = {
-    { 0x00, 0x00, 0x00 }, { 0xF7, 0xF7, 0xF7 }, { 0x8D, 0x2F, 0x34 }, { 0x6A, 0xD4, 0xCD }, { 0x98, 0x35, 0xA4 }, { 0x4C, 0xB4, 0x42 },
-    { 0x2C, 0x29, 0xB1 }, { 0xEF, 0xEF, 0x5D }, { 0x98, 0x4E, 0x20 }, { 0x5B, 0x38, 0x00 }, { 0xD1, 0x67, 0x6D }, { 0x4A, 0x4A, 0x4A },
-    { 0x7B, 0x7B, 0x7B }, { 0x9F, 0xEF, 0x93 }, { 0x6D, 0x6A, 0xEF }, { 0xB2, 0xB2, 0xB2 } };
-
 static uint8_t g_palette[16][3];
 static bool g_palette_valid;
-static char g_palette_name[64];
 
-// Colour i of the two palettes, the C64 colours of the freeze text (c64_palette; the picture on HDMI and A/V takes Kawari's own palette since K1
-// D15) and the overlay's characters on HDMI (hdmi_palette): red, green and blue, runs of 16
-// in the TOML A. Gideon's YUV copy of the C64 palette 0x400 behind its RGB (U64Config::rgb_to_yuv) is not written: c64_kawari decodes no register
-// there (ultimate_sys.vhd pal_we only with address bits 10:6 = 0).
+// Colour i of the two palettes, the C64 colours of the freeze text (c64_palette) and the overlay's characters on HDMI (hdmi_palette): red, green and
+// blue, runs of 16 in the TOML A. The picture on HDMI and A/V is Kawari's own palette (K1 D15); these two take the same colours, the running chip's
+// palette as Kawari holds it (K1 D21, kwcfg.cc). Gideon's YUV copy of the C64 palette 0x400 behind its RGB (U64Config::rgb_to_yuv) is not written:
+// c64_kawari decodes no register there (ultimate_sys.vhd pal_we only with address bits 10:6 = 0).
 static void put_colour(int i, const uint8_t rgb[3])
 {
     HW_WR_I(c64_palette_red, i, rgb[0]);
@@ -105,7 +100,7 @@ static void put_colour(int i, const uint8_t rgb[3])
     HW_WR_I(hdmi_palette_blue, i, rgb[2]);
 }
 
-static void program_palette(const uint8_t rgb[16][3])
+void u64cfg_show_palette(const uint8_t rgb[16][3])
 {
     memcpy(g_palette, rgb, sizeof(g_palette));
     g_palette_valid = true;
@@ -115,10 +110,9 @@ static void program_palette(const uint8_t rgb[16][3])
 }
 
 // The colours of the stopped machine's picture (api->overlay->still_palette, SDK 0.4.3; U18 T-3): the base paints its still (the picture under the open
-// menu) and a library's frame() (the ring library's Timewarp still) from the 16 colours of a source, else from its own (none for this core: MultiCore's c64
-// core sets it, and that code is not in trx64u's app), else Colodore. This library's source is the palette in force (program_palette, u64cfg_palette);
-// false before the first. It runs on the task that takes the picture, inside the base's grab lock: a copy, no lock, no call of api->overlay. A palette
-// written while it copies may give that one picture colours of both.
+// menu) from the 16 colours of a source, else from its own (none for this core: MultiCore's c64 core sets it, and that code is not in trx64u's app), else
+// Colodore. This library's source is the palette in force (u64cfg_show_palette); false before the first. It runs on the task that takes the picture,
+// inside the base's grab lock: a copy, no lock, no call of api->overlay. A palette written while it copies may give that one picture colours of both.
 static bool still_colours(uint8_t rgb[16][3])
 {
     if (!g_palette_valid) {
@@ -130,7 +124,7 @@ static bool still_colours(uint8_t rgb[16][3])
 
 // The base takes the source only once its overlay service is up, after the core's start (api.md 4.17.1.1, 4.17.15.6: OVL_E_NOSERVICE before; the core's
 // start hook runs before the service starts, run.cc). The core's service poll calls this at each pass until the base has it (c64core.cc c64_service): the
-// first pass after the service starts, 20 ms at most, sets it; the hook menu_video tries it too. A base without the member: nothing.
+// first pass after the service starts, 20 ms at most, sets it. A base without the member: nothing.
 void u64cfg_still_palette(void)
 {
     static volatile bool done;
@@ -146,33 +140,6 @@ void u64cfg_still_palette(void)
         done = true;
         lib_logf("[u64cfg] the stopped machine's picture is painted in the palette in force");
     }
-}
-
-// CONTROL 0x51-0x54 of the command interface (control_target.cc:158-199, U64Config::get_palette_rgb / set_palette_rgb / set_palette_color / reset_palette, u64_config.cc:3099-3170).
-// what 0 reads the 16 colours in force, 1 sets all, 2 sets colour idx from rgb[0], 3 back to the default colours. A palette set here is not the setting's: the next change of the
-// palette's group loads the configured one again (the name is forgotten, as the firmware's effectuate always reads the file again).
-void u64cfg_palette(int what, uint8_t idx, uint8_t (*rgb)[3])
-{
-    if (what == 0) {
-        memcpy(rgb, g_palette_valid ? g_palette : default_colors, sizeof(g_palette));
-        return;
-    }
-    if (what == 2) {
-        if (idx >= 16) {                                            // the palettes have 16 colours; trxuci_api.h leaves the bound to the callee
-            return;
-        }
-        if (!g_palette_valid) {
-            memcpy(g_palette, default_colors, sizeof(g_palette));
-            g_palette_valid = true;
-        }
-        memcpy(g_palette[idx], rgb[0], 3);
-        put_colour(idx, rgb[0]);
-    } else {
-        uint8_t all[16][3];
-        memcpy(all, what == 1 ? rgb : default_colors, sizeof(all));
-        program_palette(all);
-    }
-    g_palette_name[0] = 0;
 }
 
 // sscanf's %x: blanks, an optional 0x, at least one hex digit
@@ -234,10 +201,9 @@ static bool parse_vpl(const char *text, int n, uint8_t rgb[16][3])
 
 static const char *palette_dir(void) { return "/flash/data"; }
 
-// 0 on success; the file by name from the data folder of the flash, or a full path.
-static int load_palette(const char *name, char *msg, int msglen)
+// A .vpl by name from the data folder of the flash, or by its full path: 0 and its 16 colours, or 1 and the reason.
+static int read_vpl(const char *name, uint8_t rgb[16][3], char *msg, int msglen)
 {
-    uint8_t rgb[16][3];
     char path[200];
     if (name[0] == '/') {
         snprintf(path, sizeof(path), "%s", name);
@@ -262,8 +228,6 @@ static int load_palette(const char *name, char *msg, int msglen)
         snprintf(msg, msglen, "%s: not a palette (16 lines of three hex numbers)", path);
         return 1;
     }
-    program_palette(rgb);
-    snprintf(g_palette_name, sizeof(g_palette_name), "%s", name);
     return 0;
 }
 
@@ -288,6 +252,9 @@ static int g_sys = -1, g_ppm = 0;                 // the host brought the pictur
 int fx_video(CoreCtx *, const OpArgs &, OpOut &o)
 {
     int sys = V(K_SYSMODE);
+    // K1 D17: the chip in Kawari's image has the line format of the mode before the mode reaches the machine (a new mode restarts Kawari, which reads
+    // its chip from the image then)
+    kw_follow_mode(sys);
     HW_WR(c64_scanlines_on, (uint8_t)V(K_SCANLINES, 1));
     int dig = V(K_DIGITAL);
     HW_WR(u64_connectors_hdmi_enable, dig == 2 ? 0 : 1);  // Auto: the screen is HDMI unless the user says DVI (the EDID tells nothing a DVI monitor does not also say)
@@ -317,63 +284,28 @@ int fx_video(CoreCtx *, const OpArgs &, OpOut &o)
         b->video_set_pll(sys, ppm);                   // the colour clock's offset goes with the PLL setting (Gideon's setPllOffset is empty), then the HDMI PLL's reset
         g_ppm = ppm;
     }
-    // the palette: the file named in the setting, else the default colours
-    const char *pal = setting_text(key_names[K_PALETTE]);
-    if (*pal) {
-        if (strcmp(pal, g_palette_name)) {
-            if (load_palette(pal, o.msg, o.msglen)) {
-                program_palette(default_colors);
-                g_palette_name[0] = 0;
-                return OPE_FAILED;
-            }
-        }
-    } else if (!g_palette_valid || g_palette_name[0]) {
-        program_palette(default_colors);
-        g_palette_name[0] = 0;
-    }
     return OPE_OK;
 }
 
+// A .vpl in the Library (K1 D21: the palette is Kawari's, the setting "Palette Definition" is gone): "Apply palette" puts its colours into the running
+// chip's palette for this run (Kawari's registers, the freeze text, the still), not into the settings, as the firmware's apply left its setting alone;
+// "Set as default" stores them as the running chip's palette in Kawari's settings (kwcfg.cc).
 int op_palette_apply(CoreCtx *, const OpArgs &a, OpOut &o)
 {
-    return load_palette(a.s(0), o.msg, o.msglen) ? OPE_FAILED : OPE_OK;
-}
-
-// "Set as Default" (a .vpl in the Library): the palette is applied and its name is the setting, so every start takes it
-int op_palette_default(CoreCtx *, const OpArgs &a, OpOut &o)
-{
-    if (load_palette(a.s(0), o.msg, o.msglen)) {
+    uint8_t rgb[16][3];
+    if (read_vpl(a.s(0), rgb, o.msg, o.msglen)) {
         return OPE_FAILED;
     }
-    OpIn in[2] = { in_str("key", "Palette Definition"), in_str("value", a.s(0)) };
-    OpResult r;
-    g_api->ops->call("settings.set", in, 2, &r);
-    snprintf(o.msg, o.msglen, "Palette %s is the default", a.s(0));
-    return OPE_OK;
+    return kw_palette_put(rgb, false, o.msg, o.msglen) ? OPE_FAILED : OPE_OK;
 }
 
-// T228 R21 #16, FW U64Config::list_palettes (u64_config.cc:3072-3097): the choices of "Palette Definition" are the empty text and the files with the extension .vpl in the
-// data folder of the flash. The rows of the pick list (picklist.h): value, label. The app ABI's entry keeps 55 characters of a name: one that long may have been cut and is left out.
-const char *state_palettes(CoreCtx *)
+int op_palette_default(CoreCtx *, const OpArgs &a, OpOut &o)
 {
-    static char t[24 * 60];
-    static SvcFsEntry ent[24];
-    int p = snprintf(t, sizeof(t), "\tBuilt-in\n");
-    int n = g_api->fs->list(palette_dir(), ent, 24);
-    for (int i = 0; i < n; i++) {
-        const char *x = strrchr(ent[i].name, '.');
-        bool cut = strlen(ent[i].name) >= sizeof(ent[i].name) - 1;
-        if (ent[i].dir || cut || !x || strcasecmp(x, ".vpl") || p + (int)strlen(ent[i].name) + 3 >= (int)sizeof(t)) {
-            continue;
-        }
-        p += snprintf(t + p, sizeof(t) - p, "%s\n", ent[i].name);
+    uint8_t rgb[16][3];
+    if (read_vpl(a.s(0), rgb, o.msg, o.msglen)) {
+        return OPE_FAILED;
     }
-    return t;
-}
-
-const char *state_palette(CoreCtx *)
-{
-    return g_palette_name[0] ? g_palette_name : "Default colours";
+    return kw_palette_put(rgb, true, o.msg, o.msglen) ? OPE_FAILED : OPE_OK;
 }
 
 // ---- audio ---------------------------------------------------------------------------------------------------------------------------------
@@ -439,6 +371,13 @@ int fx_audio(CoreCtx *, const OpArgs &, OpOut &)
     return OPE_OK;
 }
 
+static int g_power_on_sys = -1;
+
+int u64cfg_power_on_mode(void)
+{
+    return g_power_on_sys;
+}
+
 void u64cfg_power_on_keys(void)
 {
     static bool done;
@@ -459,6 +398,7 @@ void u64cfg_power_on_keys(void)
     int mode = ((m[key_p >> 3] >> (key_p & 7)) & 1) ? 0 : ((m[key_n >> 3] >> (key_n & 7)) & 1) ? 1 : -1;   // PAL = 0, NTSC = 1: the first two values of System Mode
     if (mode >= 0) {
         setting_override("System Mode", mode);                     // not applied here: the init hook (c64core.cc) calls this before the settings are applied
+        g_power_on_sys = mode;
         lib_logf("[u64cfg] power-on key: %s for this start", mode ? "NTSC" : "PAL");
     }
 }

@@ -137,6 +137,13 @@ op	u64.set_palette	name:path:0:0:519:
 op	u64.power_off
 op	u64.power_cycle
 op	machine.power_off
+op	kawari.fx_chip	value:int:-2000:2000:0:
+op	kawari.fx_flags	value:int:-2000:2000:0:
+op	kawari.fx_bank	value:int:-2000:2000:0:
+op	kawari.fx_select	value:int:-2000:2000:0:
+op	kawari.fx_edit	value:int:-2000:2000:0:
+op	kawari.reload
+op	kawari.factory	chip:enum:0:4:0:running|6567R8|6569R3|6567R56A|6569R1
 op	online.set	field:string:0:0:16:	text:string:0:0:120:
 op	online.next_source
 op	online.clear
@@ -232,8 +239,6 @@ state	drive.suggest.g64
 state	drive.suggest.d81
 state	drive.suggest.save_d64
 state	drive.suggest.save_g64
-state	u64.palette
-state	u64.palettes
 state	u64.sid1_type
 state	u64.sid2_type
 state	u64.s1_swin
@@ -260,6 +265,8 @@ state	u64.sid_map0
 state	u64.sid_map1
 state	u64.sid_map2
 state	u64.sid_map3
+state	kawari.chip
+state	kawari.dirty
 state	online.src
 state	online.ftitle
 state	online.l.source

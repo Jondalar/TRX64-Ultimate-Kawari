@@ -7,6 +7,7 @@
 #include "c64core.h"
 #include "trx64u_ops.h"
 #include "u64cfg.h"
+#include "kwcfg.h"
 #include "trx64u_lib.h"
 #include <stdio.h>
 #include <string.h>
@@ -442,11 +443,12 @@ static void service_job(void)
     g_st.job = J_NONE;
 }
 
-// c64.service (desc.toml [core] service_op, every 20 ms while the machine runs): the source of the still's colours until the base takes it (u64cfg.h), the
-// program job, then the drive's write-back on the same task (T104.1 D15).
+// c64.service (desc.toml [core] service_op, every 20 ms while the machine runs): the source of the still's colours until the base takes it (u64cfg.h),
+// Kawari's settings (kwcfg.h: its state, its writes into the settings), the program job, then the drive's write-back on the same task (T104.1 D15).
 int c64_service(CoreCtx *, const OpArgs &, OpOut &o)
 {
     u64cfg_still_palette();
+    kw_service();
     service_job();
     const Cbm1541Api *d = X_GET(X_DRIVE, Cbm1541Api, service);
     o.more = d && d->service();
@@ -805,13 +807,15 @@ int c64_hook_slot_eject(int slot, char *msg, int msglen)
 }
 
 // ---- the hooks (core_hooks.h; lib_trx64u.cc exports them) ------------------------------------------------------------------------------------------
-// init: CTRL+P / CTRL+N at power-on (once, before the settings are applied, T228 R21), the machine held in reset (C64_MODE), drive A reset with it when
-// "Resets when C64 resets" is on, and what the reset ends: a program that was still waiting for READY, the program the machine had run (T228 R20 1/7).
+// init: CTRL+P / CTRL+N at power-on (once, before the settings are applied, T228 R21), the machine held in reset (C64_MODE), Kawari's settings (K1.6,
+// kwcfg.h: the first call writes its image from the settings, a later one puts in a chip stored since), drive A reset with it when "Resets when C64
+// resets" is on, and what the reset ends: a program that was still waiting for READY, the program the machine had run (T228 R20 1/7).
 // The drive reset is cbm1541.reset, which makes no drive (-1: none there); its result is not the reset's (c64.cc ignored it), a failure is logged.
 int c64_hook_init(char *, int)
 {
     u64cfg_power_on_keys();
     c64_mode_reset(true);
+    kw_init_hook();
     if (setting_ix("Resets when C64 resets", 1)) {
         const Cbm1541Api *d = X_GET(X_DRIVE, Cbm1541Api, reset);
         char m[OP_MSG_MAX];

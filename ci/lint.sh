@@ -23,6 +23,7 @@
 #  - software/trx64uk (U18): the pinned SDK's reverse lint (rtl_check.py lint-src) on our libraries' sources and uci/; the SDK from SDK_FETCH
 #    (fetch_sdk.sh: --release, the default, MultiCore's release in the builds repository; --download, our Gitea registry, for a pin with sdk_package)
 #  - c64_kawari's TOML A against designs/c64_kawari (the same SDK's rtl_check.py check)
+#  - tools/kw_image.py writes the checked-in Kawari image (designs/c64_kawari/mem/kw_image.mem) and the app's copy (base/kw_factory.h) byte for byte
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 cd "$ROOT"
@@ -143,6 +144,11 @@ check "rtl_check (c64_kawari's TOML A against the RTL)" bash -c '
   sh "$T/build.sh" --check || exit 1
   S="$T/.sdk/trx64-sdk-$(sed -n "s/^sdk_version=//p" "$T/sdk.pin")"
   python3 -I "$S/tools/rtl_check.py" check --design designs/c64_kawari --toml-a software/trx64uk/gateware/c64_kawari.toml --maps "$S/maps"'
+check "kw_image.py (the bitstream's Kawari image and the app's factory table)" bash -c '
+  D="$(mktemp -d)"
+  python3 -I tools/kw_image.py "$D/kw_image.mem" "$D/kw_factory.h" &&
+    cmp designs/c64_kawari/mem/kw_image.mem "$D/kw_image.mem" && cmp software/trx64uk/base/kw_factory.h "$D/kw_factory.h"
+  rc=$?; rm -rf "$D"; exit $rc'
 fi
 
 if [ ${#fails[@]} -gt 0 ]; then echo "FAILED: ${fails[*]}"; exit 1; fi

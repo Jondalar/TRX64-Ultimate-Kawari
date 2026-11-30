@@ -137,3 +137,25 @@ void setting_override(const char *key, int ix)
         s->override_value(k, ix);
     }
 }
+
+void setting_apply(const char *key)
+{
+    const SvcSettings *s = g_api->settings;
+    int k = s ? key_ix(s, key) : -1;
+    if (k >= 0) {
+        s->apply(k);
+    }
+}
+
+int setting_layer(const char *key)
+{
+    const SvcSettings *s = g_api->settings;
+    int k = s ? key_ix(s, key) : -1;
+    return k >= 0 ? s->layer(k) : -1;
+}
+
+uint32_t settings_generation(void)
+{
+    const SvcSettings *s = g_api->settings;
+    return s ? s->generation() : 0;
+}

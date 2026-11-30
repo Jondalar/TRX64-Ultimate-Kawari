@@ -4,8 +4,8 @@
 #
 # T228 (Restart 2026-11-17): the structure is the generic core menu of T212 alone (F1 Home, F3 Library, F5 machine, F7 APP, F8 System); no F2 and no F4
 # area (R1). R2: no "Reboot, clear memory" (F8's generic "Restart core"), no "Pause / resume"; R3: no "Save C64 memory" and no "Save REU memory". R9: F5 has
-# the core's tabs C64, TRX and Expansion with headings, then Video, Audio (R5: "SID sockets" and "Emulated SIDs" are two rows under the heading reDIP:SID at its
-# end, each opens a page), Input. F7 is one tab of sections (T212 D12); the sub-apps' rows are not here: each brings them in its own menu record (TREX CRT's
+# the core's tabs C64, TRX and Expansion with headings, then Video (K1.6: its row Kawari opens the page of Kawari's settings), Audio (R5: "SID sockets" and
+# "Emulated SIDs" are two rows under the heading reDIP:SID at its end, each opens a page), Input. F7 is one tab of sections (T212 D12); the sub-apps' rows are not here: each brings them in its own menu record (TREX CRT's
 # Dump, Inspect and Flash on F7; no Softboot in trx64u, Alex 2026-11-24: it runs a .cfw's firmware application, not on this bitstream), and the F3 tabs Online
 # and Results come with the online library (linked into the app, its menu record apps/online/app.toml in record 7; MultiCore T239.3 L-3, D58, U21; their keys are in its record too). R6: F8 is the one generic System tab; under its Network heading
 # two rows open the pages Network settings and FTP hosts (K1 D20: no Streams page, the bitstream has no UDP streams). R7: the Ultimate's device settings (power, wake on Wi-Fi, LEDs) are in no tab
@@ -76,12 +76,12 @@ key = "F5"                       # the core's short title ("C64") names it
   groups = ["Cartridge", "REU", "Ultimate"]
   ui = { sections = true }
   n = 3
-  [[area.tab]]                    # D14: section Picture = System mode, then the generic Picture/Scale rows (routed rows follow the first block), section Output
-  id = "video"
+  [[area.tab]]                    # D14: section Picture = System mode, then the generic Picture/Scale rows (routed rows follow the first block), section Output;
+  id = "video"                    # K1.6 (D14): a row Kawari opens the page of Kawari's settings, its groups Chip, Colours, Composite each under its heading
   name = "Video"
   widget = "settings"
-  groups = ["Picture", "Output"]
-  ui = { sections = true }
+  groups = ["Picture", "Output", "Chip", "Colours", "Composite"]
+  ui = { sections = true, pages = "Kawari=Chip+Colours+Composite" }
   n = 4
   [[area.tab]]                    # no generic volume (the core has its own mixer, own_volume); R5: the SID sockets and the emulated SIDs are two rows under a heading of their own
   id = "audio"
@@ -660,7 +660,7 @@ ext = ".cfg"
   op = "settings.load_file"
   bind = [ { arg = "path", file = true } ]
 
-[[filetype]]
+[[filetype]]                       # K1 D21: a palette is Kawari's running chip's (base/kwcfg.cc): for this run, or stored in its settings
 ext = ".vpl"
   [[filetype.action]]
   label = "Apply palette"
@@ -668,7 +668,7 @@ ext = ".vpl"
   op = "u64.apply_palette"
   bind = [ { arg = "name", file = true } ]
   [[filetype.action]]
-  label = "Set as default"
+  label = "Set as Kawari palette"
   key = "S"
   op = "u64.set_palette"
   bind = [ { arg = "name", file = true } ]
@@ -756,6 +756,8 @@ off_ask_auto = ["Off", "Ask", "Auto"]
 vols = ["Off", "-42 dB", "-36 dB", "-30 dB", "-27 dB", "-24 dB", "-18 dB", "-17 dB", "-16 dB", "-15 dB", "-14 dB", "-13 dB", "-12 dB", "-11 dB", "-10 dB", "-9 dB", "-8 dB", "-7 dB", "-6 dB", "-5 dB", "-4 dB", "-3 dB", "-2 dB", "-1 dB", "0 dB", "+1 dB", "+2 dB", "+3 dB", "+4 dB", "+5 dB", "+6 dB"]
 pans = ["Left 5", "Left 4", "Left 3", "Left 2", "Left 1", "Center", "Right 1", "Right 2", "Right 3", "Right 4", "Right 5"]
 sysmodes = ["PAL", "NTSC", "PAL-60", "NTSC-50"]
+kw_chips = ["6567R8", "6569R3", "6567R56A", "6569R1"]     # Kawari's chip models 0-3 (common.vh CHIP*), the image's byte 0x1F
+kw_colours = ["0 Black", "1 White", "2 Red", "3 Cyan", "4 Purple", "5 Green", "6 Blue", "7 Yellow", "8 Orange", "9 Brown", "10 Light red", "11 Dark grey", "12 Grey", "13 Light green", "14 Light blue", "15 Light grey"]
 scanres = ["SD (480p/576p)", "HD (720p)", "FullHD (1080p)", "PC 800 x 600", "PC 1024 x 768", "PC 1280 x 1024"]
 sidbase = ["Unmapped", "$D400", "$D420", "$D440", "$D460", "$D480", "$D4A0", "$D4C0", "$D4E0", "$D500", "$D520", "$D540", "$D560", "$D580", "$D5A0", "$D5C0", "$D5E0", "$D600", "$D620", "$D640", "$D660", "$D680", "$D6A0", "$D6C0", "$D6E0", "$D700", "$D720", "$D740", "$D760", "$D780", "$D7A0", "$D7C0", "$D7E0", "$DE00", "$DE20", "$DE40", "$DE60", "$DE80", "$DEA0", "$DEC0", "$DEE0", "$DF00", "$DF20", "$DF40", "$DF60", "$DF80", "$DFA0", "$DFC0", "$DFE0"]
 sidbase_u = ["Unmapped", "$D400", "$D420", "$D440", "$D460", "$D480", "$D4A0", "$D4C0", "$D4E0", "$D500", "$D520", "$D540", "$D560", "$D580", "$D5A0", "$D5C0", "$D5E0", "$D600", "$D620", "$D640", "$D660", "$D680", "$D6A0", "$D6C0", "$D6E0", "$D700", "$D720", "$D740", "$D760", "$D780", "$D7A0", "$D7C0", "$D7E0"]
@@ -865,16 +867,323 @@ default = 1
 when = "live"
 apply = "u64.fx_video"
 
+[[core_setting]]                 # K1.6 (D13): Kawari's settings EEPROM held in the settings. Per chip model six texts of hex numbers, the chip's bank
+group = "hidden"                 # (base/kwcfg.cc: colours RRGGBB of 6 bits eight to a key; lumas and phases two digits, amplitudes one, sixteen each;
+key = "Kawari 6567R8 Colours 0-7"  # Levels: the black level, two digits, and the burst amplitude, one), empty: the factory settings of Kawari's utility
+text = true                      # (base/kw_factory.h, tools/kw_image.py). The base holds at most 340 settings and a .cfg of 16 KB (its settings.h,
+default = ""                     # settings.cc), which a key per byte would pass. They stand before the page's rows: a run of every setting (the
+maxlen = 60                      # start, Load settings, Discard) takes the banks first.
+apply = "kawari.fx_bank"
+
 [[core_setting]]
-group = "Output"
-key = "Palette Definition"
-label = "Palette definition"
+group = "hidden"
+key = "Kawari 6567R8 Colours 8-15"
 text = true
-pick = "u64.palettes"
-empty = "Built-in"
 default = ""
 maxlen = 60
-apply = "u64.fx_video"
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6567R8 Lumas"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6567R8 Phases"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6567R8 Amplitudes"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6567R8 Levels"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6569R3 Colours 0-7"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6569R3 Colours 8-15"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6569R3 Lumas"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6569R3 Phases"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6569R3 Amplitudes"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6569R3 Levels"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6567R56A Colours 0-7"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6567R56A Colours 8-15"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6567R56A Lumas"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6567R56A Phases"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6567R56A Amplitudes"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6567R56A Levels"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6569R1 Colours 0-7"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6569R1 Colours 8-15"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6569R1 Lumas"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6569R1 Phases"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6569R1 Amplitudes"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari 6569R1 Levels"
+text = true
+default = ""
+maxlen = 60
+apply = "kawari.fx_bank"
+
+[[core_setting]]                 # K1.6: Kawari's DISPLAY_FLAGS and DISPLAY_FLAGS2 (the image's bytes 0x04, 0x06; Kawari reads them at its restart), kept for
+group = "hidden"                 # its utility's round trip; the defaults are kw_image.py's
+key = "Kawari Display Flags"
+range = [0, 255]
+default = 128
+apply = "kawari.fx_flags"
+
+[[core_setting]]
+group = "hidden"
+key = "Kawari Display Flags 2"
+range = [0, 255]
+default = 0
+apply = "kawari.fx_flags"
+
+[[core_setting]]                 # K1.6 (D14, D17): the page Kawari. The chip model (the image's byte 0x1F); its bit 0 is the line format: a chip of the
+group = "Chip"                   # other format moves System Mode (PAL <-> PAL-60, NTSC <-> NTSC-50), and a System Mode of the other format gives the chip
+key = "Kawari Chip"              # the format's default (6569R3, 6567R8). The 6567R56A runs 64 x 262 on the host's NTSC timing (65 x 263): K1 D17, open.
+label = "Chip model"
+list = "kw_chips"
+default = 1
+when = "live"
+apply = "kawari.fx_chip"
+
+[[core_setting]]                 # which colour the rows below show and change (of the running chip's bank); every row is stored as the value it shows
+group = "Colours"
+key = "Kawari Colour"
+label = "Colour"
+list = "kw_colours"
+default = 0
+when = "live"
+apply = "kawari.fx_select"
+
+[[core_setting]]
+group = "Colours"
+key = "Kawari Red"
+label = "Red"
+range = [0, 63]
+default = 0
+when = "live"
+apply = "kawari.fx_edit"
+
+[[core_setting]]
+group = "Colours"
+key = "Kawari Green"
+label = "Green"
+range = [0, 63]
+default = 0
+when = "live"
+apply = "kawari.fx_edit"
+
+[[core_setting]]
+group = "Colours"
+key = "Kawari Blue"
+label = "Blue"
+range = [0, 63]
+default = 0
+when = "live"
+apply = "kawari.fx_edit"
+
+[[core_setting]]
+group = "Colours"
+key = "Kawari Luma"
+label = "Luma"
+range = [0, 63]
+default = 0
+when = "live"
+apply = "kawari.fx_edit"
+
+[[core_setting]]
+group = "Colours"
+key = "Kawari Phase"
+label = "Phase"
+range = [0, 255]
+default = 0
+when = "live"
+apply = "kawari.fx_edit"
+
+[[core_setting]]
+group = "Colours"
+key = "Kawari Amplitude"
+label = "Amplitude"
+range = [0, 15]
+default = 0
+when = "live"
+apply = "kawari.fx_edit"
+
+[[core_setting]]
+group = "Composite"
+key = "Kawari Black Level"
+label = "Black level"
+range = [0, 63]
+default = 0
+when = "live"
+apply = "kawari.fx_edit"
+
+[[core_setting]]
+group = "Composite"
+key = "Kawari Burst Amplitude"
+label = "Burst amplitude"
+range = [0, 15]
+default = 0
+when = "live"
+apply = "kawari.fx_edit"
+
+[[node]]                          # K1.6: the chip Kawari runs (STATUS), the running chip's bank back to the factory settings, and the image again from the
+anchor = "F5/video/Chip"          # settings (a palette applied for this run only goes with it)
+kind = "state"
+state = "kawari.chip"
+label = "Running chip"
+order = 10
+
+[[node]]
+anchor = "F5/video/Composite"
+kind = "op"
+label = "Factory settings"
+op = "kawari.factory"
+bind = [ { arg = "chip", str = "running" } ]
+order = 20
+
+[[node]]
+anchor = "F5/video/Composite"
+kind = "op"
+label = "Reload from settings"
+op = "kawari.reload"
+order = 21
 
 [[core_setting]]
 group = "Volumes"

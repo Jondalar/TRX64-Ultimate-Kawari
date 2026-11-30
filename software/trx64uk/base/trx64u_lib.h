@@ -32,6 +32,9 @@ const char *setting_text(const char *key);          // a text setting's text wit
 bool settings_ready(void);                          // the base has merged this menu's settings
 bool setting_set(const char *key, int ix);          // settings.find + settings.set: stored (the .cfg with Auto Save Config), not applied
 void setting_override(const char *key, int ix);     // settings.find + settings.override_value: this run only, not applied
+void setting_apply(const char *key);                // settings.find + settings.apply: the setting's operation with the value in force (lock holder)
+int setting_layer(const char *key);                 // settings.layer: 0 the default, 1 the host's flash, 2 the core's .cfg; -1 no such setting
+uint32_t settings_generation(void);                 // settings.generation: 0 without settings
 
 // ---- the groups
 // The five groups base 3.3 added to LibApi are there on base 4.0, which this library is linked with (api.md 3.2.12): sync, settings, ctx and
@@ -73,11 +76,12 @@ static inline void ddr_write(uint32_t off, const void *p, uint32_t n)
 
 // The registers of the bitstream: every address, field and value is a name of the driver table, drvtab.h, which the build generates from c64_kawari's
 // TOML A (../gateware/c64_kawari.toml; MultiCore T239.3 D31, D34, api.md 6.17): DRV_<block>_<property>_RD() / _WR(v), a run's _RD(i) / _WR(i, v),
-// _<field>_MASK / _SHIFT, _<state>. HW_RD, HW_WR and HW_WR_I take a block and property as one name (HW_RD(cart_regs_stop)) and touch the register only
+// _<field>_MASK / _SHIFT, _<state>. HW_RD, HW_RD_I, HW_WR and HW_WR_I take a block and property as one name (HW_RD(cart_regs_stop)) and touch the register only
 // once the base has handed the core over (g_api->io is set then, api.md 4.15.1); before that a write does nothing and a read gives 0. A 16- or
 // 32-bit register is one access: the bus converter splits it into its bytes, byte 0 first (gateware/c64_kawari.toml has the RTL lines).
 #include "drvtab.h"
 #define HW_RD(bp) (g_api->io ? DRV_##bp##_RD() : 0)
+#define HW_RD_I(bp, i) (g_api->io ? DRV_##bp##_RD(i) : 0)
 #define HW_WR(bp, v)                                                                                                                         \
     do {                                                                                                                                       \
         if (g_api->io) {                                                                                                                       \

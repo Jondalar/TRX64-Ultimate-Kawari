@@ -8,6 +8,7 @@
 // operations and states of this file with their names and arguments.
 #include "trx64u_ops.h"
 #include "u64cfg.h"
+#include "kwcfg.h"
 #include "trx64u_lib.h"
 #include <string.h>
 
@@ -1132,7 +1133,7 @@ static bool uci_ef_clear(uint8_t bank, bool high)
 }
 
 static const UciHooks uci_hooks = { sizeof(UciHooks), uci_reu, uci_drive_info, uci_drive_do, u64cfg_sid_map, "/temp/c64_memory.bin", uci_ef_clear,
-                                    uci_ramdrive, u64cfg_palette };
+                                    uci_ramdrive, kw_uci_palette };
 const UciHooks *trx64u_uci_hooks(void) { return &uci_hooks; }
 
 // ---- the Ultimate DMA service (dmasvc.cc, FW network/socket_dma.cc:129-232): what a command of port 64 does here, by the names the server calls (dma.*). The server stages

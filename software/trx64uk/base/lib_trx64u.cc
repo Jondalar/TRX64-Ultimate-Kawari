@@ -1,12 +1,13 @@
 // The trx64u base library (U18 D5): its entry, its record, its core hooks and what its files share (trx64u_lib.h). The record is one list of operations and
 // one of state values (LibRecord takes one of each): those of trx64u_ops.cc, of u64cfg.cc and of c64core.cc (the C64 descriptor's code), which registered
-// themselves as three contributors ("trx64u", "u64cfg", "c64") in the core application. A library has no contributor name of its own to give: the loader
-// registers everything under the library's name, "trx64u".
+// themselves as three contributors ("trx64u", "u64cfg", "c64") in the core application, and those of kwcfg.cc (Kawari's settings, K1.6). A library has no
+// contributor name of its own to give: the loader registers everything under the library's name, "trx64u".
 #include "trx64u_lib.h"
 #include "libfmt.h"
 #include "core_hooks.h"
 #include "trx64u_ops.h"
 #include "u64cfg.h"
+#include "kwcfg.h"
 #include "c64core.h"
 #include "libslot.h"
 #include "libslots.h"
@@ -133,6 +134,8 @@ static const ArgSpec text_arg[] = { ARG_STRING("text", 63) };
 static const ArgSpec dma_write_args[] = { ARG_INT("address", 0, 0xFFFF), ARG_BLOB("data") };
 static const ArgSpec mem_read_args[] = { ARG_INT("address", 0, 0xFFFF), ARG_INT("length", 1, OP_DATA_MAX) };
 static const ArgSpec mem_write_args[] = { ARG_INT("address", 0, 0xFFFF), ARG_STRING("data", 254) };
+static const char *const kw_chip_labels[] = { "running", "6567R8", "6569R3", "6567R56A", "6569R1" };
+static const ArgSpec kw_factory_args[] = { ARG_ENUM("chip", kw_chip_labels, 5) };
 
 static const LibOpDecl ops[] = {
     // trx64u_ops.cc
@@ -182,6 +185,14 @@ static const LibOpDecl ops[] = {
     { "u64.power_off", 0, 0, op_power_off },
     { "u64.power_cycle", 0, 0, op_power_cycle },
     { "machine.power_off", 0, 0, op_power_off },                // U24 T3: the base's machine:poweroff names it
+    // kwcfg.cc: Kawari's settings (K1.6), the applies of menu.toml's Kawari keys and the page's two actions
+    { "kawari.fx_chip", value_arg, 1, kw_fx_chip },
+    { "kawari.fx_flags", value_arg, 1, kw_fx_flags },
+    { "kawari.fx_bank", value_arg, 1, kw_fx_bank },
+    { "kawari.fx_select", value_arg, 1, kw_fx_select },
+    { "kawari.fx_edit", value_arg, 1, kw_fx_edit },
+    { "kawari.reload", 0, 0, kw_op_reload },
+    { "kawari.factory", kw_factory_args, 1, kw_op_factory },
     // c64core.cc: what desc.toml names (put_op, service_op, type_op, run_op), the program and cartridge runs of the menu, the base's "Run with App" (MultiCore
     // PRG_APP_OP), the Library's T64 list (menuvlist.cc), the DMA service (dmasvc.cc) and the machine's memory (MultiCore memops.h)
     { "machine.read_mem", mem_read_args, 2, c64_mem_read },
@@ -231,8 +242,6 @@ static const LibStateDecl states[] = {
     { "machine.suggest.reu", state_suggest_reu },
     { "machine.suggest.cart", state_suggest_cart },
     // u64cfg.cc
-    { "u64.palette", state_palette },
-    { "u64.palettes", state_palettes },
     { "u64.sid1_type", state_sid1 },
     { "u64.sid2_type", state_sid2 },
     { "u64.s1_swin", state_s1_swin },
@@ -259,6 +268,9 @@ static const LibStateDecl states[] = {
     { "u64.sid_map1", state_sid_map1 },
     { "u64.sid_map2", state_sid_map2 },
     { "u64.sid_map3", state_sid_map3 },
+    // kwcfg.cc
+    { "kawari.chip", kw_state_chip },
+    { "kawari.dirty", kw_state_dirty },
     // c64core.cc
     { "c64.program", c64_prg_name },
     { "c64.pending", c64_prg_pending },

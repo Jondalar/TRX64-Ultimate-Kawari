@@ -8,7 +8,7 @@ no library file: every library is a `[[library]]` of `app/toml_b.toml`, with its
 
 | Folder | Library | Holds |
 |---|---|---|
-| `base/` | `trx64u`, the base | the menu (`menu.toml`), its operations (`trx64u_ops`), the C64U settings (`u64cfg`), the core hooks (export `corehooks`) |
+| `base/` | `trx64u`, the base | the menu (`menu.toml`), its operations (`trx64u_ops`), the C64U settings (`u64cfg`), Kawari's settings and the page Kawari of F5 Video (`kwcfg`, K1.6: the image of its settings EEPROM held in the core's settings; `kw_factory.h` is `tools/kw_image.py`'s), the core hooks (export `corehooks`) |
 | `uci/` | `uci`, linked into the app | the Ultimate Command Interface ($DF1C): DOS targets 1 and 2, NETWORK 3, CONTROL 4, the slot registers and the export `uci`; MultiCore's `uci.cc`, `uci_slot.cc`, `uci_exports.cc` and headers as `trxuci*` (PROVENANCE in each), ours since the owner split (U18 §5); the command interface server and its NETWORK target from SDK 0.4.6's hand-over (`command_intf.cc`, `network_target.cc`, T239.3 D48), its registers from the TOML A's block `cmd_if`, and six firmware headers the SDK no longer ships |
 | `gateware/` | - | `c64_kawari.toml`: the TOML A of the bitstream (record version 7), the registers as the app's I/O bus sees them |
 | `app/` | - | `toml_b.toml`: the TOML B of trx64u's app, the libraries it is linked with: the SDK's shared ones, `uci/` and our four (MultiCore T239.3 D31, D58) |
