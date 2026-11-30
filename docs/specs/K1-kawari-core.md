@@ -306,3 +306,13 @@ setting it must write Kawari's colour registers (D14, K1.6).
   build.tcl's VHDL and the dma_bus, input, usb and eth benches (control: the old `tb_dma_bus.vhd` is refused, "no port named STREAM_ENA");
   eth PASS under nvc (40 of 40 frames; control: Gideon's unpatched `eth_transmit.vhd` FAILs, 19 frames cut); ntsc's mode_ctl PASS;
   `ci/lint.sh bits:c64_kawari`, `core:trx64uk` (rtl_check: 36 blocks, 145 properties), `tree` pass.
+- 2026-11-30: D20, the application's part. `base/menu.toml`: the System tab's page Streams (group `Streams`, anchor `F8/expert/Streams`)
+  with its four rows (Start and Stop VIC stream, Start and Stop audio stream: `stream.start`, `stream.stop`, the states `stream.vic`,
+  `stream.audio`, `stream.vic_on`/`_off`, `stream.audio_on`/`_off`) and the two settings only the streams read (`Stream VIC to`, `Stream
+  Audio to`); the Network heading opens Network settings and FTP hosts. Nothing of ours served the streams (no `stream.*` in `base/*.cc`,
+  no stream capability in `desc.toml`, none in the software README): the operations and states are the base's (Q10), so `ops_trx64u.txt`
+  keeps its three operations and nine states. `pack_cor.sh` run locally (u64-build-env through `container`; the packed bitstream
+  c64uk-1b38e084096dda68's, the ops do not depend on it): record 6 against the list, the symbol check and the heap check pass; ue2emu's
+  export equals `ops_trx64u.txt` (375 lines, none missing, none extra), `stream.*` among them. The settings file `c64.cfg` is trx64u's too
+  (D6): the base writes only the keys its core declares (`settings.cc` `build`, `on_item`), so after trx64uk saved it trx64u finds its two
+  stream destinations at their defaults, as for the settings K1.3 took out.
