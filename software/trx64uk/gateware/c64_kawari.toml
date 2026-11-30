@@ -871,7 +871,7 @@ size = 0x1
     bits = 1
 
 # 0x10100400 (page 2, page RAM: ultimate_sys.vhd:876-877, :1192-1193, :1203): the three runs of the U64 block trx64u writes. The bitstream gives
-# them no function beyond the page RAM (the page's registers are 0x00, 0x02, 0x03, 0x06, 0x07, 0x0A, 0x0B, 0x0E: :1161-1184 write, :1283-1298 read;
+# them no function beyond the page RAM (the page's registers are 0x00, 0x02, 0x03, 0x06, 0x07, 0x0A, 0x0B, 0x0E: :1161-1184 write, :1283-1298 read);
 # power, RESTORE, the HDMI PLL reset, the keyboard scan and the case LEDs are the base's
 [[block]]
 name = "u64_userport"

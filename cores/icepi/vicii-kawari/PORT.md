@@ -52,7 +52,7 @@ Parity check: the set of changed lines `v1.20..HEAD` in `registers_common.vi` eq
 | file | hunk | class | |
 |---|---|---|---|
 | vicii.v | ports `fw_we/fw_a/fw_d`, pass-through to registers | b | T29 turbo posted writes (c64_turbo.v `fw_*`) |
-| vicii.v | ports + assigns `pix_color/pix_x/pix_y` | b | the host's picture (vic_scaler.v, av_out.v, pix_layer.v, udp_stream.v); since K1.5 also `pix_h`, `pal_w`, `luma_o` (patches 24-26) |
+| vicii.v | ports + assigns `pix_color/pix_x/pix_y` | b | the host's picture (vic_scaler.v, av_out.v, pix_layer.v; udp_stream.v until K1 D20); since K1.5 also `pix_h`, `pal_w`, `luma_o` (patches 24-26) |
 | vicii.v, registers | `sb_regs` port, vector | **b, not a** | not only the state bus: c64_top.v:1573-1574 feeds it to c64_turbo.v (`vic_regs`, `vic_d011`, `vic_d012`); the turbo CPU's VIC reads come from it (c64_turbo.v:353, 378, 395-396). D8 keeps the turbo. |
 | vicii.v | `snap_ok` port and assign, `sprite_quiet` wire | a | dropped (snapshots go, D8) |
 | sprites.v | `sprite_quiet` port and block | a | dropped |

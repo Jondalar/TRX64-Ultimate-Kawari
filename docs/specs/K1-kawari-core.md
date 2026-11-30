@@ -316,3 +316,9 @@ setting it must write Kawari's colour registers (D14, K1.6).
   export equals `ops_trx64u.txt` (375 lines, none missing, none extra), `stream.*` among them. The settings file `c64.cfg` is trx64u's too
   (D6): the base writes only the keys its core declares (`settings.cc` `build`, `on_item`), so after trx64uk saved it trx64u finds its two
   stream destinations at their defaults, as for the settings K1.3 took out.
+- 2026-11-30: D20 measured (synthesis only, 9063219, the gateware of 78e6b65): 27,782 LUT (85.2 %; -611 against d868989's 28,393), 25,967
+  FF (-1,247), 73 block RAM tiles of 75 (63 RAMB36 + 20 RAMB18; -1.5 tiles, 2 left), 38 DSP (same). d868989's hierarchy had `vstream` 301
+  LUT / 625 FF / 2 RAMB18, `astream` 250 / 592 / 1 RAMB18, `smux` 10 / 3; `ult` now 55 LUT less. Not routed, timing not measured.
+  Benches in the CI's sim image on the builder (`ci/sims.sh -t 2 -f`): eth, dma_bus, input, ultsys PASS. `sim/usb/run.sh` (not in
+  `ci/sims.txt`): ultimate_sys elaborates with the real RISC-V, tb_usb_phy PASS, tb_usb FAILs at its first ITU read ("00000D reads C4,
+  expected 80") on b88f9f8 too: older than D20, left as it was.
