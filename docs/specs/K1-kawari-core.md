@@ -35,8 +35,10 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
 - **D6 (Alex, 2026-11-29: "warum nicht gleich die richtige ID ? Nicht so kompliziert"):** the core's identity: `.cor` id `trx64uk`,
   manifest name `TRX64UK` (`cor_pack.py --id/--name`, `desc.toml` `name`), title `TRX64 Kawari`. The ID block stays `TRX2`: MultiCore's base
   gives `api->c64`, the cartridge port and `api->trx` only to a bitstream whose ID block reads `TRX2` (wiki Writing-a-core-application §2,
-  `appsvc.cc`), and each large core is checked against its own bitstream. `desc.toml` `folder` stays `c64`: both cores take their ROMs from
-  the same folder and share the settings file `c64.cfg` (the base's `cfg_path`).
+  `appsvc.cc`), and each large core is checked against its own bitstream. Correction 2026-11-30 (the board's FTP listing; Alex: "Das hat
+  doch seinen eigenen Folder schon"): the core has its own folder `/SD/cores/trx64uk/` with `trx64uk.cfg`, `roms/`, `saves/`, `configs/`,
+  `apps/`, apart from trx64u's `/SD/cores/trx64u/`; nothing is shared. `desc.toml` `folder = "c64"` does not make them share a settings
+  file (the base's `board_set_core` takes the core id); what it still does is not read here.
 - **D7 (Alex, 2026-11-29: "monitor, trxmon, ring erstmal raus. Dann mal schauen was noch an 'platz' fehlen könnte."):** first cut:
   the monitor (app `monitor/`, `trxmon/`, the gateware's debug units) and the Timewarp ring (app `ring/`, the ring engine); what else goes
   (Q1) follows from the build reports after that cut and Kawari's extensions.
@@ -317,9 +319,8 @@ setting it must write Kawari's colour registers (D14, K1.6).
   no stream capability in `desc.toml`, none in the software README): the operations and states are the base's (Q10), so `ops_trx64u.txt`
   keeps its three operations and nine states. `pack_cor.sh` run locally (u64-build-env through `container`; the packed bitstream
   c64uk-1b38e084096dda68's, the ops do not depend on it): record 6 against the list, the symbol check and the heap check pass; ue2emu's
-  export equals `ops_trx64u.txt` (375 lines, none missing, none extra), `stream.*` among them. The settings file `c64.cfg` is trx64u's too
-  (D6): the base writes only the keys its core declares (`settings.cc` `build`, `on_item`), so after trx64uk saved it trx64u finds its two
-  stream destinations at their defaults, as for the settings K1.3 took out.
+  export equals `ops_trx64u.txt` (375 lines, none missing, none extra), `stream.*` among them. (A shared `c64.cfg` with trx64u was assumed
+  here; wrong: trx64uk keeps `/SD/cores/trx64uk/trx64uk.cfg`, see D6's correction.)
 - 2026-11-30: D20 measured (synthesis only, 9063219, the gateware of 78e6b65): 27,782 LUT (85.2 %; -611 against d868989's 28,393), 25,967
   FF (-1,247), 73 block RAM tiles of 75 (63 RAMB36 + 20 RAMB18; -1.5 tiles, 2 left), 38 DSP (same). d868989's hierarchy had `vstream` 301
   LUT / 625 FF / 2 RAMB18, `astream` 250 / 592 / 1 RAMB18, `smux` 10 / 3; `ult` now 55 LUT less. Not routed, timing not measured.
