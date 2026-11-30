@@ -433,3 +433,7 @@ Not built: the co-processor's, hires cursor's and extended palettes' bytes a pro
   `trx64uk.cor` pre-released as `uk-main-e719ae81`. Not yet on the board.
 - 2026-11-30: first board result (Alex, `uk-main-38fe5f1d`): "Elite Kawari läuft... die 25fps version": the Kawari port of Elite, its
   25 fps version, runs on trx64uk.
+- 2026-11-30: release v0.1.0 (Alex: "ein einfach release ... nur .cor file"): GitHub release of this repository with `trx64uk.cor`
+  only, the bytes of the pre-release `uk-main-38fe5f1d` (the build on the board; the tag at 19bffc8 adds only docs). The tag build's
+  run 46514050423 was cancelled during its tier-2 benches (Alex: "das wird ewig dauern"), so no bench ran for this release and
+  `tools/release_trx64uk.sh` was not used (it publishes every file of a tag build's pre-release).
