@@ -2,10 +2,12 @@
 // U23: the analogue picture on the A/V port (the 9-pin DIN of the C64U), following the VIC's own raster, in sys_clk (dot4x).
 //
 // Two modes, picked by C64_VIDEOFORMAT bit 2 (rgb_output; the app's "Analog Video Mode", as Gideon's firmware):
-//   RGB (1):   AVID_R/G/B = R, G, B of the picture (the C64 palette, the HDMI one, pal_ram; the layer over it), x 11/16 (white 175 = 0.7 V, the Sony-RGB preset of
-//              MultiCore's T259), black outside the picture; AVID_SYNCn = composite sync; AVID_FB = 1 (the SCART TV's RGB switch).
+//   RGB (1):   AVID_R/G/B = R, G, B of the picture (Kawari's palette, K1 D15: kw_pal.v, as on HDMI; the layer over it), x 11/16 (white
+//              175 = 0.7 V, the Sony-RGB preset of MultiCore's T259), black outside the picture; AVID_SYNCn = composite sync; AVID_FB = 1
+//              (the SCART TV's RGB switch).
 //   Y/C (0):   AVID_G = luma with sync (DIN 1), AVID_B = chroma (DIN 6), AVID_R = composite, luma + chroma (DIN 4); AVID_FB = 0.
 //              The DIN's pins carry the C64's Y/C/CVBS, the same channels as RGB (T259 §5: the xdc names are the channels).
+// Both follow the colour index every clock, so Kawari's hires modes (two colours a dot) come out at their full resolution.
 // Words on [9:2] MSB first, IOB flops; AVID_CLK is the inverted sys_clk (top.v), so the DAC takes each word in the middle of its clock.
 //
 // The raster is the VIC's: the pixel stream (pix, px = raster_x, py = raster_line, one dot per 4 clocks). The sync is the one
@@ -28,11 +30,20 @@
 // v60_o), places the layer on it and gives its pixel four clocks later (ly_fg, ly_on, ly_ga); here bg + a (fg - bg) / 256 per
 // channel, a = the global alpha where the layer is on. Both modes then encode the result.
 //
-// Colour (Y/C): Y = (77 R + 150 G + 29 B) / 256 of the palette's RGB, U = 0.493 (B - Y), V = 0.877 (R - Y) (BT.601 / PAL), on the
-// same 0.7 V scale as RGB: luma sync tip 0, blank 75 (0.3 V), black 75 (PAL) / 88 (NTSC, 7.5 IRE setup), white 250 (1.0 V). Chroma
-// = U sin + V cos of the colour subcarrier, an NCO in sys_clk (4.43361875 MHz PAL, 3.579545 MHz NTSC encoding, for each System Mode's
-// clock), V's sign alternating per line for PAL; burst 0.3 V p-p at 135 / 225 degrees (PAL) or 180 degrees (NTSC), from dot
-// hsync_end + 4, 18 dots (PAL, 10 cycles) or 20 dots (NTSC, 9 cycles), not on the nine vertical sync lines. Chroma is centred on 128.
+// Colour (Y/C), K1 D16: the picture's luma and chroma are VIC-II Kawari's composite registers (`luma`, vicii_kawari.v, our patch
+// trx64uk 08): per colour a luma L (0-63), a phase P (0-255 = 0-360 degrees) and an amplitude A (0-15, 0 = none), Kawari's lookup of
+// the colour index one clock after it (aligned with stage 1 here); the black level B (0x80) and the burst amplitude (0x81). On the
+// 0.7 V code scale of RGB (luma sync tip 0, blank 75 = 0.3 V, white 250 = 1.0 V): Y = 75 + (L - B) x 51 / 16, clamped to 0..255 (one
+// Kawari step = 175 / 55 codes: Kawari's default table, black 8 to white 63, spans blank to white when B = 8); chroma = s(P') M(A) /
+// 256, s = 127 sin of the colour subcarrier (an NCO in sys_clk: 4.43361875 MHz PAL, 3.579545 MHz NTSC encoding, for each System Mode's
+// clock) advanced by P' = P, on PAL's odd lines 255 - P (comp_sync.v); M(A) = 0.3616 (40 + 15 (A - 1)): Kawari's sine amplitudes
+// (util/Sine.java) scaled so that A = 12 gives this output's burst of before (0.3 V p-p). The burst: M(burst amplitude) at Kawari's
+// phases 96 / 160 (PAL, 135 / 225 degrees by line) or 128 (NTSC, 180), from dot hsync_end + 4, 18 dots (PAL, 10 cycles) or 20 dots
+// (NTSC, 9 cycles), not on the nine vertical sync lines. Chroma is centred on 128. Black while halted: luma 75 (PAL) / 88 (NTSC), no
+// chroma (as before D16). The pixel layer has no Kawari colours: its RGB goes the BT.601 way (stages 8-13: Y = (77 R + 150 G + 29 B)
+// / 256, U = 0.493 (B - Y), V = 0.877 (R - Y), black 75 (PAL) / 88 (NTSC, 7.5 IRE setup), chroma U sin + V cos) and is laid over
+// Kawari's luma and chroma with the layer's alpha (stages 13-15: Y and C each bg + a (fg - bg) / 256, the blend RGB has: both
+// encodings are linear).
 module av_out (
     input  wire        clk,             // sys_clk (dot4x)
     input  wire [3:0]  pix,             // the VIC's colour index
@@ -41,10 +52,8 @@ module av_out (
     input  wire [1:0]  vmode,           // System Mode (clk): 0 PAL, 1 NTSC, 2 PAL-60, 3 NTSC-50
     input  wire [7:0]  fmt,             // C64_VIDEOFORMAT (any clock, quasi-static): bit 2 RGB
     input  wire        blank,           // the machine is halted (any clock)
-    input  wire        pal_clk,         // C64_PALETTE writes (pal_ram.v), the app's bus clock
-    input  wire        pal_we,
-    input  wire [5:0]  pal_addr,
-    input  wire [7:0]  pal_wdata,
+    input  wire [22:0] pal_w,           // Kawari's colour register writes (kw_pal.v), clk
+    input  wire [27:0] luma,            // Kawari's composite registers: {B 6, burst 4, L 6, P 8, A 4} of pix one clock later (clk)
     output wire [11:0] hc,              // the raster for the pixel layer: the clock of the line (dot x 4 + the dot's clock),
     output reg  [8:0]  tl = 9'd0,       //   the line from the end of the vertical sync (0 = the first after it),
     output wire        v60_o,           //   the 6567R8 raster
@@ -148,18 +157,18 @@ module av_out (
     end
 
     // the flags along the pipeline (index = the stage whose data they go with)
-    reg [12:2] cs_p = 11'd0, act_p = 11'd0, bst_p = 11'd0, par_p = 11'd0;
+    reg [15:2] cs_p = 14'd0, act_p = 14'd0, bst_p = 14'd0, par_p = 14'd0;
     always @(posedge clk) begin
-        cs_p  <= {cs_p[11:2],  cs1};
-        act_p <= {act_p[11:2], act1};
-        bst_p <= {bst_p[11:2], bst1};
-        par_p <= {par_p[11:2], par1};
+        cs_p  <= {cs_p[14:2],  cs1};
+        act_p <= {act_p[14:2], act1};
+        bst_p <= {bst_p[14:2], bst1};
+        par_p <= {par_p[14:2], par1};
     end
 
-    // ---- stage 2: the palette (pal_ram.v, its own copy: written with the HDMI one, read here in clk); black while the
-    //      machine is halted (as vic_scaler's blank). Stages 3, 4: the picture waits for the layer (four clocks after hc).
+    // ---- stage 2: the palette (kw_pal.v: Kawari's colours, its own copy, written with the HDMI one); black while the machine is
+    //      halted (as vic_scaler's blank). Stages 3, 4: the picture waits for the layer (four clocks after hc).
     wire [23:0] pal_rgb;
-    pal_ram pal (.clk_w(pal_clk), .we(pal_we), .addr(pal_addr), .wdata(pal_wdata), .idx(col1), .rgb(pal_rgb));
+    kw_pal pal (.clk_w(clk), .pal_w(pal_w), .idx(col1), .rgb(pal_rgb));
     reg [23:0] bg2 = 24'd0, bg3 = 24'd0, bg4 = 24'd0;
     always @(posedge clk) begin
         bg2 <= blk1 ? 24'd0 : pal_rgb;
@@ -167,7 +176,8 @@ module av_out (
         bg4 <= bg3;
     end
 
-    // ---- stages 5-7: the layer over the picture (pix_layer.v's blend): fg - bg; x a; + bg
+    // ---- stages 5-7: the layer over the picture (pix_layer.v's blend): fg - bg; x a; + bg. In Y/C the layer passes alone (a = 256:
+    //      c7 = fg), stages 8-12 encode it, and stages 13-15 lay it over Kawari's luma and chroma with the layer's alpha.
     wire [23:0] fg4 = {ly_fg[15:11], ly_fg[15:13], ly_fg[10:5], ly_fg[10:9], ly_fg[4:0], ly_fg[4:2]};
     reg  signed [8:0]  d5 [0:2];
     reg  [8:0]  a5 = 9'd0;
@@ -180,7 +190,7 @@ module av_out (
             m6[i] <= d5[i] * $signed({1'b0, a5});
             c7[8*i +: 8] <= bg6[8*i +: 8] + m6[i][15:8];
         end
-        a5  <= ly_on ? ly_ga : 9'd0;
+        a5  <= rgb_mode ? (ly_on ? ly_ga : 9'd0) : 9'd256;
         bg5 <= bg4;
         bg6 <= bg5;
     end
@@ -295,20 +305,91 @@ module av_out (
         yl12 <= yl11; {r12, g12, b12} <= {r11, g11, b11};
     end
 
-    // ---- stage 13: chroma (/ 127), composite
+    // the layer's chroma (/ 127), stage 12
     wire signed [17:0] cs13w = cu12 + cv12;
     wire signed [10:0] ch    = cs13w[17:7];
     wire signed [10:0] chc   = ch > 11'sd127 ? 11'sd127 : (ch < -11'sd127 ? -11'sd127 : ch);
-    wire signed [10:0] cvbs  = $signed({3'b000, yl12}) + chc;
+
+    // ---- Kawari's luma and chroma (K1 D16), beside stages 2-12: {L, P, A} and the halt wait from stage 1 to stage 10; stage 11: the
+    //      luma level, the subcarrier at P' and M(A) (the burst's in the burst); stage 12: s M and its chroma (/ 256)
+    reg  [18:0] kw_q [2:10];              // {halted, L, P, A}
+    integer j;
     always @(posedge clk) begin
+        kw_q[2] <= {blk1, luma[17:0]};
+        for (j = 3; j <= 10; j = j + 1) kw_q[j] <= kw_q[j - 1];
+    end
+    wire        k_blk = kw_q[10][18];
+    wire [5:0]  k_l   = kw_q[10][17:12];
+    wire [7:0]  k_p   = kw_q[10][11:4];
+    wire [3:0]  k_a   = kw_q[10][3:0];
+    wire [5:0]  k_bl  = luma[27:22];    // quasi-static registers
+    wire [3:0]  k_ba  = luma[21:18];
+    function [6:0] mamp(input [3:0] a);  // round(0.36157 (40 + 15 (a - 1))), 0 for a = 0
+        case (a)
+        4'd0: mamp = 7'd0;   4'd1: mamp = 7'd14;  4'd2: mamp = 7'd20;  4'd3: mamp = 7'd25;
+        4'd4: mamp = 7'd31;  4'd5: mamp = 7'd36;  4'd6: mamp = 7'd42;  4'd7: mamp = 7'd47;
+        4'd8: mamp = 7'd52;  4'd9: mamp = 7'd58;  4'd10: mamp = 7'd63; 4'd11: mamp = 7'd69;
+        4'd12: mamp = 7'd74; 4'd13: mamp = 7'd80; 4'd14: mamp = 7'd85; default: mamp = 7'd90;
+        endcase
+    endfunction
+    wire signed [6:0]  k_d  = $signed({1'b0, k_l}) - $signed({1'b0, k_bl});
+    wire signed [12:0] k_m  = k_d * 13'sd51;
+    wire signed [10:0] k_y  = 11'sd75 + (k_m >>> 4);
+    wire [7:0]  k_lv = k_y < 11'sd0 ? 8'd0 : (k_y > 11'sd255 ? 8'd255 : k_y[7:0]);
+    wire [7:0]  k_ph = bst_p[10] ? (ntsc ? 8'd128 : (par_p[10] ? 8'd160 : 8'd96))
+                                 : ((!ntsc && par_p[10]) ? 8'd255 - k_p : k_p);
+    reg  [7:0]  yk11 = 8'd75, yk12 = 8'd75;
+    reg  signed [7:0] sk11 = 8'sd0;
+    reg  [6:0]  mk11 = 7'd0;
+    (* use_dsp = "yes" *) reg signed [15:0] ck12 = 16'sd0;
+    always @(posedge clk) begin
+        yk11 <= cs_p[10] ? 8'd0 : (act_p[10] ? (k_blk ? (ntsc ? 8'd88 : 8'd75) : k_lv) : 8'd75);
+        sk11 <= sn[ph[31:24] + k_ph];
+        mk11 <= bst_p[10] ? mamp(k_ba) : ((act_p[10] && !k_blk) ? mamp(k_a) : 7'd0);
+        ck12 <= sk11 * $signed({1'b0, mk11});
+        yk12 <= yk11;
+    end
+    wire signed [7:0] ckc = ck12[15:8];  // / 256, floor
+
+    // ---- stages 13-15 (Y/C): the layer over Kawari's luma and chroma: fg - bg; x a; + bg. Stage 16 the outputs; RGB waits beside.
+    reg  [8:0]  aly [5:12];              // the layer's alpha, stage 5 to 12
+    always @(posedge clk) begin
+        aly[5] <= ly_on ? ly_ga : 9'd0;
+        for (j = 6; j <= 12; j = j + 1) aly[j] <= aly[j - 1];
+    end
+    reg  signed [8:0]  dy13 = 9'sd0;
+    reg  signed [9:0]  dc13 = 10'sd0;
+    reg  [7:0]  yb13 = 8'd0, yb14 = 8'd0;
+    reg  signed [7:0]  cb13 = 8'sd0, cb14 = 8'sd0;
+    reg  [8:0]  a13 = 9'd0;
+    (* use_dsp = "yes" *) reg signed [18:0] my14 = 19'sd0;
+    (* use_dsp = "yes" *) reg signed [19:0] mc14 = 20'sd0;
+    reg  [7:0]  yo15 = 8'd0;
+    reg  signed [7:0]  co15 = 8'sd0;
+    reg  [7:0]  r13 = 8'd0, g13 = 8'd0, b13 = 8'd0, r14 = 8'd0, g14 = 8'd0, b14 = 8'd0, r15 = 8'd0, g15 = 8'd0, b15 = 8'd0;
+    wire signed [10:0] yo   = $signed({3'b000, yb14}) + (my14 >>> 8);
+    wire signed [10:0] co   = $signed({{3{cb14[7]}}, cb14}) + (mc14 >>> 8);
+    wire signed [10:0] cvbs = $signed({3'b000, yo15}) + $signed({{3{co15[7]}}, co15});
+    always @(posedge clk) begin
+        dy13 <= $signed({1'b0, yl12}) - $signed({1'b0, yk12});
+        dc13 <= chc - ckc;
+        yb13 <= yk12; cb13 <= ckc; a13 <= aly[12];
+        my14 <= dy13 * $signed({1'b0, a13});
+        mc14 <= dc13 * $signed({1'b0, a13});
+        yb14 <= yb13; cb14 <= cb13;
+        yo15 <= yo < 11'sd0 ? 8'd0 : (yo > 11'sd255 ? 8'd255 : yo[7:0]);
+        co15 <= co > 11'sd127 ? 8'sd127 : (co < -11'sd127 ? -8'sd127 : co[7:0]);
+        {r13, g13, b13} <= {r12, g12, b12};
+        {r14, g14, b14} <= {r13, g13, b13};
+        {r15, g15, b15} <= {r14, g14, b14};
         if (rgb_mode) begin
-            r_o <= r12; g_o <= g12; b_o <= b12;
+            r_o <= r15; g_o <= g15; b_o <= b15;
         end else begin
-            g_o <= yl12;
-            b_o <= 8'd128 + chc[7:0];
+            g_o <= yo15;
+            b_o <= 8'd128 + co15;
             r_o <= cvbs < 11'sd0 ? 8'd0 : (cvbs > 11'sd255 ? 8'd255 : cvbs[7:0]);
         end
-        syn_n <= ~cs_p[12];
+        syn_n <= ~cs_p[15];
         fb    <= rgb_mode;
     end
 endmodule

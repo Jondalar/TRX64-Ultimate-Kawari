@@ -26,7 +26,7 @@
 // 3 - (CIA 2 PRA | ~DDRA)[1:0]; foreground the colour RAM nibble, background
 // ($D021) transparent, or $D021 with TX_CTRL.opaque. Scroll, 38 columns/24
 // rows, sprites, multicolour, ECM and bitmap are not drawn (the menu uses
-// none). Colours: the C64 palette (pal_ram.v, as the scaler).
+// none). Colours: the app's C64 palette (pal_ram.v; the picture behind takes Kawari's, K1 D15).
 // Geometry (U16 D6): the mode's and scale's (hm_geom, from vic_scaler.v): the text area's first pixel at (XS, YS) = (xact0 + xt0,
 // yact0 + yt0), hn / hd C64 pixels per output pixel (the picture's horizontal step) and tvn / tvd C64 lines per output line (the step
 // the 50 Hz window has at that scale), each <= 1: one accumulator per axis, as the scaler's. 1080p at Fit (and Integer): 4 x 4, 1280 x

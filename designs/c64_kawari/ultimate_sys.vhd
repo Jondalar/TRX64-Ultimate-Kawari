@@ -220,9 +220,9 @@ port (
     ovl_wdata       : out std_logic_vector(7 downto 0);
     ovl_rdata       : in  std_logic_vector(7 downto 0);
 
-    -- C64_PALETTE 0x10180800-0x10180FFF (T59, pal_ram.v in vic_scaler.v and
-    -- c64_text.v): entry n's R, G, B at 4n+0..2 (pal_addr 5:0); write only,
-    -- the YUV table at +0x400 is accepted and dropped (no analog video)
+    -- C64_PALETTE 0x10180800-0x10180FFF (T59, the freeze text's, c64_text.v; the
+    -- picture takes Kawari's palette, K1 D15): entry n's R, G, B at 4n+0..2
+    -- (pal_addr 5:0); write only, the YUV table at +0x400 is accepted and dropped
     pal_we          : out std_logic;
     pal_addr        : out std_logic_vector(5 downto 0);
     pal_wdata       : out std_logic_vector(7 downto 0);

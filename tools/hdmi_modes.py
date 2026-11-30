@@ -79,7 +79,7 @@ X0, Y0 = 96, {0: 16, 1: 31}
 WIN = {0: (400, 270), 1: (400, 240)}
 PIC_1080 = (1600, 1080)
 TEXT = (320, 200, 40, 35)                       # the C64 text area (pixels) and its place in the 50 Hz window (x 40, y 35)
-RING = 64                                       # vic_scaler.v: 64 VIC lines of ring
+RING = 56                                       # vic_scaler.v: 56 VIC lines of ring (K1.5: 800 half pixels a line)
 MARGIN = 3                                      # lines: the read follows the write by at least this much, and leaves the slot this much early
 SHIPPED = {2: dict(cdce=(0x03, 0x70, 0x33, 0xED), align=20, rate={0: 148869143, 3: 149138494}),   # cdce_i2c.v, vic_scaler.v ALIGN,
            8: dict(cdce=(0x3D, 0xE0, 0xF3, 0xCD), align=35, rate={1: 148062470, 2: 148240988})}   # top.v hdmi_rate before U16
@@ -138,8 +138,8 @@ SCALES = ("Integer", "Fit", "Fill")           # U16 D3: the Scale setting (0x4F0
 def steps(fam, ha, va, sc):
     """U16 D3: the picture's steps per output pixel / line (VIC pixels h, VIC lines v) and the text layer's vertical step tv for scale sc.
     Fit: the largest factor s with today's 1600 x 1080 proportion (4 s per VIC pixel, vertically 4 s at 50 Hz and 4.5 s at 60 Hz).
-    Integer: the largest whole k, the same on both axes, whose 400 x 270 (240) window fits; where that is 1 (576p, 480p: the 64-line
-    ring cannot hold a window read at 1 line per VIC line, U16 D3, Alex 2026-11-14) Integer is Fit. Fill: hact / 400 and vact / 270 (240).
+    Integer: the largest whole k, the same on both axes, whose 400 x 270 (240) window fits; where that is 1 (576p, 480p: the ring
+    cannot hold a window read at 1 line per VIC line, U16 D3, Alex 2026-11-14) Integer is Fit. Fill: hact / 400 and vact / 270 (240).
     The text area (U16 D6) follows the picture horizontally and, vertically, the factor the 50 Hz window (270 lines) would have at this
     scale, in both families (1080p60 Fit: 4 x 4 as before U16, not 4.5)."""
     wpx, wln = WIN[fam]
@@ -406,7 +406,7 @@ def selftest():
     run("720p60 with the 50 Hz VIC 19", *setmode(7, vic=19))
     run("horizontal blanking 100", *setmode(1, hfp=40, hs=40, hbp=20))
     def ring_small(): globals().update(RING=20)
-    def ring_back(): globals().update(RING=64)
+    def ring_back(): globals().update(RING=56)
     run("ring of 20 lines (overtaken)", ring_small, ring_back)
     def rows_add(): ROWS.add(10)
     def rows_back(): ROWS.discard(10)

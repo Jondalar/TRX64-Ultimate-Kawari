@@ -1,25 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // U16 bench: vic_scaler.v on hdmi_timing.v, one row of U16 D2 and one scale per run (+mode=M +sc=S; sim/scaler/run.sh runs all 21).
-// The VIC is synthetic (colour = x[3:0] ^ y[3:0], 504 x 312 dots at PAL dot4x / 520 x 263 at NTSC dot4x, one dot per 4 vclk); the
-// pixel clock is the TMDS clock of the row, dot4x x 125/104 x N/M with the CDCE's N/M written out here (tools/hdmi_modes.py table), so
-// one output frame lasts exactly one VIC frame (periods to 1 fs). After the lock, for NF frames:
+// The VIC is synthetic, 504 x 312 dots at PAL dot4x / 520 x 263 at NTSC dot4x, one dot per 4 vclk, with VIC-II Kawari's timing (K1.5):
+// raster x moves on after the dot's fourth clock (dot_rising[0]), the half dot ph is high in its third and fourth ({x, ph} =
+// hires_raster_x); a legacy colour (x[3:0] ^ y[3:0]) changes a clock before x moves on (dot_rising[3]), a hires one (+hires: hires
+// pixel hx = 2 x + half has colour hx[3:0] ^ y[3:0]) also after the dot's first clock (dot_rising[1]). The pixel clock is the TMDS
+// clock of the row, dot4x x 125/104 x N/M with the CDCE's N/M written out here (tools/hdmi_modes.py table), so one output frame lasts
+// exactly one VIC frame (periods to 1 fs). After the lock, for NF frames:
 //   - every output frame has g x htot x vtot pixel clocks and lasts the VIC frame (within one pixel clock), `locked` stays, no align;
 //   - the window (from hm_geom: xw0, yw0, steps hn / hd, vn / vd; its size ceil(400 hd / hn) x ceil(wln vd / vn)) lies inside the
 //     active area, every pixel in it shows VIC pixel (X0 + floor((x - xw0) hn / hd), Y0 + floor((y - yw0) vn / vd)) (Y0_60 and the
-//     wrap at 263 at 60 Hz) in the reset palette, every other pixel is black, the window has exactly that many pixels per frame;
-//   - the ring: at every window pixel's block RAM read the slot holds that very raster line (the bench mirrors the VIC's writes into
-//     the slots, the window row mod 64: another line there = read before the VIC wrote it, or the ring was overtaken).
+//     wrap at 263 at 60 Hz) in Kawari's reset palette, or with +hires the hires pixel 2 X0 + 1 + floor(2 (x - xw0) hn / hd) of that
+//     line; every other pixel is black, the window has exactly that many pixels per frame;
+//   - the ring: at every window pixel's block RAM read the address is (the window row mod 56) x 800 + the half pixel, and that slot
+//     holds that very raster line (the bench mirrors the VIC's writes into the slots: another line there = read before the VIC wrote
+//     it, or the ring was overtaken).
+// The palette copy's reset contents equal Kawari's colors.bin.
 // +sc2=S: after the checked frames the scale changes to S at a frame start (as mode_req.v does): where the align line changes the
 // lock is dropped and taken again within two VIC frames, else it holds; then NF frames are checked with S.
-// +extra (T59, T62 G09): then the palette is rewritten through the bus port during a vertical blanking and one frame must show the
-// new colours; then scan = 1 and one frame must show the last output line of every VIC line at 25 % (each channel >> 2).
+// +extra (T59, K1 D15, T62 G09): then Kawari writes its colour registers (pal_w) during a vertical blanking and one frame must show
+// the new colours; then scan = 1 and one frame must show the last output line of every VIC line at 25 % (each channel >> 2).
 // +mut=N, the negative controls (each run must FAIL): 1 the align line 10 lines early (a pixel read before the VIC wrote it), 2 the
 // align line 70 lines late (the ring overtaken), 3 the horizontal step hd one larger (wrong pixels, window size).
 `timescale 1ns/1fs
 module tb;
 `include "hdmi_modes.vh"
     localparam X0 = 96, Y0 = 16, Y0_60 = 31;      // vic_scaler.v, tools/hdmi_modes.py
-    integer m, sc, sc2, extra, NF, mut;
+    integer m, sc, sc2, extra, NF, mut, hires;
     integer fam, XMAX, YMAX, N, M, g, ha, va, htot, vtot, xa0, ya0, wln;
     real    dot4x, ft, hv, hp;
     reg vclk = 0, clk = 0;
@@ -28,6 +34,7 @@ module tb;
         if (!$value$plusargs("sc=%d", sc)) sc = 1;
         if (!$value$plusargs("sc2=%d", sc2)) sc2 = -1;
         extra = $test$plusargs("extra");
+        hires = $test$plusargs("hires");
         if (!$value$plusargs("nf=%d", NF)) NF = 2;
         if (!$value$plusargs("mut=%d", mut)) mut = 0;
         fam = m >= 6;
@@ -47,7 +54,7 @@ module tb;
     always #(hv) vclk = ~vclk;
     always #(hp) clk = ~clk;
 
-    // VIC: one dot per 4 vclk
+    // VIC: one dot per 4 vclk, Kawari's timing (above)
     reg [1:0] ph = 0; reg [9:0] x = 0; reg [8:0] y = 0;
     always @(posedge vclk) begin
         ph <= ph + 1;
@@ -56,41 +63,38 @@ module tb;
             else x <= x + 1;
         end
     end
-    wire [3:0] pix = x[3:0] ^ y[3:0];
-    // the ring's content as the bench sees it: the raster line last written into each slot (slot = the window row, the raster line
-    // - Y0 modulo the frame, mod 64, as vic_scaler.v writes it)
-    integer wl [0:32767];
+    wire       hbit = ph[1];                         // the dot's third and fourth clock
+    wire [9:0] xp = x - 10'd1;                       // the dot before (its colour lasts into this dot's first three clocks)
+    wire [10:0] hx = {x, hbit};
+    wire [3:0] pix = hires ? ((ph == 1 || ph == 2) ? x[2:0] * 2 ^ y[3:0] : ph == 3 ? (x[2:0] * 2 + 1) ^ y[3:0] : (xp[2:0] * 2 + 1) ^ y[3:0])
+                           : (ph == 3 ? x[3:0] ^ y[3:0] : xp[3:0] ^ y[3:0]);
+    // the ring's content as the bench sees it: the raster line last written into each slot ((the window row: the raster line - Y0
+    // modulo the frame) mod 56, x 800, + hx - 193, as vic_scaler.v writes it)
+    integer wl [0:44799];
     integer wi, wrow;
-    initial for (wi = 0; wi < 32768; wi = wi + 1) wl[wi] = -1;
+    initial for (wi = 0; wi < 44800; wi = wi + 1) wl[wi] = -1;
     always @(posedge vclk) begin
         wrow = fam ? (y + 263 - Y0_60) % 263 : (y + 312 - Y0) % 312;
-        wl[{wrow[5:0], x[8:0]}] = y;
+        if (hx >= 193 && hx < 993) wl[(wrow % 56) * 800 + hx - 193] = y;
     end
 
-    // palette port (T59)
-    reg pclk = 0;
-    always #6.1 pclk = ~pclk;
-    reg        pal_we = 0;
-    reg  [5:0] pal_addr = 0;
-    reg  [7:0] pal_wdata = 0;
+    // Kawari's colour register writes (K1 D15), in vclk; its reset palette (colors.bin, 6 bits a channel, widened)
+    reg [22:0] pal_w = 0;
     reg [23:0] epal [0:15];
+    reg [23:0] kcol [0:15];
     integer pi;
+    function [23:0] wide(input [17:0] e); wide = {e[17:12], e[17:16], e[11:6], e[11:10], e[5:0], e[5:4]}; endfunction
     initial begin
-        epal[0]=24'h000000; epal[1]=24'hFFFFFF; epal[2]=24'h813338; epal[3]=24'h75CEC8;
-        epal[4]=24'h8E3C97; epal[5]=24'h56AC4D; epal[6]=24'h2E2C9B; epal[7]=24'hEDF171;
-        epal[8]=24'h8E5029; epal[9]=24'h553800; epal[10]=24'hC46C71; epal[11]=24'h4A4A4A;
-        epal[12]=24'h7B7B7B; epal[13]=24'hA9FF9F; epal[14]=24'h706DEB; epal[15]=24'hB2B2B2;
+        $readmemb("../../../cores/icepi/vicii-kawari/hdl/colors.bin", kcol);
+        for (pi = 0; pi < 16; pi = pi + 1) epal[pi] = wide(kcol[pi][23:6]);
     end
-    task padd(input [5:0] a, input [7:0] d);
-        begin @(posedge pclk); pal_we <= 1; pal_addr <= a; pal_wdata <= d; @(posedge pclk); pal_we <= 0; end
-    endtask
     task write_palette;
-        reg [23:0] c;
+        reg [17:0] c;
         begin
             for (pi = 0; pi < 16; pi = pi + 1) begin
-                c = {8'(pi * 16 + 5), 8'(255 - pi * 13), 8'(pi * 7 + 100)};
-                epal[pi] = c;
-                padd(pi * 4 + 0, c[23:16]); padd(pi * 4 + 1, c[15:8]); padd(pi * 4 + 2, c[7:0]); padd(pi * 4 + 3, 8'hFF);
+                c = {6'(pi * 4 + 1), 6'(63 - pi * 3), 6'(pi * 2 + 20)};
+                epal[pi] = wide(c);
+                @(posedge vclk); pal_w <= {1'b1, 4'(pi), c}; @(posedge vclk); pal_w <= 0;
             end
         end
     endtask
@@ -110,8 +114,7 @@ module tb;
         .de(t_de), .hs(t_hs), .vs(t_vs), .cx(t_cx), .cy(t_cy), .running(running), .hact(hact), .vact(vact), .xact0(xact0),
         .yact0(yact0), .gear(gear), .htot_m1(htot_m1), .vtot_m1(vtot_m1), .vic(), .rate(), .sx_e(), .fw_m1(), .sy_e(), .ey_e(),
         .ph_e(), .mode_q(mode_q));
-    vic_scaler dut (.vclk(vclk), .pix(pix), .px(x), .py(y), .clk(clk), .rst(rst), .ce(ce),
-        .pal_clk(pclk), .pal_we(pal_we), .pal_addr(pal_addr), .pal_wdata(pal_wdata),
+    vic_scaler dut (.vclk(vclk), .pix(pix), .px(x), .py(y), .ph(hbit), .pal_w(pal_w), .clk(clk), .rst(rst), .ce(ce),
         .mode(mode_q), .scale(scale), .t_de(t_de), .t_hs(t_hs), .t_vs(t_vs), .t_cx(t_cx), .t_cy(t_cy),
         .xact0(xact0), .yact0(yact0), .hact(hact), .vact(vact), .htot_m1(htot_m1), .geom(geom), .align(align),
         .rgb(rgb), .de(de), .hs(hs), .vs(vs), .cx(cx), .cy(cy), .locked(locked), .blank(1'b0), .x_text(), .scan(scan));
@@ -137,6 +140,7 @@ module tb;
         in_win = ox >= xw0 && ox < xw0 + ww && oy >= yw0 && oy < yw0 + wh;
     endfunction
     function integer ex_of(input integer ox); ex_of = X0 + ((ox - xw0) * hn) / hd; endfunction
+    function integer hi_of(input integer ox); hi_of = (2 * (ox - xw0) * hn) / hd; endfunction     // the half pixel of the window
     function integer ey_of(input integer oy);
         integer r;
         begin
@@ -150,7 +154,7 @@ module tb;
 
     // ---- checks, while `chk`: stage 1 (address and ring) at every ce, the output at every ce
     reg chk = 0, scan_chk = 0, started = 0;
-    integer clocks, fclocks, wpix, npix, ox, oy, ex, ey, rrow, ral, frames = 0, aligns = 0;
+    integer clocks, fclocks, wpix, npix, ox, oy, ex, ey, rrow, ral, hi, frames = 0, aligns = 0;
     reg [23:0] want_rgb, c;
     real tf0, tfr, vf;
     always @(posedge clk) if (chk) begin
@@ -164,16 +168,16 @@ module tb;
             if (!started) ;
             else if (dut.s1_ctl[2] && in_win(ox, oy)) begin
                 if (!dut.s1_win) fail("stage 1 not in the window", ox * 10000 + oy, 1);
-                ex = ex_of(ox); ey = ey_of(oy);
+                ex = ex_of(ox); ey = ey_of(oy); hi = hi_of(ox);
                 rrow = ((oy - yw0) * vn) / vd;
-                if (dut.s1_addr !== {rrow[5:0], ex[8:0]}) fail("ring address", dut.s1_addr, {rrow[5:0], ex[8:0]});
+                if (dut.s1_addr !== (rrow % 56) * 800 + hi) fail("ring address", dut.s1_addr, (rrow % 56) * 800 + hi);
                 ral = wl[dut.s1_addr];
                 if (ral != ey) fail("the ring slot holds another raster line (read before the VIC wrote it, or overtaken)", ral, ey);
             end else if (dut.s1_win) fail("stage 1 window outside the window", ox * 10000 + oy, 0);
             // output
             ox = cx - xact0; oy = cy - yact0;
             if (de && in_win(ox, oy)) begin
-                c = epal[ex_of(ox) % 16 ^ ey_of(oy) % 16];
+                c = hires ? epal[(193 + hi_of(ox)) % 16 ^ ey_of(oy) % 16] : epal[ex_of(ox) % 16 ^ ey_of(oy) % 16];
                 want_rgb = (scan_chk && last_of(oy)) ? {2'b00, c[23:18], 2'b00, c[15:10], 2'b00, c[7:2]} : c;
                 wpix = wpix + 1;
             end else want_rgb = 24'h000000;
@@ -229,6 +233,8 @@ module tb;
             repeat (3) @(posedge clk);
             force dut.geom = gm;
         end
+        for (pi = 0; pi < 16; pi = pi + 1)
+            if (dut.pal.pal[pi] !== kcol[pi][23:6]) fail("palette copy's reset entry (colors.bin)", dut.pal.pal[pi], kcol[pi][23:6]);
         repeat (20) @(posedge clk); rst = 0;
         wait (running);
         g = gear; ha = hact; va = vact; htot = htot_m1 + 1; vtot = vtot_m1 + 1; xa0 = xact0; ya0 = yact0;
@@ -237,8 +243,8 @@ module tb;
         while (!locked && t < 3 * g * htot * vtot) begin @(posedge clk); t = t + 1; end
         if (!locked) begin fail("no lock within 3 frames", 0, 1); $display("FAIL scaler"); $finish; end
         check_frames(NF);
-        $display("mode %0d (%0dx%0d, %0dx%0d x%0d) scale %0d: window %0dx%0d at (%0d, %0d), steps %0d/%0d %0d/%0d, align line %0d, %0d frames checked",
-                 m, ha, va, htot, vtot, g, sc, ww, wh, xw0, yw0, hn, hd, vn, vd, hm_align(m, sc), NF);
+        $display("mode %0d (%0dx%0d, %0dx%0d x%0d) scale %0d: window %0dx%0d at (%0d, %0d), steps %0d/%0d %0d/%0d, align line %0d, %0d frames checked%0s",
+                 m, ha, va, htot, vtot, g, sc, ww, wh, xw0, yw0, hn, hd, vn, vd, hm_align(m, sc), NF, hires ? " (hires, 800 half pixels)" : "");
         if (sc2 >= 0) begin
             a1 = hm_align(m, sc); a2 = hm_align(m, sc2);
             change_scale(sc2);
@@ -259,7 +265,7 @@ module tb;
                      sc, sc2, a1, a2, a1 != a2 ? "aligned again" : "lock held", ww, wh, xw0, yw0, NF);
         end
         if (extra) begin
-            // T59: a new palette, written while the output is in its vertical blanking
+            // K1 D15: a new palette from Kawari's colour registers, written while the output is in its vertical blanking
             @(posedge clk); while (!(cy == 0 && cx == 0)) @(posedge clk);
             write_palette;
             check_frames(1);
@@ -267,9 +273,10 @@ module tb;
             scan = 1; repeat (10) @(posedge clk); scan_chk = 1;
             check_frames(1);
             scan_chk = 0;
-            $display("palette (T59) and scan lines (T62 G09): 1 frame each checked");
+            $display("Kawari palette write (K1 D15) and scan lines (T62 G09): 1 frame each checked");
         end
-        if (fails == 0) $display("PASS scaler mode %0d scale %0d%0s%0s", m, sc, sc2 >= 0 ? " +change" : "", extra ? " +palette +scan" : "");
+        if (fails == 0) $display("PASS scaler mode %0d scale %0d%0s%0s%0s", m, sc, sc2 >= 0 ? " +change" : "", extra ? " +palette +scan" : "",
+                                 hires ? " +hires" : "");
         else $display("FAIL scaler mode %0d scale %0d: %0d checks", m, sc, fails);
         $finish;
     end

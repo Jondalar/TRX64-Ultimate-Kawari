@@ -452,7 +452,7 @@ module top #(
     USR_ACCESSE2 usr (.CFGCLK(), .DATA(usr_access), .DATAVALID());
 
     wire        ovl_we;
-    wire        pal_we;                 // T59: C64_PALETTE writes (ultimate_sys, cpu_clk)
+    wire        pal_we;                 // T59: C64_PALETTE writes (ultimate_sys, cpu_clk): only c64_text.v (the freeze text) since K1 D15
     wire  [5:0] pal_addr;
     wire  [7:0] pal_wdata;
     wire [14:0] ovl_addr;
@@ -865,6 +865,9 @@ module top #(
     wire [3:0] pix_color;
     wire [9:0] pix_x;
     wire [8:0] pix_y;
+    wire       pix_h;                       // K1.5: Kawari's half dot, {pix_x, pix_h} = hires_raster_x
+    wire [22:0] kw_pal_w;                   // K1 D15: Kawari's colour register writes (kw_pal.v)
+    wire [27:0] kw_luma;                    // K1 D16: Kawari's composite registers (av_out.v)
     wire [4:0] c64_leds;
     wire  [7:0] ram_rdata;                  // c64_mem's second port: the byte read (the DMA window, the text layer)
 
@@ -947,7 +950,7 @@ module top #(
     wire [15:0] av_fg;
     av_out avo (
         .clk(sys_clk), .pix(pix_color), .px(pix_x), .py(pix_y), .vmode(vmode_sys), .fmt(video_fmt), .blank(c64_halted),
-        .pal_clk(cpu_clk), .pal_we(pal_we), .pal_addr(pal_addr), .pal_wdata(pal_wdata),
+        .pal_w(kw_pal_w), .luma(kw_luma),
         .hc(av_hc), .tl(av_tl), .v60_o(av_v60), .il_o(av_il), .fo_o(av_fo), .ly_fg(av_fg), .ly_on(av_on), .ly_ga(av_ga),
         .r_o(AVID_R), .g_o(AVID_G), .b_o(AVID_B), .syn_n(AVID_SYNCn), .fb(AVID_FB)
     );
@@ -1054,7 +1057,8 @@ module top #(
         .cart_ee_wdata(cart_ee_wdata), .cart_ee_rdata(cart_ee_rdata),
         .dma_req(dma_cyc_req), .dma_addr(dma_cyc_addr), .dma_we(dma_cyc_we), .dma_wdata(dma_cyc_wdata),
         .dma_done(dma_cyc_done), .dma_rdata(dma_cyc_rdata), .ultimax(app_s2[5]),
-        .pix_color(pix_color), .pix_x(pix_x), .pix_y(pix_y), .leds(c64_leds),
+        .pix_color(pix_color), .pix_x(pix_x), .pix_y(pix_y), .pix_h(pix_h), .pal_w(kw_pal_w), .luma_o(kw_luma),
+        .leds(c64_leds),
         .keys(c64_keys), .joy1(c64_joy1), .joy2(c64_joy2), .restore(c64_restore), .freeze_btn(c64_freeze),
         .iec_atn_o(c64_atn_o), .iec_clk_o(c64_clk_o), .iec_data_o(c64_data_o),
         .iec_atn_i(c64_atn_i), .iec_clk_i(c64_clk_i), .iec_data_i(c64_data_i),
@@ -1147,9 +1151,8 @@ module top #(
     wire [10:0] s_cy, cy;
     wire [81:0] geom;                               // hm_geom(m_mode, scale_pix): the scaler's and the text layer's geometry
     vic_scaler scaler (
-        .vclk(sys_clk), .pix(pix_color), .px(pix_x), .py(pix_y),
+        .vclk(sys_clk), .pix(pix_color), .px(pix_x), .py(pix_y), .ph(pix_h), .pal_w(kw_pal_w),
         .clk(pix_clk), .rst(pix_rst), .ce(pce),
-        .pal_clk(cpu_clk), .pal_we(pal_we), .pal_addr(pal_addr), .pal_wdata(pal_wdata),
         .mode(m_mode), .scale(scale_pix), .t_de(t_de), .t_hs(t_hs), .t_vs(t_vs), .t_cx(t_cx), .t_cy(t_cy),
         .xact0(m_xact0), .yact0(m_yact0), .hact(m_hact), .vact(m_vact), .htot_m1(m_htot_m1), .geom(geom), .align(align),
         .rgb(s_rgb), .de(s_de), .hs(s_hs), .vs(s_vs), .cx(s_cx), .cy(s_cy), .locked(video_locked),

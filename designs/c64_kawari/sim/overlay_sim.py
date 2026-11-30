@@ -110,7 +110,7 @@ with open(os.path.join(work, "ovl_ops.txt"), "w") as f:
 vvp = os.path.join(work, "tb_overlay.vvp")
 subprocess.run(["iverilog", "-g2012", "-I", design, "-o", vvp, os.path.join(here, "tb_overlay.v"),
                 os.path.join(design, "hdmi_timing.v"), os.path.join(design, "vic_scaler.v"),
-                os.path.join(design, "pal_ram.v"), os.path.join(design, "overlay.v")], check=True)
+                os.path.join(design, "kw_pal.v"), os.path.join(design, "overlay.v")], check=True)
 os.makedirs(os.path.join(work, "mem"), exist_ok=True)
 for m in ("ovl_font8.mem", "ovl_font12.mem"):
     src = os.path.join(design, "mem", m)

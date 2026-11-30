@@ -15,8 +15,9 @@ module tb;
     always #3.358637 clk  = ~clk;     // 148.869143 MHz: dot4x x 125/104 x 55/14, one 2640 x 1125 frame per VIC frame
     always #5.0    sclk = ~sclk;      // 100 MHz, the RISC-V
 
-    // VIC: 504 x 312 dots, one per 4 vclk; light blue border, blue background,
-    // colour bars in the text area
+    // VIC: 504 x 312 dots, one per 4 vclk, VIC-II Kawari's timing (K1.5: the colour changes a clock
+    // before x moves on, the half dot ph is high in the dot's last two clocks); light blue border, blue
+    // background, colour bars in the text area
     reg [1:0] ph = 0; reg [9:0] x = 0; reg [8:0] y = 0;
     always @(posedge vclk) begin
         ph <= ph + 1;
@@ -25,8 +26,9 @@ module tb;
             else x <= x + 1;
         end
     end
-    wire        inner = x >= 136 && x < 456 && y >= 51 && y < 251;
-    wire [9:0]  bx = x - 136;
+    wire [9:0]  xk = (ph == 3) ? x : x - 10'd1;
+    wire        inner = xk >= 136 && xk < 456 && y >= 51 && y < 251;
+    wire [9:0]  bx = xk - 136;
     wire [3:0]  pix = !inner ? 4'd14 : (y < 151) ? 4'd6 : bx[8:5] + 4'd1;
 
     reg rst = 1;
@@ -39,8 +41,8 @@ module tb;
         .yact0(yact0), .gear(), .htot_m1(htot_m1), .vtot_m1(vtot_m1), .vic(), .rate(), .sx_e(), .fw_m1(), .sy_e(), .ey_e(),
         .ph_e(), .mode_q(mode_q));
     vic_scaler scaler (
-        .vclk(vclk), .pix(pix), .px(x), .py(y),
-        .clk(clk), .rst(rst), .ce(ce), .pal_clk(sclk), .pal_we(1'b0), .pal_addr(6'd0), .pal_wdata(8'd0),
+        .vclk(vclk), .pix(pix), .px(x), .py(y), .ph(ph[1]), .pal_w(23'd0),
+        .clk(clk), .rst(rst), .ce(ce),
         .mode(mode_q), .scale(2'd1), .t_de(t_de), .t_hs(t_hs), .t_vs(t_vs), .t_cx(t_cx), .t_cy(t_cy),
         .xact0(xact0), .yact0(yact0), .hact(hact), .vact(vact), .htot_m1(htot_m1), .geom(), .align(align),
         .rgb(s_rgb), .de(s_de), .hs(s_hs), .vs(s_vs), .cx(s_cx), .cy(s_cy),

@@ -91,7 +91,8 @@ static uint8_t g_palette[16][3];
 static bool g_palette_valid;
 static char g_palette_name[64];
 
-// Colour i of the two palettes, the C64's picture (c64_palette) and the overlay's characters on HDMI (hdmi_palette): red, green and blue, runs of 16
+// Colour i of the two palettes, the C64 colours of the freeze text (c64_palette; the picture on HDMI and A/V takes Kawari's own palette since K1
+// D15) and the overlay's characters on HDMI (hdmi_palette): red, green and blue, runs of 16
 // in the TOML A. Gideon's YUV copy of the C64 palette 0x400 behind its RGB (U64Config::rgb_to_yuv) is not written: c64_kawari decodes no register
 // there (ultimate_sys.vhd pal_we only with address bits 10:6 = 0).
 static void put_colour(int i, const uint8_t rgb[3])

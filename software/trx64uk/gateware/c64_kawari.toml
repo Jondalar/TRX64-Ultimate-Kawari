@@ -1240,7 +1240,8 @@ size = 0x2
   width = 8
   dir = "rw"
 
-# 0x10180800: the C64 palette (ultimate_sys.vhd:895-896 region r_pal 0x180800-0x180FFF; pal_we :955 only with address bits 10:6 = 0, pal_addr :956;
+# 0x10180800: the C64 palette of the freeze text, c64_text.v's (K1 D15: the picture on HDMI and A/V takes Kawari's COLOR_REGS, kw_pal.v; ultimate_sys.vhd:895-896
+# region r_pal 0x180800-0x180FFF; pal_we :955 only with address bits 10:6 = 0, pal_addr :956;
 # pal_ram.v:43-50: entry n's R, G, B at 4n + 0, 1, 2, 4n + 3 ignored; writes only). Nothing decodes the rest of the region (no YUV at +0x400).
 [[block]]
 name = "c64_palette"

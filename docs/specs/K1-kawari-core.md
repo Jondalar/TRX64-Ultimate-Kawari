@@ -257,3 +257,10 @@ setting it must write Kawari's colour registers (D14, K1.6).
   COLOR_REGS in distributed RAM, HOST_LUMA_CHROMA and `luma_o`; out through `vicii_kawari.v`, `c64_top.v` and `c64_core.v`. Local:
   `patch -p1` of the three on the tree before gives `hdl/` byte for byte; yosys elaborates `c64_core` (build.tcl's sources) and `top`
   with no implicit nets in the touched files.
+- 2026-11-30: K1.5, the host's part (§4 K1.5): `kw_pal.v` (the copy of COLOR_REGS, written by `pal_w`); `vic_scaler.v` with a ring of 56
+  lines x 800 half pixels (six banks, one more read stage: 4 ce), `kw_pal`, `ph`/`pal_w` ports in place of the C64_PALETTE port;
+  `av_out.v` RGB from `kw_pal`, Y/C from `luma_o`; `top.v` wires them; `tools/hdmi_modes.py` RING 56 (`hdmi_modes.vh` regenerated, the
+  margins' comments). Benches: `tb_scaler.v` with Kawari's dot timing, the 56 x 800 ring addresses, Kawari's reset palette against
+  `colors.bin`, `+extra` writes `pal_w`, `+hires` (five runs) shows 800 half pixels; `tb_av_out.v` checks hires at full resolution on
+  RGB and Y/C, a COLOR_REGS write, Kawari's luma, amplitude and phase; `tb_overlay.v` on the new ports. Comments that named the app's
+  palette as the picture's: `c64_text.v`, `ultimate_sys.vhd`, `u64cfg.cc`, the TOML A's `c64_palette`.
