@@ -11,4 +11,4 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 
 | ID | Status | Title | Open | Details |
 |---|---|---|---|---|
-| K1 | 🔨 | trx64uk: the Kawari core (v1.20 + extensions) on the C64U, without monitor and ring | K1.4 board test of uk-main-414f0a93; K1.5 block RAM fit and board test; Q3 with Alex | [K1](docs/specs/K1-kawari-core.md) |
+| K1 | 🔨 | trx64uk: the Kawari core (v1.20 + extensions) on the C64U, without monitor and ring | K1.5 build and board test; K1.6 EEPROM + settings (D13, D14); D17 R56A; open 1x parts with Alex | [K1](docs/specs/K1-kawari-core.md) |
