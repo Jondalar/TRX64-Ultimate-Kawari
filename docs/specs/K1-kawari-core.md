@@ -228,3 +228,7 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   the 14 bench scripts; `registers_scaled.v`, `hires_dvi_sync_scaled.v`, `addressgen_spartan.v`, `luma_rev3.bin` gone. Local: yosys
   elaborates `c64_core` with it (no port errors, no implicit nets in Kawari); the port agent's iverilog/yosys/verilator checks and a
   two-frame PAL smoke run in `PORT.md`. Open: Q4 (hires picture), Q9 (turbo vs. extension registers), Q3 (persistence).
+- 2026-11-30: tried for D15's block RAM: `c64_mem.v`'s ROM block (32 KB for 20 KB of ROMs) declared 24 KB. Synthesis (af7cb7d, not
+  kept): still 4 RAMB36 per lane, 75 tiles: Vivado slices 12K x 8 by width into 16K x 2 primitives. Saving the 2 tiles needs a split by
+  depth (3 x 4K x 9) with a mux behind the block RAM, on the turbo's half-cycle read path (`tb_rom_*`, T29 §12.9): not done.
+  The benches that read the ROMs passed on it (turbo, slot, steal, reu, uci_core, input, ultsys).
