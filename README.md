@@ -1,7 +1,9 @@
 # TRX64 Ultimate Kawari
 
+**With Randy Rossi's [Kawari VIC-II](https://github.com/randyrossi/vicii-kawari) (v1.20), including its extensions.**
+
 A second C64 core for the Commodore 64 Ultimate (Artix-7 XC7A50T): the C64 of [TRX64 Ultimate](https://github.com/Jondalar/TRX64-Ultimate)
-with Randy Rossi's [VIC-II Kawari](https://github.com/randyrossi/vicii-kawari) v1.20 and its extensions instead of the plain VIC-II.
+with Kawari in place of the plain VIC-II.
 
 It comes as `trx64uk.cor`, a core for my [MultiCore project](https://github.com/Jondalar/TRX64U-MultiCore), and sits beside
 `trx64u.cor` (TRX64 Ultimate) on the same machine: you pick the C64 you want when you start it.
