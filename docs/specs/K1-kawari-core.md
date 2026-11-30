@@ -329,3 +329,5 @@ setting it must write Kawari's colour registers (D14, K1.6).
   expected 80") on b88f9f8 too: older than D20, left as it was.
 - 2026-11-30: K1.5 built: run 46420162295 (f4d8f1b) green end to end, bitstream `c64uk-badd07274dae7cfd`: 27,536 LUT (84.5 %), 74.5 of
   75 block RAM tiles, 38 DSP, WNS +0.094 ns; `trx64uk.cor` pre-released as `uk-main-f4d8f1b1`. Not yet on the board.
+- 2026-11-30: D20 routed: run 46427263626 (c46c49d) green end to end, bitstream `c64uk-f7eee67242409a4d`: 26,921 LUT (82.6 %), 73 of
+  75 block RAM tiles, 38 DSP, WNS +0.207 ns; `trx64uk.cor` pre-released as `uk-main-c46c49d5`.
