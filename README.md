@@ -15,24 +15,24 @@ Kawari's extensions need room in the FPGA: video RAM in block RAM, the blitter, 
 the XC7A50T to almost 90 % already. So this core is a fork that leaves out TRX64 Ultimate's reverse-engineering parts (the monitor and the
 Timewarp ring) to make that room, and TRX64 Ultimate stays as it is.
 
-## What it is going to have
-
-Nothing of this is built yet (see Status).
+## What it has
 
 - **Kawari v1.20's extensions**: 80 columns and the other hires modes, video RAM in block RAM (64 KB), the programmable RGB palette and
-  lumas, the enhanced multicolor mode, the blitter, the 16-bit math registers and the 6502 co-processor.
-- **On HDMI and on the A/V port**, hires modes included.
+  lumas, the enhanced multicolor mode, the blitter, the 16-bit math registers and the 6502 co-processor (a program starts it, as on a
+  Kawari board).
+- **On HDMI and on the A/V port**: both show Kawari's picture, the A/V port with Kawari's lumas, phases and amplitudes.
 - **A real VIC-II for every other program**: a program that knows nothing of Kawari sees a 6569/6567; the extensions stay hidden until a
   program unlocks them.
-- **Kawari's own tools**: the Kawari utility disk and demo disk run as on a Kawari board; the settings survive a power cycle.
-- **The rest of TRX64 Ultimate's C64**, as far as the room allows: what has to go besides the monitor and the ring is decided part by part
-  after the first builds.
+- **Kawari's settings in the core's own settings file** (`trx64uk.cfg`): the Kawari utility (its EEPROM, emulated) and the core menu's
+  page Kawari (F5 Video) edit the same values. Four chip models (6567R8, 6569R3, 6567R56A, 6569R1); the chip sets the video standard.
+- **The rest of TRX64 Ultimate's C64**: drive, cartridge port, REU, UCI and the SID sockets. Left out: the monitor, the Timewarp ring and
+  the UDP video/audio streams.
 
 ## Status
 
-Started 2026-11-29. Today the tree is TRX64 Ultimate (branch `u24-c64re`) renamed to this core, with its own pipeline; the first bitstream
-build is running. Kawari v1.20 and its extensions come next. Plan, decisions and open questions:
-[docs/specs/K1-kawari-core.md](docs/specs/K1-kawari-core.md); the list: [TODO.md](TODO.md).
+First release v0.1.0 (2026-11-30); on the board Elite in its Kawari version (25 fps) runs. Open, among others: the 6567R56A's own timing
+(selectable, picture not right yet) and the 1581. Plan, decisions and open questions: [docs/specs/K1-kawari-core.md](docs/specs/K1-kawari-core.md);
+the list: [TODO.md](TODO.md).
 
 `BUILD.md`, `INSTALL.md`, `docs/manual/` and the other inherited documents still describe TRX64 Ultimate; they get rewritten as this core
 takes shape.
