@@ -1,6 +1,6 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-11-29. Decided: D1-D15 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-11-29. Decided: D1-D16 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`), K1.3's application part and its gateware cut (D7/D8; the build's numbers not
 yet); Kawari not yet.
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
@@ -73,6 +73,9 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   menu show and change the same settings; both read them from the config.
 - **D15 (Alex, 2026-11-30, on Q4: "Bild umsetzen bitte ! ich will ja das advanced Kawari Bild haben"):** the host shows Kawari's picture
   as Kawari makes it: the hires modes at their full horizontal resolution and Kawari's own palette.
+
+- **D16 (Alex, 2026-11-30: "Ja", on: the A/V port takes Kawari's luma, phase and amplitude settings):** `av_out` uses Kawari's
+  CONFIGURABLE_LUMAS values (luma, phase, amplitude per colour) instead of its own tables, so Kawari's composite settings act on the A/V port.
 
 ## 3. Questions (Alex, one at a time)
 
