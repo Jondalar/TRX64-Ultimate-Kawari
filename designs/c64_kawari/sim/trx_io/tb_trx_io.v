@@ -33,6 +33,7 @@ module tb_trx_io;
         .fl_enable(), .fl_magic1(), .fl_magic2(), .fl_mask(), .fl_id(),
         .evt_tgl(evt_tgl), .evt_word(evt_word), .fl_ack_tgl(), .inval_tgl(), .rom_sel(rom_sel), .ee_tgl(1'b0),
         .ee_addr(), .ee_we(), .ee_wdata(), .ee_rdata(8'd0),
+        .kw_tgl(), .kw_addr(), .kw_we(), .kw_wdata(), .kw_rs_tgl(1'b0), .kw_rdata(8'd0), .kw_wr_tgl(1'b0),
         .p6_we(), .p6_re(), .p6_rdata(8'd0), .ev_vsync(1'b0), .ev_flip(1'b0),
         .build(32'h6A1B2C3D), .ddr_cal(64'hCAFE0123_C0FFEE45)
     );

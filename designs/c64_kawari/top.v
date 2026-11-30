@@ -295,6 +295,10 @@ module top #(
     reg  [3:0]  ddr_be;
     reg         ddr_for_reu;
     // trx_sampler (in c64_core, T25.6): the app's byte window (trx_io page 8) and its DDR2 reads
+    // K1.6 Kawari's settings EEPROM (kw_eeprom.v in c64_core): the app's byte window (trx_io page 9), Kawari's writes
+    wire        kw_a_tgl, kw_a_we, kw_a_rs_tgl, kw_wr_tgl;
+    wire [10:0] kw_a_addr;
+    wire  [7:0] kw_a_wdata, kw_a_rdata;
     wire        smp_en;                             // C64_SAMPLER_ENABLE
     wire        smp_a_tgl, smp_a_we, smp_a_rs_tgl, smp_f_tgl, smp_f_done_tgl;
     wire  [7:0] smp_a_addr, smp_a_wdata, smp_a_rdata;
@@ -715,7 +719,9 @@ module top #(
         .build(usr_access), .ddr_cal(ddr_cal),
         .caps3({7'd0, sid_resid8}), .rs8_cfg(sid_rs8),
         .sm_tgl(smp_a_tgl), .sm_addr(smp_a_addr), .sm_we(smp_a_we), .sm_wdata(smp_a_wdata),
-        .sm_rs_tgl(smp_a_rs_tgl), .sm_rdata(smp_a_rdata)
+        .sm_rs_tgl(smp_a_rs_tgl), .sm_rdata(smp_a_rdata),
+        .kw_tgl(kw_a_tgl), .kw_addr(kw_a_addr), .kw_we(kw_a_we), .kw_wdata(kw_a_wdata),
+        .kw_rs_tgl(kw_a_rs_tgl), .kw_rdata(kw_a_rdata), .kw_wr_tgl(kw_wr_tgl)
     );
 
     // ---- program both synthesizers -------------------------------------------
@@ -981,6 +987,8 @@ module top #(
         .sid_mix_gains2(sid_gains2), .smp_en(smp_en),
         .smp_a_tgl(smp_a_tgl), .smp_a_we(smp_a_we), .smp_a_addr(smp_a_addr), .smp_a_wdata(smp_a_wdata),
         .smp_a_rs_tgl(smp_a_rs_tgl), .smp_a_rdata(smp_a_rdata),
+        .kw_a_tgl(kw_a_tgl), .kw_a_we(kw_a_we), .kw_a_addr(kw_a_addr), .kw_a_wdata(kw_a_wdata),
+        .kw_a_rs_tgl(kw_a_rs_tgl), .kw_a_rdata(kw_a_rdata), .kw_wr_tgl(kw_wr_tgl),
         .smp_f_req_tgl(smp_f_tgl), .smp_f_addr(smp_f_addr), .smp_f_done_tgl(smp_f_done_tgl), .smp_f_data(smp_f_data),
         .dbg_addr(port_addr), .dbg_rom(port_rom), .dbg_we(port_we),
         .dbg_wdata(port_wdata), .dbg_rdata(ram_rdata),

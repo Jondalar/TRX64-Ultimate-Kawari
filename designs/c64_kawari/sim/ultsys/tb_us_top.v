@@ -147,6 +147,7 @@ module tb_us_top (
         .rq_tgl(trx_rq_tgl), .rq_addr(trx_rq_addr), .rq_we(trx_rq_we), .rq_wdata(trx_rq_wdata),
         .rs_tgl(trx_rs_tgl), .rs_rdata(trx_rs_rdata), .stop_tgl(stop_tgl),
         .sm_tgl(), .sm_addr(), .sm_we(), .sm_wdata(), .sm_rs_tgl(1'b0), .sm_rdata(8'd0),
+        .kw_tgl(), .kw_addr(), .kw_we(), .kw_wdata(), .kw_rs_tgl(1'b0), .kw_rdata(8'd0), .kw_wr_tgl(1'b0),
         .p6_we(), .p6_re(), .p6_rdata(8'd0), .ev_vsync(1'b0), .ev_flip(1'b0),
         .fl_enable(), .fl_magic1(), .fl_magic2(), .fl_mask(), .fl_id(), .cart_desc(),
         .evt_tgl(1'b0), .evt_word(34'd0), .fl_ack_tgl(), .inval_tgl(), .rom_sel(),

@@ -4,11 +4,12 @@
 // 0x1004C000. Pages built: 0 (ID, interrupt; from offset 0x100 the gate and
 // the turbo's status), 4 (cartridge, ARCH §7.4), 5 (text layer view), 6 (video,
 // ARCH §7.5: pix_layer.v, which has the page's map), 7 (expansion port, T16
-// §13.7, trx_sys.v) and 8 (sampler); the others read 0. In the app's clock;
-// pages 5 and 7 and page 0 from 0x100 live in the C64's clock (trx_sys.v, which has their map):
-// their byte accesses go there over a toggle handshake and ack when the
-// answer is back (some 10 clocks of this one), the others ack one clock after
-// the address.
+// §13.7, trx_sys.v), 8 (sampler) and 9 (Kawari's settings EEPROM, K1.6); the
+// others read 0. In the app's clock; pages 5 and 7 and page 0 from 0x100 live
+// in the C64's clock (trx_sys.v, which has their map), pages 8 and 9 in its
+// ungated clock (trx_sampler.v, kw_eeprom.v): their byte accesses go there over
+// a toggle handshake and ack when the answer is back (some 10 clocks of this
+// one), the others ack one clock after the address.
 //
 // Cartridge write-back, minimum hardware: cart_slot's flash responder stops
 // at a program or erase and reports it here; the app applies it to the image
@@ -47,9 +48,10 @@
 //                              Final once DDR_CAL0 bit 29 is set (the boot ROM has waited for
 //                              DDR2 before any app code runs); read the bytes of one word in a row
 //     010      IRQ_EN     RW   cause bits below
-//     014      IRQ_CAUSE  R/W1C b0 the machine stopped, b4 flash operation
-//                              pending, b5 EEPROM written, b6 video frame
-//                              start (vsync), b7 page flip done; b1-b3 read 0
+//     014      IRQ_CAUSE  R/W1C b0 the machine stopped, b1 Kawari wrote its
+//                              EEPROM image (page 9, K1.6), b4 flash operation
+//                              pending, b5 EEPROM written (the GMod2's), b6 video
+//                              frame start (vsync), b7 page flip done; b2-b3 read 0
 //     040-04B  RS8       RW   reSID8 filter control (T25.5, 8-SID reDIP only), engine 1 at 040/042/044-047, engine 2 at
 //                              041/043/048-04B: 040/041 filter source b1:0 (0 the chip model's own, 1 own 6581 curve,
 //                              2 own 8580, 3 reserved: acts as 2; no loadable table), 042/043 b0 resonance Auto, b1 digis Auto,
@@ -94,6 +96,9 @@
 //   page 8  0x101A8000 and 0x10048000 (SAMPLER_BASE, ultimate_sys.vhd decodes both here), T25.6
 //     00-FF    the Ultimate Audio sampler's byte window (trx_sampler.v in the C64's clock, 8 voices x 32 bytes, spec
 //              T25.6 3): a byte access takes the toggle handshake (some 10 clocks)
+//   page 9  0x101A9000, K1.6: Kawari's settings EEPROM (cores/icepi/kw_eeprom.v has the map: 000-3FF the image,
+//     400-404 STATUS, WCOUNT, LIVE_LO, LIVE_HI, CTRL), in the C64's clock before the machine pause's gate, so it
+//     answers while the machine is paused; a byte access takes the toggle handshake (some 10 clocks)
 // The interrupt is ITU high interrupt 2 (drive B's WD177x in ultimate_logic_32;
 // we have no drive B). irq_in(4) is the UCI's (T28, uci_unit.vhd).
 module trx_io (
@@ -123,6 +128,16 @@ module trx_io (
     output reg   [7:0] sm_wdata = 8'd0,
     input  wire        sm_rs_tgl,
     input  wire  [7:0] sm_rdata,
+
+    // page 9 (0x101A9000-0x101A9FFF, Kawari's settings EEPROM, K1.6): kw_eeprom.v in the C64's clock, the same
+    // handshake as page 8 (address 11 bits: the image and the registers above it); a toggle per byte Kawari wrote
+    output reg         kw_tgl = 1'b0,
+    output reg  [10:0] kw_addr = 11'd0,
+    output reg         kw_we = 1'b0,
+    output reg   [7:0] kw_wdata = 8'd0,
+    input  wire        kw_rs_tgl,
+    input  wire  [7:0] kw_rdata,
+    input  wire        kw_wr_tgl,
 
     // page 6: pix_layer's registers (its read data one clock after the address)
     output wire        p6_we,
@@ -188,6 +203,13 @@ module trx_io (
     (* ASYNC_REG = "TRUE" *) reg [2:0] sm_s = 3'b000;
     always @(posedge clk) sm_s <= {sm_s[1:0], sm_rs_tgl};
     wire sm_ev = sm_s[2] != sm_s[1];
+    (* ASYNC_REG = "TRUE" *) reg [2:0] kw_s = 3'b000, kwr_s = 3'b000;
+    always @(posedge clk) begin
+        kw_s  <= {kw_s[1:0], kw_rs_tgl};
+        kwr_s <= {kwr_s[1:0], kw_wr_tgl};
+    end
+    wire kw_ev  = kw_s[2] != kw_s[1];
+    wire kwr_ev = kwr_s[2] != kwr_s[1];
     wire        win  = addr[16];
     wire  [3:0] page = addr[15:12];
     wire [11:0] off  = addr[11:0];
@@ -198,6 +220,9 @@ module trx_io (
     wire        smp  = !win && page == 4'd8;
     reg         smp_busy = 1'b0, q_sm = 1'b0;
     reg   [7:0] sm_q = 8'd0;
+    wire        kwp  = !win && page == 4'd9;
+    reg         kw_busy = 1'b0, q_kw = 1'b0;
+    reg   [7:0] kw_q = 8'd0;
     assign p6_we = we && !win && page == 4'd6;
     assign p6_re = re && !win && page == 4'd6;
 
@@ -206,7 +231,7 @@ module trx_io (
     reg   [7:0] wr_count_q = 8'd0;
     reg         ee_gid = 1'b0;
     reg   [7:0] irq_en = 8'd0, cause = 8'd0;    // the register bits
-    wire  [7:0] ev = {ev_flip, ev_vsync, ee_ev, evt_ev, 3'b000, stop_ev};
+    wire  [7:0] ev = {ev_flip, ev_vsync, ee_ev, evt_ev, 2'b00, kwr_ev, stop_ev};
     reg   [7:0] q = 8'd0;
     reg         q_ee = 1'b0, q_p6 = 1'b0;
     reg         far_busy = 1'b0;
@@ -229,7 +254,7 @@ module trx_io (
             rq_wdata <= wdata;
             rq_tgl   <= ~rq_tgl;
             far_busy <= 1'b1;
-        end else if ((re || we) && !smp)
+        end else if ((re || we) && !smp && !kwp)
             ack <= 1'b1;
         if ((re || we) && smp) begin
             sm_addr  <= off[7:0];
@@ -244,6 +269,19 @@ module trx_io (
             sm_q     <= sm_rdata;
         end
         q_sm <= smp;
+        if ((re || we) && kwp) begin
+            kw_addr  <= off[10:0];
+            kw_we    <= we;
+            kw_wdata <= wdata;
+            kw_tgl   <= ~kw_tgl;
+            kw_busy  <= 1'b1;
+        end
+        if (kw_busy && kw_ev) begin
+            kw_busy <= 1'b0;
+            ack     <= 1'b1;
+            kw_q    <= kw_rdata;
+        end
+        q_kw <= kwp;
         if (far_busy && rs_ev) begin
             far_busy <= 1'b0;
             ack <= 1'b1;
@@ -354,7 +392,7 @@ module trx_io (
             default: ;
             endcase
     end
-    assign rdata = q_sm ? sm_q : q_ee ? ee_rdata : q_p6 ? p6_rdata : q;
+    assign rdata = q_sm ? sm_q : q_kw ? kw_q : q_ee ? ee_rdata : q_p6 ? p6_rdata : q;
     assign irq   = (irq_en & cause) != 8'd0;
 
     assign ee_addr  = off[10:0];

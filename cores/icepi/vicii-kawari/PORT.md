@@ -44,6 +44,7 @@ Result: `hdl/` here (the files the build reads: `designs/c64_kawari/build.tcl`);
 | 24 | trx64uk 06 | the half dot `pix_h` | ours (K1 D15): `pix_h = hires_raster_x[0]`, so `{pix_x, pix_h}` = `hires_raster_x` (raster.v counts it on `dot_rising[0]` and `[2]`, `raster_x` on `[0]`, both 0 at the line start; from the second line after `rst` on), the address upstream's scan buffer writes `pixel_color3` at (`hires_vga_sync.v`). |
 | 25 | trx64uk 07 | COLOR_REGS distributed, its writes out | ours (K1 D15): `pal_w` = `{color_regs_wr_a, color_regs_addr_a, color_regs_data_in_a[23:6]}`, the port-A write (whole entry: the one-channel read-modify-write); `colorreg.v` `ram_style "distributed"` (patch 06 dropped the attribute and Vivado took a RAMB36; port B reads address 0 without NEED_RGB). |
 | 26 | trx64uk 08 | HOST_LUMA_CHROMA | ours (K1 D16): `common.vh` defines LUMA_CHROMA_REGS for GEN_LUMA_CHROMA or HOST_LUMA_CHROMA; the black level (0x80) and burst amplitude (0x81) registers, their resets (12, 12) and CAP_LO's composite bit follow it; `luma_b` = LUMA_REGS port B (pixel_color3's luma, phase, amplitude one clock later), `luma_o` = `{blanking_level, burst_amplitude, luma_b}`. White line, NTSC-50, lumacode stay GEN_LUMA_CHROMA's. |
+| 27 | trx64uk 09 | HAVE_EEPROM on `rst_req`, the host's write port | ours (K1.6). m1nl 05 hands `handle_persist` `rst_req` where v1.20 handed `rst`, which only the sequence lifts: with a request of a few clocks the chip pass never ran and `rst` never fell. A request now (re)starts the read (rst up, warm-up pass, chip pass in reset, rst down, registers pass), a write in progress is dropped; the passes test `rst`. The registers pass's `write_ram` takes positional arguments (named ones are not Verilog-2005; yosys refuses). `chip` starts as the 6569R3. `hw_tgl/hw_a/hw_d/hw_ack`: the host's write into the overlay registers (`write_ram`, from_cpu 0, no persist), one per toggle, in the VIC half at phase 8, not while the EEPROM read runs. The colour/luma read-modify-write sets `*_aw` (the port pointer's auto-increment) only for a CPU write (`*_wr_cpu`); upstream also incremented after the registers pass's writes. |
 
 Parity check: the set of changed lines `v1.20..HEAD` in `registers_common.vi` equals m1nl's `dbdc3d9..0ca04f4` in `registers_scaled.v` (sorted line sets, whitespace aside); `vicii.v` and `addressgen.v` differ only in the resolutions above.
 
@@ -63,8 +64,9 @@ No other edits (no timing fixes) exist in our copy.
 ## Config (`vicii_kawari.vh`) and wrapper (`vicii_kawari.v`)
 
 Config: WITH_EXTENSIONS, WITH_RAM, WITH_64K, CONFIGURABLE_RGB, CONFIGURABLE_LUMAS, HIRES_MODES, HIRES_RESET, WITH_MATH, WITH_BLITTER,
-WITH_CPU_COPROC, HOST_LUMA_CHROMA (ours, patch 26: the A/V port's encoder, av_out.v); the enhanced multicolor mode has no switch (HIRES_MODES + WITH_EXTENSIONS, `pixel_sequencer.v`). Not: WITH_DVI,
-GEN_LUMA_CHROMA, HAVE_EEPROM, HAVE_FLASH, NEED_RGB, HAVE_SYNC_MODULE, PAL_27MHZ/NTSC_26MHZ (DVI timings only). Version 1.20 (upstream's
+WITH_CPU_COPROC, HOST_LUMA_CHROMA (ours, patch 26: the A/V port's encoder, av_out.v), HAVE_EEPROM (K1.6: the settings EEPROM, emulated
+outside Kawari by `cores/icepi/kw_eeprom.v`); the enhanced multicolor mode has no switch (HIRES_MODES + WITH_EXTENSIONS, `pixel_sequencer.v`). Not: WITH_DVI,
+GEN_LUMA_CHROMA, HAVE_FLASH, WITH_SPI, NEED_RGB, HAVE_SYNC_MODULE, PAL_27MHZ/NTSC_26MHZ (DVI timings only). Version 1.20 (upstream's
 build.sh), variant MAIN/LG. Timing: RAS_CAS_CUSTOM, RAS_CAS_IGNORE_NEGEDGE, our values in v1.20's names, `D4X_MUX_ROW_P 1` (was
 `MUX_ROW 2`; 5152fbb taken whole). Our arbiter latches the row on the first clock with RAS low (c64_bus_arbiter.v:285-289, RAS falls at
 [3]) and the U26 latch while RAS is high (:256-257): both see the row from [1] as from [2].
@@ -75,6 +77,11 @@ HIRES_RESET (a C64 reset does not reset the VIC: c64_core.v:358 `vic_reset_req(1
 `overlay_pixel*`, `audio_sample_word_*`, `clk_dvi`, `rst_dvi` unused without WITH_DVI. Inside: `clk_col16x_4tm` (new in v1.20) tied 0.
 K1.5 (2026-11-30): outputs `pix_h`, `pal_w`, `luma_o` (patches 24-26) through c64_top.v (`vic_pix_h`, `vic_pal_w`, `vic_luma_o`) and
 c64_core.v to top.v: vic_scaler.v and av_out.v (`kw_pal.v` copies of COLOR_REGS), av_out.v's Y/C (`luma_o`).
+K1.6 (2026-11-30): outputs `spi_c`, `spi_d`, `eeprom_s`, `chip`, `hw_ack`, inputs `spi_q`, `hw_tgl`, `hw_a`, `hw_d`, all unconditional
+(constants without HAVE_EEPROM / WITH_SPI / WITH_EXTENSIONS), through c64_top.v (`vic_spi_*`, `vic_hw_*`, `vic_chip`, `vic_rst`) to
+c64_core.v's `kw_eeprom.v`. With HAVE_EEPROM `standard_sw` is tied 1 inside (the chip is the image's, K1 D17); `cfg_reset` tied 1 (inactive);
+locks: `spi_lock` 0 (closed: no raw SPI from the C64, the utility's EEPROM editor does not work), `extensions_lock` 0, `persistence_lock` 0
+(saves open).
 
 ## Open points
 
@@ -92,6 +99,10 @@ c64_core.v to top.v: vic_scaler.v and av_out.v (`kw_pal.v` copies of COLOR_REGS)
 5. `extra_regs_activated` is cleared by neither the VIC's nor the CPU's reset (only by $D03F bit 7 or a new bitstream).
 6. Not measured: the full set without NEED_RGB (U25's 5,044 LUT had NEED_RGB and Kawari's VGA line buffers, ~405 LUT); the legacy
    picture against v1.19 (U25 A4).
+7. Since trx64uk 09 (K1.6) the registers pass no longer moves the CPU's port 1/2 pointer after a colour or luma write; upstream's
+   did when that port's auto-increment was on (the flags survive a VIC restart). Now the pointer stays where the program left it.
+8. `extra_regs_activation_ctr` has no initial value and no reset (upstream): the FPGA gives it 0; a simulator needs it set
+   (`sim/kw_eeprom/tb_kw_eeprom.v` does).
 
 ## Checks run (local)
 
@@ -102,3 +113,7 @@ c64_core.v to top.v: vic_scaler.v and av_out.v (`kw_pal.v` copies of COLOR_REGS)
 - iverilog smoke run, 2 PAL frames: raster 0-503 x 0-311, one RAS fall per half cycle, a posted `fw` write to $D020 shows in `sb_regs`.
 - K1.5 (patches 24-26): iverilog elaborates top `vicii_kawari`; yosys `hierarchy -check; proc` on `vicii_kawari` and on `c64_core`
   (build.tcl's sources): no errors, no implicit nets; `patch -p1` of 0024-0026 on the tree before reproduces `hdl/` byte for byte.
+- K1.6 (patch 27): yosys `hierarchy -check; proc` on `c64_core` and `top` (build.tcl's sources): no errors, no new implicit nets (the
+  51 of the reDIP SID's generate blocks as before); `patch -p1` of 0027 on the tree before reproduces `hdl/` byte for byte;
+  `designs/c64_kawari/sim/kw_eeprom` (iverilog) runs Kawari with HAVE_EEPROM against `kw_eeprom.v`: both reads, a persist write,
+  the host's writes.

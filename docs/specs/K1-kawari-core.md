@@ -2,7 +2,8 @@
 
 **Status:** BUILDING, 2026-11-29. Decided: D1-D21 (§2). Open: Q1-Q11 (§3) as far as §2 has not decided them, one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`), K1.3's application part and its gateware cut (D7/D8; the build's numbers not
-yet); K1.4 Kawari v1.20 with its extensions (board test open); K1.5 Kawari's picture (benches and synthesis, not on the board); D20 the UDP streams out (benches and synthesis; Q10, Q11 open).
+yet); K1.4 Kawari v1.20 with its extensions (board test open); K1.5 Kawari's picture (benches and synthesis, not on the board); D20 the UDP streams out (benches and synthesis; Q10, Q11 open); K1.6
+the settings: the gateware (bench), not the app.
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
 to 8438e6f taken over, SDK 0.6.2).
 **Number:** K1 (registry: the TODO table in `TODO.md`; this repository counts K numbers, TRX64-Ultimate's U and T numbers stay theirs).
@@ -163,7 +164,7 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
 - **K1.3 The cut (Q1).** Monitor and ring out, then what Q1 decides; the benches that test the cut parts go with them. The application's
   part (086f358) and the gateware's part of D7/D8 are done (2026-11-29, §5); the room it made comes from the next build.
 - **K1.4 Kawari v1.20 (U25 A, Q6), then its extensions (U25 B, D2 there).** Built in full, measured against the room K1.3 made.
-- **K1.5 Kawari's picture (Q4, D15, D16; below)**, **K1.6 the settings (Q3)**, **K1.7 the identity (D6), done 2026-11-29**.
+- **K1.5 Kawari's picture (Q4, D15, D16; below)**, **K1.6 the settings (Q3; below: the gateware built, the app open)**, **K1.7 the identity (D6), done 2026-11-29**.
 - **K1.8 Board** (Alex): U25 §5 B6 and S1.
 
 ### K1.5 Kawari's picture (D15, D16)
@@ -185,6 +186,52 @@ contents = `colors.bin`). Y/C: Kawari's composite registers (`luma_o`, trx64uk 0
 
 The app: no register moved (TOML A comments only). Its palette choice no longer reaches the HDMI or A/V picture; to keep a palette
 setting it must write Kawari's colour registers (D14, K1.6).
+
+### K1.6 the settings (D13, D14, D17, D21)
+
+Kawari is built with HAVE_EEPROM: at each restart it reads its settings from an SPI EEPROM (`registers_eeprom.vi`: a warm-up pass, a
+pass in reset that takes the chip model, a pass that writes every byte into its overlay registers, 4.2 ms each), and a register the C64
+writes with the persist flag becomes one WRITE. `cores/icepi/kw_eeprom.v` answers those commands from a 1 KiB image in LUT RAM, in the
+C64's clock before the machine pause's gate; the app reaches the image through `trx_io` page 9. The gateware is built (patch 0027,
+`kw_eeprom.v`, the wiring, the TOML A block `kawari_eeprom`, the bench `kw_eeprom`); the app's part (below) is not.
+
+| part | built | detail |
+|---|---|---|
+| Kawari (patch 0027) | yes | m1nl 05's `rst_req` reaches `handle_persist`, which then never lifted `rst`: fixed, a request restarts the whole read. `chip` starts as the 6569R3. Host write port `hw_*` (one overlay register per toggle, VIC half, phase 8, not during the read). The colour/luma read-modify-write moves the CPU's port pointer only for a CPU write. Locks: SPI closed (no raw SPI: the utility's EEPROM editor and FLASH page do not work), extensions and persistence open; `cfg_reset` inactive; `standard_sw` unused (the chip is the image's). |
+| the image | yes | address `{bank 2, register 8}`, bank = chip model (0 6567R8, 1 6569R3, 2 6567R56A, 3 6569R1) for registers 0x20 up, 0 below. Bank 0 only: 0x00-0x03 "VIC2", 0x04 DISPLAY_FLAGS, 0x06 DISPLAY_FLAGS2, 0x07 CFG_VERSION, 0x1F CHIP_MODEL. Per bank, the settings (98 bytes): 0x40-0x7F colours R, G, B (0-63; every fourth byte unused), 0x80 black level (0-63), 0x81 burst amplitude (0-15), 0xA0-0xAF luma (0-63), 0xB0-0xBF phase (0-255), 0xC0-0xCF amplitude (0-15). The registers pass also loads 0x20-0x22, 0x2B (co-processor), 0x85/0x86 (hires cursor), 0xD0-0xDF (extended palettes): the image must hold their reset values (0, 0, 1, 0; 0, 0; 0). Bytes 0x00-0x1F of banks 1-3 (96) are never addressed. Start contents (the bitstream): the utility's factory settings for a PAL start (`tools/kw_image.py` from `data.c`, luma_rev4). |
+| `kw_eeprom.v` | yes | READ, WREN, WRITE (one byte), RDSR (never busy), WRDI; nothing else (Kawari sends nothing else with the SPI lock closed). One RAM port: Kawari's byte first, then the app's access, then the live push. |
+| window, page 9 `0x101A9000` | yes | 0x000-0x3FF IMAGE rw; 0x400 STATUS r: b0 DIRTY (Kawari wrote the image), b1 BUSY (a RELOAD not taken yet, or Kawari in reset), b2 LIVE (a live push until Kawari took its last register), b5:4 CHIP (the chip Kawari runs); 0x401 WCOUNT r (+1 per byte Kawari wrote); 0x402 LIVE_LO rw, 0x403 LIVE_HI rw (the write starts the push or widens the running one); 0x404 CTRL w: b0 clear DIRTY, b1 RELOAD. A byte access takes the toggle handshake (~10 app clocks); it answers while the machine is paused. `IRQ_CAUSE` b1: Kawari wrote a byte. |
+| start, RELOAD | yes | Kawari reads the image after configuration (the bitstream's) and at every restart. RELOAD restarts it through `c64_core.v`'s System Mode switch path (`trst`): the C64 stands while Kawari is in reset (warm-up and chip pass, 8.3 ms; `kw_hold` keeps the CPU's state, `turbo_inh` the turbo), then runs during the registers pass (4.2 ms). No C64 reset. A System Mode switch reads the image too. |
+| live path (D14) | yes | LIVE_LO..LIVE_HI of the running chip's bank, the settings bytes only, go from the image into Kawari's overlay registers through `hw_*`, one per PHI2 cycle: no C64 bus cycle, the CPU's port pointer stays. Kawari's write updates the host's copies (`kw_pal`, `luma_o`) as a CPU write does. While the machine is paused the push waits. |
+| chip -> video standard (D17) | app | The gateware does not switch the clock by the chip: the app sets System Mode from the chip before RELOAD (below), STATUS shows the chip Kawari runs. |
+| 6567R56A (D17) | no | Kawari runs it at the NTSC clock (System Mode NTSC), 64 x 262 against the 65 x 263 the host's NTSC mode is built for (`av_out.v` W, L, sync constants; `vic_scaler.v` 263-line ring rows, `hdmi_modes`' align lines). Not simulated. Expected: frames 1.9 % shorter, so HDMI's frame restart at each VIC frame cuts every output frame about 5 lines short (a monitor may drop the mode); A/V sync from a 65-cycle layout on 64-cycle lines (sync and window shifted). |
+
+The app (not built; for the next agent):
+
+- **Keys** (core settings of trx64uk, group `Kawari`, all `range`, stored as the image's bytes are): `Kawari Chip` (list 6567R8,
+  6569R3, 6567R56A, 6569R1; default 6569R3), `Kawari Display Flags`, `Kawari Display Flags 2` (0-255, hidden: 0x04, 0x06, kept for the
+  utility's round trip); per chip (`R8`, `R3`, `R56A`, `R1`): `Kawari <chip> Colour <n> Red/Green/Blue` (0-63), `... Luma <n>` (0-63),
+  `... Phase <n>` (0-255), `... Amplitude <n>` (0-15), `... Black Level` (0-63), `... Burst Amplitude` (0-15): 98 per chip, 395 keys.
+  Defaults: `tools/kw_image.py`'s tables (one generator writes the image and the rows).
+- **Menu**: a page Kawari: Chip; per chip a block (colour 0-15: R, G, B, luma, phase, amplitude; then black level, burst amplitude);
+  "Factory settings" per chip. `when = "live"`: a change writes the image byte and LIVE_LO = LIVE_HI = that register when its chip is
+  the running one; a chip change sets System Mode, writes 0x1F and RELOADs.
+- **Start** (before the C64 runs): build the image from the keys (fixed bytes as `kw_image.py`), write 1024 bytes, set System Mode, CTRL
+  = RELOAD | clear DIRTY, poll STATUS until BUSY = 0, check CHIP.
+- **System Mode** (D17): the chip's bit 0 is the line format; System Mode keeps its four rows and the clock. A chip change moves System Mode
+  to the mode with the same clock and the chip's format (PAL <-> PAL-60, NTSC <-> NTSC-50); a System Mode change that changes the format
+  sets the format's default chip (6569R3, 6567R8). CTRL+P / CTRL+N at power-on (`u64cfg_power_on_keys`) override the chip for that run.
+- **Poll** (or `IRQ_CAUSE` b1): on DIRTY, clear DIRTY first, read the image's settings bytes, `set` each key that differs (the
+  utility's save writes up to 392 bytes, 4.2 ms each; with Auto Save Config on every `set` writes the file: batch them). A chip
+  written by the utility (0x1F) takes effect at the next reset or start, as on the board ("next cold boot").
+- **D21**: the still's palette and the freeze text's C64_PALETTE take the running chip's colours (6 bits -> 8: `c << 2 | c >> 4`) at
+  start, after RELOAD and after each colour change.
+- **Ops/states**: new `kawari.reload`, `kawari.factory` (chip), the states `kawari.chip` (running), `kawari.dirty`; `u64.fx_video`
+  follows the chip rule above; the still/palette path (D21) reads the image instead of `c64_palette`'s source.
+
+Open (Alex): D13 wants the image in `trx64uk.cfg`, but `desc.toml` `folder = "c64"` makes the file `c64.cfg`, shared with trx64u, and
+the base writes only the keys of the running core: a save by trx64u drops all `Kawari *` keys (D6; the folder is Alex's decision). The
+6567R56A's host timing. Whether 395 keys fit the base's settings (no limit found in api.md 4.13).
 
 ## 5. Status and history
 
@@ -331,3 +378,15 @@ setting it must write Kawari's colour registers (D14, K1.6).
   75 block RAM tiles, 38 DSP, WNS +0.094 ns; `trx64uk.cor` pre-released as `uk-main-f4d8f1b1`. Not yet on the board.
 - 2026-11-30: D20 routed: run 46427263626 (c46c49d) green end to end, bitstream `c64uk-f7eee67242409a4d`: 26,921 LUT (82.6 %), 73 of
   75 block RAM tiles, 38 DSP, WNS +0.207 ns; `trx64uk.cor` pre-released as `uk-main-c46c49d5`.
+- 2026-11-30: K1.6, the gateware (§4 K1.6): Kawari with HAVE_EEPROM, patch 0027 (trx64uk 09: m1nl 05 had left HAVE_EEPROM's `rst`
+  up for good; the host's write port; the port pointer moves only for CPU writes), `cores/icepi/kw_eeprom.v` (the EEPROM's commands from
+  a 1 KiB LUT RAM image, the app's window, the live push), `tools/kw_image.py` and `designs/c64_kawari/mem/kw_image.mem` (the bitstream's
+  image), `trx_io.v` page 9 and `IRQ_CAUSE` b1, `c64_core.v` (RELOAD through the System Mode switch's restart, `kw_hold`), `top.v`,
+  `c64_top.v`, `vicii_kawari.v`/`.vh`, the TOML A block `kawari_eeprom`. The bench `kw_eeprom` (iverilog, ~30 s): the bitstream's image
+  in Kawari's chip, black level, palette and lumas; an image the app wrote changes nothing until RELOAD, then the 6567R8, colour 6 (in
+  Kawari and `kw_pal`), black level and colour 5's composite values; the utility's persist write (unlock, flags 0x60, port 1) lands in
+  bank 0 only, DIRTY, WCOUNT 1, `IRQ_CAUSE` b1; the live push of 0x48-0xA2 changes colours, luma and burst in Kawari and `kw_pal` with
+  no register write on the bus (the counter counts the unlock's four) and the port pointer unmoved; the window answers while the gated
+  clock stands, the push waits and completes after. Local: `trx_io`, `cart_unit` PASS; yosys elaborates `c64_core` (51 implicit-net
+  warnings of the reDIP SID's generate blocks, as before; one more "deep recursion" note) and `top` (no implicit net); `ci/lint.sh
+  bits:c64_kawari`, `core:trx64uk` (rtl_check: 37 blocks, 145 properties), `tree` pass; `patch -p1` of 0027 reproduces `hdl/`.

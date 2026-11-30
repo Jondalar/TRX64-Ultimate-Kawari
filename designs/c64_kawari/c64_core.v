@@ -16,9 +16,13 @@
 //
 // System Mode (T40, vmode from mode_ctl.v: 0 PAL, 1 NTSC, 2 PAL-60, 3
 // NTSC-50; it changes only while the machine is halted or the clock stopped):
-// the mode in use (vm) follows it with the gate open: the VIC's timing
-// restarts with the new chip (kawari reset_req for 8 clocks, its reset kept
-// from the CPU and the other chips for 64), everything else keeps its state.
+// the mode in use (vm) follows it with the gate open: the VIC restarts (kawari
+// reset_req for 8 clocks), everything else keeps its state. The app's RELOAD
+// (K1.6, kw_eeprom.v) restarts it the same way. With its EEPROM (HAVE_EEPROM)
+// Kawari's reset lasts while it reads the image (its warm-up and chip passes,
+// 2 x 16384 x 8 clocks, 8.3 ms; no PHI2 then): kept from the CPU and the
+// other chips until it ends. The chip model is the image's (K1 D17), not the
+// System Mode's: the app keeps the two in step.
 module c64_core #(
     // flags as icepi's firmware/main.h numbers them: CIA and SID model, dual
     // SID, pan, auto mono, VA delay and fire = space as in icepi's reset value;
@@ -86,6 +90,15 @@ module c64_core #(
     output wire       pix_h,                //   the half dot ({pix_x, pix_h} = Kawari's hires_raster_x)
     output wire [22:0] pal_w,               // Kawari's colour register writes {we, index, R6 G6 B6} (clk)
     output wire [27:0] luma_o,              // Kawari's composite registers (vicii_kawari.v) (clk)
+    // K1.6 Kawari's settings EEPROM (kw_eeprom.v): the app's byte window (toggle handshake, trx_io page 9), a toggle per
+    // byte Kawari wrote (trx_io's IRQ cause b1)
+    input  wire       kw_a_tgl,
+    input  wire       kw_a_we,
+    input  wire [10:0] kw_a_addr,
+    input  wire [7:0] kw_a_wdata,
+    output wire       kw_a_rs_tgl,
+    output wire [7:0] kw_a_rdata,
+    output wire       kw_wr_tgl,
     output wire [4:0] leds,
     input  wire [63:0] keys,                // board keyboard (clk), col*8 + row
     input  wire [4:0] joy1, joy2,           // up, down, left, right, fire (clk)
@@ -315,19 +328,37 @@ module c64_core #(
         end
     end
 
-    // T40: a new System Mode restarts the VIC's timing with the gate open
+    // T40: a new System Mode restarts the VIC's timing with the gate open; so does the app's RELOAD (K1.6)
     reg  [5:0]  trst = 6'd0;                // clocks of the restart left
+    wire        kw_reload_tgl, kw_vic_rst;
+    reg         kw_reload_ack = 1'b0;       // the RELOAD toggle taken
+    reg         kw_hold = 1'b0;             // a restart's Kawari reset not over yet
     always @(posedge clk) begin
         if (trst != 6'd0) begin
             if (ce) trst <= trst - 6'd1;
-        end else if (ce && vm != vmode) begin
+        end else if (ce && (vm != vmode || kw_reload_tgl != kw_reload_ack)) begin
             vm   <= vmode;
             trst <= 6'd63;
+            kw_reload_ack <= kw_reload_tgl;
         end
-        if (rst) begin vm <= vmode; trst <= 6'd0; end
+        // Kawari's reset rises with reset_req (patch trx64uk 09) and falls after its chip pass
+        if (trst > 6'd55) kw_hold <= 1'b1;
+        else if (trst == 6'd0 && !kw_vic_rst) kw_hold <= 1'b0;
+        if (rst) begin vm <= vmode; trst <= 6'd0; kw_reload_ack <= kw_reload_tgl; kw_hold <= 1'b0; end
     end
     wire vic_trst      = trst > 6'd55;      // kawari reset_req: 8 gclk edges
-    wire vic_trst_mask = trst != 6'd0;      // its reset (31 clocks after) kept from the CPU
+    wire vic_trst_mask = trst != 6'd0 || kw_hold;   // its reset kept from the CPU and the chips
+
+    // K1.6 Kawari's settings EEPROM: its SPI lines, the live push into its overlay registers, the chip it runs
+    wire        kw_spi_c, kw_spi_d, kw_spi_s, kw_spi_q, kw_hw_tgl, kw_hw_ack;
+    wire  [7:0] kw_hw_a, kw_hw_d;
+    wire  [1:0] kw_chip;
+    kw_eeprom kwe (
+        .clk(clk), .spi_c(kw_spi_c), .spi_d(kw_spi_d), .spi_s(kw_spi_s), .spi_q(kw_spi_q),
+        .a_tgl(kw_a_tgl), .a_addr(kw_a_addr), .a_we(kw_a_we), .a_wdata(kw_a_wdata),
+        .a_rs_tgl(kw_a_rs_tgl), .a_rdata(kw_a_rdata), .wr_tgl(kw_wr_tgl),
+        .chip(kw_chip), .vic_rst(kw_vic_rst), .reload_tgl(kw_reload_tgl), .reload_ack(kw_reload_ack),
+        .hw_tgl(kw_hw_tgl), .hw_a(kw_hw_a), .hw_d(kw_hw_d), .hw_ack(kw_hw_ack));
 
     assign gate_ce = ce;
     assign halted  = halted_r;
@@ -411,6 +442,9 @@ module c64_core #(
 
         .vic_pix_color(pix_color), .vic_pix_x(pix_x), .vic_pix_y(pix_y), .vic_pix_h(pix_h),
         .vic_pal_w(pal_w), .vic_luma_o(luma_o),
+        .vic_spi_c(kw_spi_c), .vic_spi_d(kw_spi_d), .vic_spi_s(kw_spi_s), .vic_spi_q(kw_spi_q),
+        .vic_hw_tgl(kw_hw_tgl), .vic_hw_a(kw_hw_a), .vic_hw_d(kw_hw_d), .vic_hw_ack(kw_hw_ack),
+        .vic_chip(kw_chip), .vic_rst(kw_vic_rst),
 
         .ext_keys(keys), .ext_joy1(joy1), .ext_joy2(joy2), .ext_restore(restore),
         .ext_audio_sample_en(audio_sample_en), .audio_word_0(audio_l), .audio_word_1(audio_r),
@@ -508,7 +542,7 @@ module c64_core #(
 
     // T29 (spec §12.2 D7): a stop, a held CPU or DMA, a VIC restart: the engine
     // falls back to normal speed first
-    assign turbo_inh = halt_req || cpu_rst_in || halted_r || held || dma_in || trst != 6'd0 || rst;
+    assign turbo_inh = halt_req || cpu_rst_in || halted_r || held || dma_in || trst != 6'd0 || kw_hold || rst;
 
     assign gate_shut = halted_r && !ce && !ce_d;
 

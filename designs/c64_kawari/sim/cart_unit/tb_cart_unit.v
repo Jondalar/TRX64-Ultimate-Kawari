@@ -165,6 +165,7 @@ module tb_cart_unit;
         .cart_desc(desc),
         .evt_tgl(evt_tgl), .evt_word(evt_word), .fl_ack_tgl(fl_ack_tgl), .inval_tgl(inval_tgl), .rom_sel(rom_sel), .ee_tgl(ee_tgl),
         .ee_addr(ee_addr), .ee_we(ee_we), .ee_wdata(ee_wdata), .ee_rdata(ee_rdata),
+        .kw_tgl(), .kw_addr(), .kw_we(), .kw_wdata(), .kw_rs_tgl(1'b0), .kw_rdata(8'd0), .kw_wr_tgl(1'b0),
         .p6_we(), .p6_re(), .p6_rdata(8'd0), .ev_vsync(1'b0), .ev_flip(1'b0), .build(32'd0), .ddr_cal(64'd0)
     );
     localparam [16:0] P0 = 17'h00000, P4 = 17'h04000, EEW = 17'h10000;

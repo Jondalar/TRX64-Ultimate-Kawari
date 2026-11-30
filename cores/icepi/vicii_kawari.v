@@ -25,9 +25,12 @@
 
 // trx64uk: Kawari v1.20 (64bd988) + m1nl 0ca04f4 + our patches
 // (vicii-kawari/PORT.md). The port list towards c64_top.v is the one of the
-// v1.19 wrapper, less snap_ok, plus cpu_reset and the picture for the host
-// (pix_h, pal_w, luma_o; K1.5); the DVI, hsync/vsync group stays and drives
-// constants when Kawari's DVI/RGB is not built.
+// v1.19 wrapper, less snap_ok, plus cpu_reset, the picture for the host
+// (pix_h, pal_w, luma_o; K1.5) and the settings (K1.6: the EEPROM's SPI
+// lines, the host's write into the overlay registers, the chip in use, all
+// unconditional: constants without HAVE_EEPROM / WITH_EXTENSIONS); the DVI,
+// hsync/vsync group stays and drives constants when Kawari's DVI/RGB is not
+// built.
 
 `timescale 1ns/1ps
 
@@ -40,7 +43,8 @@ module vicii_kawari #(
 ) (
   input clk_dot4x,
   input rst_dot4x,
-  input standard_sw,   // TRX64 (T40): 1 = PAL 6569, 0 = NTSC 6567R8; change only with reset_req
+  input standard_sw,   // without HAVE_EEPROM (T40): 1 = PAL 6569, 0 = NTSC 6567R8; change only with
+                       // reset_req. With HAVE_EEPROM unused: the chip is the image's (K1 D17)
 
   input clk_dvi,       // used with WITH_DVI only
   input rst_dvi,
@@ -56,18 +60,21 @@ module vicii_kawari #(
 `ifdef HAVE_FLASH
   output flash_s,
 `endif
-`ifdef WITH_SPI
-  output spi_d,
-  input  spi_q,
-  output spi_c,
-  output flash_d1,
-  output flash_d2,
-`endif
-`ifdef HAVE_EEPROM
-  input cfg_reset,
-  output eeprom_s,
-`endif
 `endif // WITH_EXTENSIONS
+  // Kawari's settings EEPROM (HAVE_EEPROM, K1.6): clock, data to it, select
+  // (low), data from it; kw_eeprom.v answers. 1 and unused without.
+  output spi_c,
+  output spi_d,
+  output eeprom_s,
+  input  spi_q,
+  // the host's write into an overlay register (K1.6, our patch trx64uk 09):
+  // one per change of hw_tgl, hw_a / hw_d held until hw_ack follows it
+  input  hw_tgl,
+  input  [7:0] hw_a,
+  input  [7:0] hw_d,
+  output hw_ack,
+  // the chip model Kawari runs (common.vh CHIP*; bit 0 = PAL)
+  output [1:0] chip,
 
   output reset,        // for pulling 6510 reset HIGH
   input reset_req,
@@ -140,9 +147,15 @@ module vicii_kawari #(
   output audio_sample_en
 );
 
-`ifdef WITH_SPI
-assign flash_d1 = 1'b1;
-assign flash_d2 = 1'b1;
+`ifndef WITH_SPI
+assign spi_c = 1'b1;
+assign spi_d = 1'b1;
+`endif
+`ifndef HAVE_EEPROM
+assign eeprom_s = 1'b1;
+`endif
+`ifndef WITH_EXTENSIONS
+assign hw_ack = hw_tgl;
 `endif
 
 `ifdef NEED_RGB
@@ -248,16 +261,28 @@ vicii vic_inst (
   // (c64_core.v: vic_reset_req is 0), so this is the CPU's line, not ~reset.
   .cpu_reset_i(~cpu_reset),
 `endif
+`ifdef HAVE_EEPROM
+  // the switch that inverts the image's standard on Kawari's boards: off, the
+  // chip is the image's (registers_eeprom.vi chip pass)
+  .standard_sw(1'b1),
+`else
   .standard_sw(standard_sw), // 1 = pal, 0 = ntsc
+`endif
 `ifdef WITH_EXTENSIONS
+  // the SPI lock closed (no bit-banged SPI from the C64: no flash to update),
+  // the extensions and the persistence open
   .spi_lock(1'b0),
   .extensions_lock(1'b0),
   .persistence_lock(1'b0),
+  .hw_tgl(hw_tgl),
+  .hw_a(hw_a),
+  .hw_d(hw_d),
+  .hw_ack(hw_ack),
 `ifdef HAVE_FLASH
   .flash_s(flash_s),
 `endif
 `ifdef HAVE_EEPROM
-  .cfg_reset(cfg_reset),
+  .cfg_reset(1'b1),           // the board's button that clears the magic: not pressed
   .eeprom_s(eeprom_s),
 `endif
 `ifdef WITH_SPI
@@ -317,7 +342,7 @@ vicii vic_inst (
   .vic_write_db(vic_write_db),
   .vic_write_ab(vic_write_ab),
   .rw_ctl(),
-  .chip(),
+  .chip(chip),
   .pix_color(pix_color),
   .pix_x(pix_x),
   .pix_y(pix_y),

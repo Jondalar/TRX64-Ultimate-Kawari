@@ -119,6 +119,11 @@ module vicii
            input spi_lock,
            input extensions_lock,
            input persistence_lock,
+           // trx64uk 09: the host's write into the overlay registers (registers)
+           input hw_tgl,
+           input [7:0] hw_a,
+           input [7:0] hw_d,
+           output hw_ack,
 `ifdef WITH_SPI
            output spi_d,
            input  spi_q,
@@ -1119,6 +1124,10 @@ registers vic_registers(
               .spi_lock(spi_lock),
               .extensions_lock(extensions_lock),
               .persistence_lock(persistence_lock),
+              .hw_tgl(hw_tgl),
+              .hw_a(hw_a),
+              .hw_d(hw_d),
+              .hw_ack(hw_ack),
 `ifdef LUMA_CHROMA_REGS
 `ifdef CONFIGURABLE_LUMAS
               .blanking_level(blanking_level),

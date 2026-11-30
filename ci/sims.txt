@@ -35,6 +35,9 @@
 # U23: av_out, the analogue picture on the A/V port, in each System Mode: sync widths and period, RGB and Y/C levels, burst, composite, halt,
 # hires at full resolution, a Kawari colour register write and Kawari's luma, phase and amplitude (K1.5)
 1|avout|900|sh designs/c64_kawari/sim/avout/run.sh
+# K1.6: Kawari's settings EEPROM: the image the app writes reaches Kawari after RELOAD, Kawari's persist write lands in the image,
+# the live path changes Kawari's registers with no C64 bus cycle, the window answers while the machine's clock stands
+1|kw_eeprom|600|sh designs/c64_kawari/sim/kw_eeprom/run.sh
 1|hdmi_timing|900|ci/sim_iv.sh tb_hdmi_timing.v
 1|mode_req|1800|ci/sim_iv.sh tb_mode_req.v && ci/sim_iv.sh tb_mode_req.v -DPHASE_I2C && ci/sim_iv.sh tb_mode_req.v -DPHASE_SCALE
 1|tmds_rep|300|ci/sim_iv.sh tb_tmds_rep.v

@@ -53,6 +53,18 @@ task handle_persist(input is_reset);
 
         clk_div <= {clk_div[2:0] , clk_div[3]};
 
+        // trx64uk 09: the caller passes rst_req (m1nl 05), a request of a few
+        // clocks, where upstream passed rst, which only this sequence lifts.
+        // A request (re)starts the whole read: rst up, the warm-up pass, the
+        // chip pass in reset, then rst down and the registers pass. A write
+        // in progress is dropped. The passes below test rst.
+        if (is_reset) begin
+            rst <= 1'b1;
+            state_ctr_reset_for_read <= 1'b1;
+            state_ctr_reset_for_write <= 1'b0;
+            eeprom_busy <= 1'b0;
+        end
+
         // Once state_ctr reaches 16384, we're done cycling through
         // 256 register values.  Even for a write of a single register, we
         // still cycle through all 256 and just issue a write for the one
@@ -112,7 +124,7 @@ task handle_persist(input is_reset);
                             // We just cycled once through all 256 registers
                             eeprom_warm_up_cycle <= 1'b0;
                             state_ctr <= 15'd0;
-                        end else if (is_reset) begin
+                        end else if (rst) begin
                             $display("rst <= 0, chip restored");
                             // First pass was to set chip during reset
                             rst <= 0; // out of reset
@@ -300,7 +312,7 @@ end
                                         magic_4 <= data;
                                     end
                                     `EXT_REG_DISPLAY_FLAGS:
-                                      if (magic != 4 && is_reset) begin
+                                      if (magic != 4 && rst) begin
                                         // If we reach this register stil with no magic, we will never
                                         // restore any settings including the chip. So at least set
                                         // chip according to the external switch.
@@ -315,7 +327,7 @@ end
                                 if (magic == 4) begin
                                     // For 1st pass, set chip (during reset) so
                                     // everything inits to the right chip model
-                                    if (is_reset) begin
+                                    if (rst) begin
                                       if (addr_lo == `EXT_REG_CHIP_MODEL) begin
 // If there is no clock mux, the standard_sw is used to specify either NTSC
 // or PAL operation. By using data[1] for the upper bit, we allow new or old
@@ -359,14 +371,17 @@ end
                                       end
                                     end else begin
                                         // For 2nd pass, write to registers
+                                        // trx64uk 09: positional (overlay, ram_lo,
+                                        // ram_hi, ram_idx, data, from_cpu,
+                                        // do_persist), as m1nl 09 made the others
                                         write_ram(
-                                            .overlay(1'b1),
-                                            .ram_lo(addr_lo),
-                                            .ram_hi(8'b0), // ignored
-                                            .ram_idx(8'b0), // ignored
-                                            .data(data),
-                                            .from_cpu(1'b0), // this is from the EEPROM
-                                            .do_persist(1'b0) // never from here
+                                            1'b1,
+                                            addr_lo,
+                                            8'b0, // ignored
+                                            8'b0, // ignored
+                                            data,
+                                            1'b0, // this is from the EEPROM
+                                            1'b0 // never from here
                                         );
                                     end
                                 end

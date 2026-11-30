@@ -275,6 +275,7 @@ task write_ram(
                 if (eeprom_bank == chip) begin
 `endif
                    color_regs_pre_wr2_a <= 1'b1;
+                   color_regs_wr_cpu <= from_cpu;
                    color_regs_wr_value <= data[5:0];
                    color_regs_wr_nibble <= ram_lo[1:0];
                    color_regs_addr_a <= ram_lo[5:2];
@@ -291,6 +292,7 @@ task write_ram(
                 if (eeprom_bank == chip) begin
 `endif
                    luma_regs_pre_wr2_a <= 1'b1;
+                   luma_regs_wr_cpu <= from_cpu;
                    luma_regs_wr_value <= {2'b0, data[5:0]};
                    luma_regs_wr_nibble <= 2'b00; // luma
                    luma_regs_addr_a <= ram_lo[3:0];
@@ -304,6 +306,7 @@ task write_ram(
                 if (eeprom_bank == chip) begin
 `endif
                    luma_regs_pre_wr2_a <= 1'b1;
+                   luma_regs_wr_cpu <= from_cpu;
                    luma_regs_wr_value <= data[7:0];
                    luma_regs_wr_nibble <= 2'b01; // phase
                    luma_regs_addr_a <= ram_lo[3:0];
@@ -317,6 +320,7 @@ task write_ram(
                 if (eeprom_bank == chip) begin
 `endif
                    luma_regs_pre_wr2_a <= 1'b1;
+                   luma_regs_wr_cpu <= from_cpu;
                    luma_regs_wr_value <= {4'b0, data[3:0]};
                    luma_regs_wr_nibble <= 2'b10; // amplitude
                    luma_regs_addr_a <= ram_lo[3:0];

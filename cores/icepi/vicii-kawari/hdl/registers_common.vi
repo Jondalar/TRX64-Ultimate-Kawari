@@ -207,6 +207,12 @@ module registers
            input spi_lock,
            input extensions_lock,
            input persistence_lock,
+           // trx64uk 09: the host's write into the overlay registers, one per
+           // change of hw_tgl (hw_a, hw_d held until hw_ack follows it)
+           input hw_tgl,
+           input [7:0] hw_a,
+           input [7:0] hw_d,
+           output reg hw_ack = 1'b0,
 `ifdef LUMA_CHROMA_REGS
 `ifdef CONFIGURABLE_LUMAS
            output reg [5:0] blanking_level,
@@ -312,6 +318,7 @@ reg video_ram_aw; // auto increment after write is necessary
 reg color_regs_r; // also used to trigger auto inc after read
 reg color_regs_r2; // also used to trigger auto inc after read
 reg color_regs_aw; // auto increment after write is necessary
+reg color_regs_wr_cpu = 1'b0; // trx64uk 09: the write in flight is the CPU's
 reg [1:0] color_regs_r_nibble;
 reg [1:0] color_regs_wr_nibble;
 `endif
@@ -320,6 +327,7 @@ reg [1:0] color_regs_wr_nibble;
 reg luma_regs_r; // also used to trigger auto inc after read
 reg luma_regs_r2; // also used to trigger auto inc after read
 reg luma_regs_aw; // auto increment after write is necessary
+reg luma_regs_wr_cpu = 1'b0; // trx64uk 09: the write in flight is the CPU's
 reg [1:0] luma_regs_r_nibble;
 reg [1:0] luma_regs_wr_nibble;
 `endif
@@ -1012,6 +1020,22 @@ begin
             b0c <= `WHITE;
         end
 `endif
+
+        // trx64uk 09: the host's write into an overlay register, as the
+        // EEPROM's registers pass writes one (not from the CPU, no persist).
+        // In the VIC's half at phase 8: the CPU's register accesses and their
+        // reads of a colour or luma register (until DATA_DAV_PLUS_2 of this
+        // half) are over, and the colour/luma write (three clocks) ends
+        // before the CPU's half. Not during a read pass of the EEPROM, whose
+        // writes come at any phase.
+        if (hw_tgl != hw_ack && !clk_phi && phi_phase_start[8]
+`ifdef HAVE_EEPROM
+                && eeprom_state != `EEPROM_READ
+`endif
+           ) begin
+            write_ram(1'b1, hw_a, 8'b0, 8'b0, hw_d, 1'b0, 1'b0);
+            hw_ack <= hw_tgl;
+        end
 `endif // WITH_EXTENSIONS
 
 `ifdef WITH_RAM
@@ -1742,7 +1766,9 @@ begin
             // Now we can do the write
             color_regs_pre_wr_a <= 1'b0;
             color_regs_wr_a <= 1'b1;
-            color_regs_aw <= 1'b1;
+            // trx64uk 09: only the CPU's port access increments its pointer
+            if (color_regs_wr_cpu)
+                color_regs_aw <= 1'b1;
             case (color_regs_wr_nibble)
                 2'b00:
                     color_regs_data_in_a <= {color_regs_wr_value, color_regs_data_out_a[17:0]};
@@ -1766,7 +1792,9 @@ begin
             // Now we can do the write
             luma_regs_pre_wr_a <= 1'b0;
             luma_regs_wr_a <= 1'b1;
-            luma_regs_aw <= 1'b1;
+            // trx64uk 09: only the CPU's port access increments its pointer
+            if (luma_regs_wr_cpu)
+                luma_regs_aw <= 1'b1;
             // 18-bits : llllllppppppppaaaa
             case (luma_regs_wr_nibble)
                 2'b00: //luma

@@ -32,8 +32,9 @@ module c64_top #(
   input wire vic_reset_req,
   input wire cpu_reset_req,
   // TRX64 (T40) System Mode: 0 PAL, 1 NTSC, 2 PAL-60, 3 NTSC-50 (quasi-static);
-  // vic_trst restarts the VIC's timing with it (kawari reset_req) while
-  // vic_trst_mask keeps kawari's reset away from the CPU and the chips
+  // vic_trst restarts the VIC (kawari reset_req: with its EEPROM it reads the
+  // image again, the chip too, K1.6) while vic_trst_mask keeps kawari's reset
+  // away from the CPU and the chips
   input wire [1:0] vmode,
   input wire vic_trst,
   input wire vic_trst_mask,
@@ -199,6 +200,19 @@ module c64_top #(
   output wire       vic_pix_h,
   output wire [22:0] vic_pal_w,
   output wire [27:0] vic_luma_o,
+  // K1.6: Kawari's settings EEPROM (its SPI lines; c64_core.v kw_eeprom.v
+  // answers), the host's write into Kawari's overlay registers (a toggle
+  // handshake), the chip model Kawari runs and its reset (clk)
+  output wire       vic_spi_c,
+  output wire       vic_spi_d,
+  output wire       vic_spi_s,
+  input  wire       vic_spi_q,
+  input  wire       vic_hw_tgl,
+  input  wire [7:0] vic_hw_a,
+  input  wire [7:0] vic_hw_d,
+  output wire       vic_hw_ack,
+  output wire [1:0] vic_chip,
+  output wire       vic_rst,
 
   // Board keyboard and joysticks (clk domain, 1 = pressed)
   input  wire [63:0] ext_keys,          // bit col*8 + row of the C64 matrix
@@ -411,7 +425,7 @@ vicii_kawari #(
 ) video_kawari_0 (
   .clk_dot4x           (clk),
   .rst_dot4x           (rst),
-  .standard_sw         (!mode_v60),
+  .standard_sw         (!mode_v60),   // without HAVE_EEPROM only (vicii_kawari.v)
   .reset               (vic_cpu_reset),
   .reset_req           (vic_reset_req || vic_trst),
   .stall               (vic_stall),
@@ -461,6 +475,15 @@ vicii_kawari #(
   .pix_h               (vic_pix_h),
   .pal_w               (vic_pal_w),
   .luma_o              (vic_luma_o),
+  .spi_c               (vic_spi_c),
+  .spi_d               (vic_spi_d),
+  .eeprom_s            (vic_spi_s),
+  .spi_q               (vic_spi_q),
+  .hw_tgl              (vic_hw_tgl),
+  .hw_a                (vic_hw_a),
+  .hw_d                (vic_hw_d),
+  .hw_ack              (vic_hw_ack),
+  .chip                (vic_chip),
   .cpu_reset           (cpu_reset),
   .sb_regs             (sb_vic)
 );
@@ -1670,6 +1693,7 @@ always @(posedge clk) begin
 end
 
 assign cpu_reset = cpu_reset_i || (vic_cpu_reset && !vic_trst_mask) || rst;
+assign vic_rst   = vic_cpu_reset;
 
 // ---------------------------------------------------------------------------
 // IRQ / NMI logic

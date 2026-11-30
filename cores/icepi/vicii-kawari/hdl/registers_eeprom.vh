@@ -67,3 +67,7 @@ reg [9:0] eeprom_w_addr = 10'd0;
 reg [7:0] eeprom_w_value;
 reg eeprom_busy = 1'b0;
 reg delayed_c = 1'b1;
+
+// trx64uk 09: the chip model until the first chip pass sets it, and after
+// one that finds no magic (the pass keeps it then): the 6569R3.
+initial chip = `CHIP6569R3;
