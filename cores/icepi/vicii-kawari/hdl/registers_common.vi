@@ -141,6 +141,12 @@ module registers
            // without the read's side effects (c64_turbo.v vic_regs: the turbo
            // CPU's VIC register reads)
            output [383:0] sb_regs,
+           // trx64uk: the colour register writes, as COLOR_REGS takes them on
+           // port A: {we, index, R6, G6, B6} (the host mirrors the palette)
+           output [22:0] pal_w,
+           // trx64uk: luma, phase, amplitude of pixel_color3 (LUMA_REGS port B,
+           // one clock after pixel_color3), for the host's encoder
+           output [17:0] luma_b,
            output reg [7:0] last_bus,
            output reg [2:0] cb,
            output reg [3:0] vm,
@@ -201,7 +207,7 @@ module registers
            input spi_lock,
            input extensions_lock,
            input persistence_lock,
-`ifdef GEN_LUMA_CHROMA
+`ifdef LUMA_CHROMA_REGS
 `ifdef CONFIGURABLE_LUMAS
            output reg [5:0] blanking_level,
            output reg [3:0] burst_amplitude,
@@ -480,6 +486,12 @@ wire [23:0] color_regs_data_out_b;
 `endif
 `endif
 
+`ifdef CONFIGURABLE_RGB
+assign pal_w = {color_regs_wr_a, color_regs_addr_a, color_regs_data_in_a[23:6]};
+`else
+assign pal_w = 23'd0;
+`endif
+
 `ifdef CONFIGURABLE_LUMAS
 // For CPU register read/write to luma regs
 reg [3:0] luma_regs_addr_a;
@@ -660,6 +672,12 @@ COLOR_REGS color_regs(clk_dot4x,
 //            low phase of pixel : luma_value = luma_reg[pixel_color3[1:0]]
 //            hi phase of pixel : luma_value = luma_reg[pixel_color3[3:2]]
 `ifdef CONFIGURABLE_LUMAS
+assign luma_b = luma_regs_data_out_b;
+`else
+assign luma_b = 18'd0;
+`endif
+
+`ifdef CONFIGURABLE_LUMAS
 
 LUMA_REGS luma_regs(clk_dot4x,
                     luma_regs_wr_a, // write to luma ram
@@ -831,7 +849,7 @@ begin
 `endif
 
 `ifdef WITH_EXTENSIONS
-`ifdef GEN_LUMA_CHROMA
+`ifdef LUMA_CHROMA_REGS
 `ifdef CONFIGURABLE_LUMAS
         blanking_level <= 6'd12;
         burst_amplitude <= 4'd12;

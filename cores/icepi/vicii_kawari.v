@@ -25,9 +25,9 @@
 
 // trx64uk: Kawari v1.20 (64bd988) + m1nl 0ca04f4 + our patches
 // (vicii-kawari/PORT.md). The port list towards c64_top.v is the one of the
-// v1.19 wrapper, less snap_ok, plus cpu_reset; the DVI, hsync/vsync group stays
-// so the instance in c64_top.v needs no other change, and drives constants
-// when Kawari's DVI/RGB is not built.
+// v1.19 wrapper, less snap_ok, plus cpu_reset and the picture for the host
+// (pix_h, pal_w, luma_o; K1.5); the DVI, hsync/vsync group stays and drives
+// constants when Kawari's DVI/RGB is not built.
 
 `timescale 1ns/1ps
 
@@ -109,10 +109,18 @@ module vicii_kawari #(
   input cas_glitch_disable,
   output vic_write_db,
   output vic_write_ab,
-  // native pixel stream (clk_dot4x), for an external scaler
+  // the pixel stream (clk_dot4x), for the host: colour index, raster x, raster
+  // line, the half dot ({pix_x, pix_h} = hires_raster_x)
   output [3:0] pix_color,
   output [9:0] pix_x,
   output [8:0] pix_y,
+  output pix_h,
+  // the colour register writes {we, index, R6, G6, B6} (clk_dot4x), for the
+  // host's palette copies (vic_scaler.v, av_out.v)
+  output [22:0] pal_w,
+  // the composite registers (HOST_LUMA_CHROMA): {black level 6, burst amplitude
+  // 4, luma 6, phase 8, amplitude 4 of pix_color one clock later}, for av_out.v
+  output [27:0] luma_o,
   // $D000-$D02F as a read returns them, without side effects (c64_turbo.v vic_regs)
   output [383:0] sb_regs,
 
@@ -313,6 +321,9 @@ vicii vic_inst (
   .pix_color(pix_color),
   .pix_x(pix_x),
   .pix_y(pix_y),
+  .pix_h(pix_h),
+  .pal_w(pal_w),
+  .luma_o(luma_o),
   .sb_regs(sb_regs)
 );
 

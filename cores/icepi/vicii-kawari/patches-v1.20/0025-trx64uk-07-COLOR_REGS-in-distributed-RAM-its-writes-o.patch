@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: trx64uk <dkl@trx64.org>
+Date: Mon, 30 Nov 2026 12:00:00 +0100
+Subject: [PATCH 25/26] trx64uk 07: COLOR_REGS in distributed RAM, its writes out
+
+K1 D15 (the host shows Kawari's own palette): registers export pal_w =
+{color_regs_wr_a, color_regs_addr_a, color_regs_data_in_a[23:6]}, the
+port-A write COLOR_REGS takes (the read-modify-write of one channel
+writes the whole entry), so the host keeps copies of the palette that
+change in the same clock. Without NEED_RGB port B reads address 0 and
+its output is unused; m1nl's d1b42e6 dropped the ram_style attribute
+and Vivado put the 16 x 24 array on a RAMB36. ram_style "distributed"
+frees it.
+---
+ hdl/vicii.v              |   3 +++
+ hdl/registers_common.vi  |   9 +++++++++
+ hdl/colorreg.v           |   4 +++-
+ 3 files changed, 15 insertions(+), 1 deletions(-)
+
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -135,6 +135,8 @@
+            output [9:0] pix_x,
+            output [8:0] pix_y,
+            output pix_h,
++           // trx64uk: the colour register writes {we, index, R6, G6, B6} (registers)
++           output [22:0] pal_w,
+            // trx64uk: $D000-$D02F as a read returns them, without side effects
+            // (c64_turbo.v vic_regs)
+            output [383:0] sb_regs
+@@ -1045,6 +1047,7 @@
+               .handle_sprite_crunch(handle_sprite_crunch),
+               .dbo(dbo),
+               .sb_regs(sb_regs),
++              .pal_w(pal_w),
+               .last_bus(last_bus),
+               .cb(cb),
+               .vm(vm),
+diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
+--- a/hdl/registers_common.vi
++++ b/hdl/registers_common.vi
+@@ -141,6 +141,9 @@
+            // without the read's side effects (c64_turbo.v vic_regs: the turbo
+            // CPU's VIC register reads)
+            output [383:0] sb_regs,
++           // trx64uk: the colour register writes, as COLOR_REGS takes them on
++           // port A: {we, index, R6, G6, B6} (the host mirrors the palette)
++           output [22:0] pal_w,
+            output reg [7:0] last_bus,
+            output reg [2:0] cb,
+            output reg [3:0] vm,
+@@ -478,6 +481,12 @@
+ wire [23:0] color_regs_data_out_a;
+ wire [23:0] color_regs_data_out_b;
+ `endif
++`endif
++
++`ifdef CONFIGURABLE_RGB
++assign pal_w = {color_regs_wr_a, color_regs_addr_a, color_regs_data_in_a[23:6]};
++`else
++assign pal_w = 23'd0;
+ `endif
+ 
+ `ifdef CONFIGURABLE_LUMAS
+diff --git a/hdl/colorreg.v b/hdl/colorreg.v
+--- a/hdl/colorreg.v
++++ b/hdl/colorreg.v
+@@ -40,7 +40,9 @@
+            output reg [data_width-1:0] dout_b
+        );
+ 
+-reg [data_width-1:0] ram_dual_port[2**addr_width-1:0];
++// trx64uk: distributed (16 x 24 needs no block RAM; Vivado chose one RAMB36
++// after m1nl's d1b42e6 dropped the attribute)
++(* ram_style = "distributed" *) reg [data_width-1:0] ram_dual_port[2**addr_width-1:0];
+ 
+ `ifndef SIMULATOR_BOARD
+   initial $readmemb ("colors.bin", ram_dual_port);
+-- 
+2.56.0
+

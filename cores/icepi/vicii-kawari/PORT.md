@@ -12,7 +12,7 @@ Prepared and applied 2026-11-29 (K1.4: U25 A and B in one step, K1 D11).
 | Arlet Ottens' 6502 (inside upstream `cpu6502.v`) | github.com/Arlet/verilog-6502 | `e930327` (cpu.v, ALU.v; checked 2026-11-29) |
 
 Result: `hdl/` here (the files the build reads: `designs/c64_kawari/build.tcl`); the series as `git format-patch` on tag v1.20 in
-`patches-v1.20/` (0001-0018 m1nl's, 0019-0023 ours).
+`patches-v1.20/` (0001-0018 m1nl's, 0019-0026 ours; 0024-0026 written as `diff -u` in format-patch form, K1.5, 2026-11-30).
 
 ## Patch series (on v1.20)
 
@@ -41,6 +41,9 @@ Result: `hdl/` here (the files the build reads: `designs/c64_kawari/build.tcl`);
 | 21 | trx64uk 03 | posted register write `fw_*` | ours, carried. The standard write case leaves the bus `~rw` branch for a block after the r/w block, condition `fw_we || (aec && !ce && addr_latch_done && !rw && phase[DATA_DAV])` (the bus path's own conditions). v1.20's case body equals ca8c43dc's (diffed) but for `dbi`/`addr_latched` -> `wd`/`wa`. Moving it later changes no priority: no other writer of those registers sits between the old and the new place. |
 | 22 | trx64uk 04 | `sb_regs` | ours, carried (see "our edits"). $D019/$D01A take v1.20's WITH_RAM read form. |
 | 23 | trx64uk 05 | `hires_sprite_active` declared before use | upstream reads it in the `pixel_color3` mux before declaring it (HIRES_MODES only); iverilog refuses. Declaration moved up. |
+| 24 | trx64uk 06 | the half dot `pix_h` | ours (K1 D15): `pix_h = hires_raster_x[0]`, so `{pix_x, pix_h}` = `hires_raster_x` (raster.v counts it on `dot_rising[0]` and `[2]`, `raster_x` on `[0]`, both 0 at the line start; from the second line after `rst` on), the address upstream's scan buffer writes `pixel_color3` at (`hires_vga_sync.v`). |
+| 25 | trx64uk 07 | COLOR_REGS distributed, its writes out | ours (K1 D15): `pal_w` = `{color_regs_wr_a, color_regs_addr_a, color_regs_data_in_a[23:6]}`, the port-A write (whole entry: the one-channel read-modify-write); `colorreg.v` `ram_style "distributed"` (patch 06 dropped the attribute and Vivado took a RAMB36; port B reads address 0 without NEED_RGB). |
+| 26 | trx64uk 08 | HOST_LUMA_CHROMA | ours (K1 D16): `common.vh` defines LUMA_CHROMA_REGS for GEN_LUMA_CHROMA or HOST_LUMA_CHROMA; the black level (0x80) and burst amplitude (0x81) registers, their resets (12, 12) and CAP_LO's composite bit follow it; `luma_b` = LUMA_REGS port B (pixel_color3's luma, phase, amplitude one clock later), `luma_o` = `{blanking_level, burst_amplitude, luma_b}`. White line, NTSC-50, lumacode stay GEN_LUMA_CHROMA's. |
 
 Parity check: the set of changed lines `v1.20..HEAD` in `registers_common.vi` equals m1nl's `dbdc3d9..0ca04f4` in `registers_scaled.v` (sorted line sets, whitespace aside); `vicii.v` and `addressgen.v` differ only in the resolutions above.
 
@@ -49,8 +52,8 @@ Parity check: the set of changed lines `v1.20..HEAD` in `registers_common.vi` eq
 | file | hunk | class | |
 |---|---|---|---|
 | vicii.v | ports `fw_we/fw_a/fw_d`, pass-through to registers | b | T29 turbo posted writes (c64_turbo.v `fw_*`) |
-| vicii.v | ports + assigns `pix_color/pix_x/pix_y` | b | the host's picture (vic_scaler.v, av_out.v, pix_layer.v, udp_stream.v) |
-| vicii.v, registers | `sb_regs` port, vector | **b, not a** | not only the state bus: c64_top.v:1609-1610 feeds it to c64_turbo.v (`vic_regs`, `vic_d011`, `vic_d012`); the turbo CPU's VIC reads come from it (c64_turbo.v:353, 378, 395-396). D8 keeps the turbo. |
+| vicii.v | ports + assigns `pix_color/pix_x/pix_y` | b | the host's picture (vic_scaler.v, av_out.v, pix_layer.v, udp_stream.v); since K1.5 also `pix_h`, `pal_w`, `luma_o` (patches 24-26) |
+| vicii.v, registers | `sb_regs` port, vector | **b, not a** | not only the state bus: c64_top.v:1573-1574 feeds it to c64_turbo.v (`vic_regs`, `vic_d011`, `vic_d012`); the turbo CPU's VIC reads come from it (c64_turbo.v:353, 378, 395-396). D8 keeps the turbo. |
 | vicii.v | `snap_ok` port and assign, `sprite_quiet` wire | a | dropped (snapshots go, D8) |
 | sprites.v | `sprite_quiet` port and block | a | dropped |
 | registers | `wa`/`wd`, write case moved | b | the posted write |
@@ -60,16 +63,18 @@ No other edits (no timing fixes) exist in our copy.
 ## Config (`vicii_kawari.vh`) and wrapper (`vicii_kawari.v`)
 
 Config: WITH_EXTENSIONS, WITH_RAM, WITH_64K, CONFIGURABLE_RGB, CONFIGURABLE_LUMAS, HIRES_MODES, HIRES_RESET, WITH_MATH, WITH_BLITTER,
-WITH_CPU_COPROC; the enhanced multicolor mode has no switch (HIRES_MODES + WITH_EXTENSIONS, `pixel_sequencer.v`). Not: WITH_DVI,
+WITH_CPU_COPROC, HOST_LUMA_CHROMA (ours, patch 26: the A/V port's encoder, av_out.v); the enhanced multicolor mode has no switch (HIRES_MODES + WITH_EXTENSIONS, `pixel_sequencer.v`). Not: WITH_DVI,
 GEN_LUMA_CHROMA, HAVE_EEPROM, HAVE_FLASH, NEED_RGB, HAVE_SYNC_MODULE, PAL_27MHZ/NTSC_26MHZ (DVI timings only). Version 1.20 (upstream's
 build.sh), variant MAIN/LG. Timing: RAS_CAS_CUSTOM, RAS_CAS_IGNORE_NEGEDGE, our values in v1.20's names, `D4X_MUX_ROW_P 1` (was
 `MUX_ROW 2`; 5152fbb taken whole). Our arbiter latches the row on the first clock with RAS low (c64_bus_arbiter.v:285-289, RAS falls at
 [3]) and the U26 latch while RAS is high (:256-257): both see the row from [1] as from [2].
 
-Wrapper port changes against today's: `snap_ok` removed; `cpu_reset` (input, the 6510's reset as c64_top.v:1742 makes it) added for
-HIRES_RESET (a C64 reset does not reset the VIC: c64_core.v:549 `vic_reset_req(1'b0)`, so `~reset` as before never fires);
+Wrapper port changes against today's: `snap_ok` removed; `cpu_reset` (input, the 6510's reset as c64_top.v:1672 makes it) added for
+HIRES_RESET (a C64 reset does not reset the VIC: c64_core.v:358 `vic_reset_req(1'b0)`, so `~reset` as before never fires);
 `hsync`/`vsync` unconditional (0 without NEED_RGB); `tmds_*`, `h/v_count_dvi`, `audio_sample_en` unconditional (0 without WITH_DVI);
 `overlay_pixel*`, `audio_sample_word_*`, `clk_dvi`, `rst_dvi` unused without WITH_DVI. Inside: `clk_col16x_4tm` (new in v1.20) tied 0.
+K1.5 (2026-11-30): outputs `pix_h`, `pal_w`, `luma_o` (patches 24-26) through c64_top.v (`vic_pix_h`, `vic_pal_w`, `vic_luma_o`) and
+c64_core.v to top.v: vic_scaler.v and av_out.v (`kw_pal.v` copies of COLOR_REGS), av_out.v's Y/C (`luma_o`).
 
 ## Open points
 
@@ -82,8 +87,8 @@ HIRES_RESET (a C64 reset does not reset the VIC: c64_core.v:549 `vic_reset_req(1
 3. `stall` x 5152fbb: stall freezes `phi_phase_start` (not `dot_rising`) and is raised on [0] only; v1.20 puts cycle_type, vc/rc,
    sprite_mc++ and refc-- on [0] (char_buf_counter++ was there already). On trx64uk `vic_stall` cannot rise: c64_mem.v answers each
    read the next clock (`cmd_ready = 1`, `rdata_valid <= cmd_valid && !cmd_we`), so `mem_rdata_valid_combined` is never 0.
-4. CONFIGURABLE_LUMAS has no consumer on trx64uk (comp_sync's luma is GEN_LUMA_CHROMA; U23's av_out.v has its own); and upstream's
-   `common.vh` tests `CONFIGURABLE_LUMA` (sic), so CAP_LO's luma bit reads 0. First candidate if room lacks.
+4. Since K1.5 (D16) av_out.v takes CONFIGURABLE_LUMAS' values (patch 26). Upstream's `common.vh` still tests `CONFIGURABLE_LUMA`
+   (sic), so CAP_LO's config-luma bit reads 0, as on upstream's own boards; defining it would also define GEN_LUMA_CHROMA. Left as is.
 5. `extra_regs_activated` is cleared by neither the VIC's nor the CPU's reset (only by $D03F bit 7 or a new bitstream).
 6. Not measured: the full set without NEED_RGB (U25's 5,044 LUT had NEED_RGB and Kawari's VGA line buffers, ~405 LUT); the legacy
    picture against v1.19 (U25 A4).
@@ -95,3 +100,5 @@ HIRES_RESET (a C64 reset does not reset the VIC: c64_core.v:549 `vic_reset_req(1
   shared `integer n` loop variable (upstream, also in the old Xilinx block).
 - verilator 5.052 `--lint-only -Wall`: no errors; no WIDTH/MULTIDRIVEN/UNDRIVEN on the touched files.
 - iverilog smoke run, 2 PAL frames: raster 0-503 x 0-311, one RAS fall per half cycle, a posted `fw` write to $D020 shows in `sb_regs`.
+- K1.5 (patches 24-26): iverilog elaborates top `vicii_kawari`; yosys `hierarchy -check; proc` on `vicii_kawari` and on `c64_core`
+  (build.tcl's sources): no errors, no implicit nets; `patch -p1` of 0024-0026 on the tree before reproduces `hdl/` byte for byte.

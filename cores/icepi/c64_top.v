@@ -190,10 +190,15 @@ module c64_top #(
   output wire       kbd_reset_pulse,
   output wire       kbd_tape_play_pulse,
 
-  // Native VIC pixel stream (clk): colour index, raster x, raster line
+  // VIC pixel stream (clk): colour index, raster x, raster line, the half dot
+  // ({x, h} = Kawari's hires_raster_x); Kawari's colour register writes and its
+  // composite registers (vicii_kawari.v)
   output wire [3:0] vic_pix_color,
   output wire [9:0] vic_pix_x,
   output wire [8:0] vic_pix_y,
+  output wire       vic_pix_h,
+  output wire [22:0] vic_pal_w,
+  output wire [27:0] vic_luma_o,
 
   // Board keyboard and joysticks (clk domain, 1 = pressed)
   input  wire [63:0] ext_keys,          // bit col*8 + row of the C64 matrix
@@ -453,6 +458,9 @@ vicii_kawari #(
   .pix_color           (vic_pix_color),
   .pix_x               (vic_pix_x),
   .pix_y               (vic_pix_y),
+  .pix_h               (vic_pix_h),
+  .pal_w               (vic_pal_w),
+  .luma_o              (vic_luma_o),
   .cpu_reset           (cpu_reset),
   .sb_regs             (sb_vic)
 );

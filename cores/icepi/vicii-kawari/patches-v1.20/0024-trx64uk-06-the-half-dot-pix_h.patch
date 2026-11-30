@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: trx64uk <dkl@trx64.org>
+Date: Mon, 30 Nov 2026 12:00:00 +0100
+Subject: [PATCH 24/26] trx64uk 06: the half dot pix_h
+
+K1 D15 (the host shows Kawari's hires modes at their full horizontal
+resolution): pix_h = hires_raster_x[0], so {pix_x, pix_h} is
+hires_raster_x, the address upstream's own scan buffer writes
+pixel_color3 at (hires_vga_sync.v). raster.v counts hires_raster_x on
+dot_rising[0] and [2], raster_x on [0], both from 0 at the line's
+start: the identity holds from the second line after rst on.
+The comment of trx64uk 02 (native rate only) goes.
+---
+ hdl/vicii.v              |   8 ++++++--
+ 1 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -127,11 +127,14 @@
+ `endif // WITH_EXTENSIONS
+            output rw_ctl,
+            output [1:0] chip,              // exported from registers
+-           // trx64uk: the native pixel stream (clk_dot4x) for the host's scaler:
+-           // colour index, raster x, raster line
++           // trx64uk: the pixel stream (clk_dot4x) for the host's scaler:
++           // colour index, raster x, raster line, and the half dot. {pix_x, pix_h}
++           // is hires_raster_x (from the second line after rst on): the address
++           // upstream's own scan buffer writes pixel_color3 at (hires_vga_sync.v).
+            output [3:0] pix_color,
+            output [9:0] pix_x,
+            output [8:0] pix_y,
++           output pix_h,
+            // trx64uk: $D000-$D02F as a read returns them, without side effects
+            // (c64_turbo.v vic_regs)
+            output [383:0] sb_regs
+@@ -145,6 +148,7 @@
+ assign pix_color = pixel_color3;
+ assign pix_x = raster_x;
+ assign pix_y = raster_line;
++assign pix_h = hires_raster_x[0];
+ 
+ // BA must go low 3 cycles before any dma access on a PHI
+ // HIGH phase.
+-- 
+2.56.0
+

@@ -127,11 +127,19 @@ module vicii
 `endif // WITH_EXTENSIONS
            output rw_ctl,
            output [1:0] chip,              // exported from registers
-           // trx64uk: the native pixel stream (clk_dot4x) for the host's scaler:
-           // colour index, raster x, raster line
+           // trx64uk: the pixel stream (clk_dot4x) for the host's scaler:
+           // colour index, raster x, raster line, and the half dot. {pix_x, pix_h}
+           // is hires_raster_x (from the second line after rst on): the address
+           // upstream's own scan buffer writes pixel_color3 at (hires_vga_sync.v).
            output [3:0] pix_color,
            output [9:0] pix_x,
            output [8:0] pix_y,
+           output pix_h,
+           // trx64uk: the colour register writes {we, index, R6, G6, B6} (registers)
+           output [22:0] pal_w,
+           // trx64uk (HOST_LUMA_CHROMA): {black level, burst amplitude, luma,
+           // phase, amplitude of pixel_color3 one clock later}, else 0
+           output [27:0] luma_o,
            // trx64uk: $D000-$D02F as a read returns them, without side effects
            // (c64_turbo.v vic_regs)
            output [383:0] sb_regs
@@ -145,6 +153,7 @@ reg [3:0] pixel_color3;
 assign pix_color = pixel_color3;
 assign pix_x = raster_x;
 assign pix_y = raster_line;
+assign pix_h = hires_raster_x[0];
 
 // BA must go low 3 cycles before any dma access on a PHI
 // HIGH phase.
@@ -957,10 +966,18 @@ wire white_line;
 `ifdef LUMACODE
 wire lumacode;
 `endif
+`endif
+`ifdef LUMA_CHROMA_REGS
 `ifdef CONFIGURABLE_LUMAS
 wire [5:0] blanking_level;
 wire [3:0] burst_amplitude;
 `endif
+`endif
+wire [17:0] luma_b;
+`ifdef HOST_LUMA_CHROMA
+assign luma_o = {blanking_level, burst_amplitude, luma_b};
+`else
+assign luma_o = 28'd0;
 `endif
 
 registers vic_registers(
@@ -1041,6 +1058,8 @@ registers vic_registers(
               .handle_sprite_crunch(handle_sprite_crunch),
               .dbo(dbo),
               .sb_regs(sb_regs),
+              .pal_w(pal_w),
+              .luma_b(luma_b),
               .last_bus(last_bus),
               .cb(cb),
               .vm(vm),
@@ -1100,7 +1119,7 @@ registers vic_registers(
               .spi_lock(spi_lock),
               .extensions_lock(extensions_lock),
               .persistence_lock(persistence_lock),
-`ifdef GEN_LUMA_CHROMA
+`ifdef LUMA_CHROMA_REGS
 `ifdef CONFIGURABLE_LUMAS
               .blanking_level(blanking_level),
               .burst_amplitude(burst_amplitude),

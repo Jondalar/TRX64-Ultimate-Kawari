@@ -2,7 +2,7 @@
 
 **Status:** BUILDING, 2026-11-29. Decided: D1-D19 (§2). Open: Q1-Q8 (§3), one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`), K1.3's application part and its gateware cut (D7/D8; the build's numbers not
-yet); Kawari not yet.
+yet); K1.4 Kawari v1.20 with its extensions (board test open); K1.5 Kawari's picture (benches and synthesis, not on the board).
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
 to 8438e6f taken over, SDK 0.6.2).
 **Number:** K1 (registry: the TODO table in `TODO.md`; this repository counts K numbers, TRX64-Ultimate's U and T numbers stay theirs).
@@ -93,7 +93,8 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   build; each cut is Alex's.
 - Q2. ~~The identity~~: decided, D6.
 - Q3. Persistence of Kawari's settings (U25 Q4).
-- Q4. The picture path of the hires modes (U25 Q5). Read in v1.20 (2026-11-29): the hires modes leave Kawari as 4-bit indices at twice
+- Q4. ~~The picture path of the hires modes (U25 Q5)~~: decided, D15 (option A, built as K1.5, §4; the text below is the question as
+  asked). Read in v1.20 (2026-11-29): the hires modes leave Kawari as 4-bit indices at twice
   the X rate (`vicii.v` `pixel_color3` on `dot_rising[3]` and `[1]`, `raster.v` `hires_raster_x`), their colours in Kawari's `COLOR_REGS`.
   Our host takes one index per dot (`vic_scaler.v` ring, `av_out`, `pix_layer`, `udp_stream`): in hires every second pixel shows, in the
   default palette. Option A: a 2x path in the host (half-dot bit out of Kawari, the scaler's ring doubled, ~+4 RAMB36, Kawari's palette
@@ -142,8 +143,28 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
 - **K1.3 The cut (Q1).** Monitor and ring out, then what Q1 decides; the benches that test the cut parts go with them. The application's
   part (086f358) and the gateware's part of D7/D8 are done (2026-11-29, §5); the room it made comes from the next build.
 - **K1.4 Kawari v1.20 (U25 A, Q6), then its extensions (U25 B, D2 there).** Built in full, measured against the room K1.3 made.
-- **K1.5 The picture path (Q4)**, **K1.6 the settings (Q3)**, **K1.7 the identity (D6), done 2026-11-29**.
+- **K1.5 Kawari's picture (Q4, D15, D16; below)**, **K1.6 the settings (Q3)**, **K1.7 the identity (D6), done 2026-11-29**.
 - **K1.8 Board** (Alex): U25 §5 B6 and S1.
+
+### K1.5 Kawari's picture (D15, D16)
+
+Kawari's pixel (`pixel_color3`) changes on `dot_rising[3]`, in the hires modes also on `[1]`; `hires_raster_x` counts on `[0]` and
+`[2]` (`vicii.v`, `raster.v`). Our patch trx64uk 06 puts out its low bit (`pix_h`): `{pix_x, pix_h}` is the half pixel's address. A
+low-resolution dot X lands in half pixels `{X,1}` and `{X+1,0}` with the same colour, so a block that reads the pairs from `{X0,1}` on
+shows the old picture unchanged. Colours: Kawari's COLOR_REGS writes (`pal_w`, trx64uk 07) write copies in the host (`kw_pal.v`, reset
+contents = `colors.bin`). Y/C: Kawari's composite registers (`luma_o`, trx64uk 08, HOST_LUMA_CHROMA).
+
+| block | what it gets | block RAM / LUT (estimate; measured: §5) | app | stays open |
+|---|---|---|---|---|
+| Kawari (patches 0024-0026) | `pix_h`, `pal_w`, `luma_o` out; COLOR_REGS in distributed RAM (was a RAMB36) | -1 RAMB36; +~40 LUT | - | CAP_LO: config-luma bit 0 (upstream's `CONFIGURABLE_LUMA` typo), composite bit now 1: what Kawari's utility then offers is not verified |
+| `vic_scaler.v` (HDMI) | ring 56 lines x 800 half pixels (`hires_raster_x` 193-992, was 64 x 512 dots); output pixel reads half pixel `2 hpx + (2 hacc >= hd)`; `kw_pal` | 4 -> 5.5 RAMB36 (+1.5); +~120 LUT | - | ring margin 14.28 -> 6.28 lines (worst: 720p50 Integer); 576p/480p show 720 pixels for 800 half pixels (one in ten hires pixels dropped) |
+| `av_out.v` (A/V) | no 2x path needed: it samples `pix` every clock; RGB from `kw_pal`; Y/C from `luma_o`: Y = 75 + (L - black level) x 51/16, chroma `sin(burst phase + P) x M(A)`, burst amplitude M(burst register) | 0; +~300 LUT, +1-3 DSP | - | the gains (51/16, the M table anchored at burst amplitude 12) are a model, not measured on a Kawari board; black (luma 8) under the reset black level 12 gives Y 62 below blank 75; white line, NTSC-50, lumacode (GEN_LUMA_CHROMA) not built |
+| `pix_layer.v` still | 1x: one index per dot (the dot's last clock: in hires the odd half pixel) | 0 | decodes with the app's palette | 2x needs 108 KB a still for 64 KB slots (base and app format); Kawari's palette for the decode needs a read path (D14) |
+| `udp_stream.v` | 1x: U64 stream format, 384 x 4 bit indices (in hires the odd half pixel) | 0 | - | receivers use their own palette; the format has no room for 2x |
+| `c64_text.v` (freeze text) | the app's C64_PALETTE (`pal_ram.v`), unchanged | 0 | `c64_palette` (TOML) now colours only the freeze text | - |
+
+The app: no register moved (TOML A comments only). Its palette choice no longer reaches the HDMI or A/V picture; to keep a palette
+setting it must write Kawari's colour registers (D14, K1.6).
 
 ## 5. Status and history
 
@@ -232,3 +253,7 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   kept): still 4 RAMB36 per lane, 75 tiles: Vivado slices 12K x 8 by width into 16K x 2 primitives. Saving the 2 tiles needs a split by
   depth (3 x 4K x 9) with a mux behind the block RAM, on the turbo's half-cycle read path (`tb_rom_*`, T29 §12.9): not done.
   The benches that read the ROMs passed on it (turbo, slot, steal, reu, uci_core, input, ultsys).
+- 2026-11-30: K1.5, Kawari's part (§4 K1.5): our patches 0024-0026 (trx64uk 06-08, `vicii-kawari/PORT.md`): `pix_h`, `pal_w` and
+  COLOR_REGS in distributed RAM, HOST_LUMA_CHROMA and `luma_o`; out through `vicii_kawari.v`, `c64_top.v` and `c64_core.v`. Local:
+  `patch -p1` of the three on the tree before gives `hdl/` byte for byte; yosys elaborates `c64_core` (build.tcl's sources) and `top`
+  with no implicit nets in the touched files.

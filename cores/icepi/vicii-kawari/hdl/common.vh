@@ -488,7 +488,17 @@
 `define HAS_DVI_CAP 1'b0
 `endif
 
+// trx64uk: HOST_LUMA_CHROMA, a luma/chroma encoder outside Kawari takes the
+// composite registers (luma, phase, amplitude per colour; black level, burst
+// amplitude): they exist and the capability is reported as with GEN_LUMA_CHROMA.
 `ifdef GEN_LUMA_CHROMA
+`define LUMA_CHROMA_REGS 1
+`endif
+`ifdef HOST_LUMA_CHROMA
+`define LUMA_CHROMA_REGS 1
+`endif
+
+`ifdef LUMA_CHROMA_REGS
 `define HAS_COMP_CAP 1'b1
 `else
 `define HAS_COMP_CAP 1'b0

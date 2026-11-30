@@ -40,7 +40,9 @@ module COLOR_REGS
            output reg [data_width-1:0] dout_b
        );
 
-reg [data_width-1:0] ram_dual_port[2**addr_width-1:0];
+// trx64uk: distributed (16 x 24 needs no block RAM; Vivado chose one RAMB36
+// after m1nl's d1b42e6 dropped the attribute)
+(* ram_style = "distributed" *) reg [data_width-1:0] ram_dual_port[2**addr_width-1:0];
 
 `ifndef SIMULATOR_BOARD
   initial $readmemb ("colors.bin", ram_dual_port);

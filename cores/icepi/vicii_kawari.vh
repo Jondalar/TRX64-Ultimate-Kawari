@@ -4,8 +4,10 @@
 // trx64uk: VIC-II Kawari v1.20 (64bd988) + m1nl 0ca04f4 + our patches
 // (cores/icepi/vicii-kawari/PORT.md), with every extension of the
 // template (K1 D10, U25 D2). The picture leaves Kawari as the 4-bit
-// index pix_color at the native dot rate; Kawari's own DVI/RGB/composite
-// outputs are not built.
+// index pix_color with its raster position {pix_x, pix_h} (the half dot:
+// hires_raster_x), the colour register writes (pal_w) and the composite
+// registers (luma_o); the host draws it (K1 D15, D16). Kawari's own
+// DVI/RGB/composite outputs are not built.
 
 // Upstream builds set these from boards/*/build.sh (MAJ=1, MIN=20 for
 // v1.20); the Kawari utility reads them (EXT_REG_VERSION_MAJOR/MINOR).
@@ -42,6 +44,9 @@
 `define WITH_BLITTER 1
 // needs WITH_EXTENSIONS, WITH_RAM and WITH_64K (common.vh CPU_COPROC_ENABLED)
 `define WITH_CPU_COPROC 1
+// The A/V port (designs/c64_kawari/av_out.v) encodes luma/chroma from Kawari's
+// composite registers (K1 D16; our patch trx64uk 08). Needs CONFIGURABLE_LUMAS.
+`define HOST_LUMA_CHROMA 1
 // The enhanced legacy multicolor mode (5d096ec) has no switch of its own:
 // HIRES_MODES + WITH_EXTENSIONS (pixel_sequencer.v, extended_palettes).
 

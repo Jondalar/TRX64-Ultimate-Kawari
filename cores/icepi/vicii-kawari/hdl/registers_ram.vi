@@ -177,7 +177,7 @@ task read_ram(
                     `EXT_REG_VARIANT_NAME12:
                         dbo <= `VARIANT_SUFFIX_8;
 
-`ifdef GEN_LUMA_CHROMA
+`ifdef LUMA_CHROMA_REGS
 `ifdef CONFIGURABLE_LUMAS
                     `EXT_REG_BLANKING:
                         dbo <= {2'b0, blanking_level};
@@ -431,7 +431,7 @@ task write_ram(
                     `EXT_REG_CURSOR_HI:
                         hires_cursor_hi <= data;
 `endif
-`ifdef GEN_LUMA_CHROMA
+`ifdef LUMA_CHROMA_REGS
 `ifdef CONFIGURABLE_LUMAS
                     `EXT_REG_BLANKING: begin
 `ifdef HAVE_EEPROM
@@ -454,7 +454,7 @@ task write_ram(
                         persist_eeprom(do_persist, ram_lo, {4'b0, data[3:0]});
                     end
 `endif // configurable lumas
-`endif // gen luma chroma
+`endif // LUMA_CHROMA_REGS
 `ifdef CPU_COPROC_ENABLED
                     // Co-processor control. Never persisted: these are
                     // volatile run-time controls, not configuration.

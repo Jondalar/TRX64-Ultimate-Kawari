@@ -80,9 +80,12 @@ module c64_core #(
     output wire [26:0] smp_f_addr,
     input  wire       smp_f_done_tgl,
     input  wire [31:0] smp_f_data,
-    output wire [3:0] pix_color,            // VIC native pixel stream (clk)
+    output wire [3:0] pix_color,            // VIC pixel stream (clk): index, raster x, line,
     output wire [9:0] pix_x,
     output wire [8:0] pix_y,
+    output wire       pix_h,                //   the half dot ({pix_x, pix_h} = Kawari's hires_raster_x)
+    output wire [22:0] pal_w,               // Kawari's colour register writes {we, index, R6 G6 B6} (clk)
+    output wire [27:0] luma_o,              // Kawari's composite registers (vicii_kawari.v) (clk)
     output wire [4:0] leds,
     input  wire [63:0] keys,                // board keyboard (clk), col*8 + row
     input  wire [4:0] joy1, joy2,           // up, down, left, right, fire (clk)
@@ -406,7 +409,8 @@ module c64_core #(
 
         .kbd_overlay_pulse(), .kbd_reset_pulse(), .kbd_tape_play_pulse(),
 
-        .vic_pix_color(pix_color), .vic_pix_x(pix_x), .vic_pix_y(pix_y),
+        .vic_pix_color(pix_color), .vic_pix_x(pix_x), .vic_pix_y(pix_y), .vic_pix_h(pix_h),
+        .vic_pal_w(pal_w), .vic_luma_o(luma_o),
 
         .ext_keys(keys), .ext_joy1(joy1), .ext_joy2(joy2), .ext_restore(restore),
         .ext_audio_sample_en(audio_sample_en), .audio_word_0(audio_l), .audio_word_1(audio_r),
