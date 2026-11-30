@@ -431,3 +431,5 @@ Not built: the co-processor's, hires cursor's and extended palettes' bytes a pro
 - 2026-11-30: K1.6 built: run 46467592551 (e719ae8) green end to end (lints, Vivado, the .cor pack with its ops check, the emulator test),
   bitstream `c64uk-3f0f53ad0077c6ea`: 28,221 LUT (86.6 %; +1,300 against c46c49d), 73 of 75 block RAM tiles, 38 DSP, WNS +0.079 ns;
   `trx64uk.cor` pre-released as `uk-main-e719ae81`. Not yet on the board.
+- 2026-11-30: first board result (Alex, `uk-main-38fe5f1d`): "Elite Kawari läuft... die 25fps version": the Kawari port of Elite, its
+  25 fps version, runs on trx64uk.
