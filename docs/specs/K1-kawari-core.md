@@ -428,3 +428,6 @@ Not built: the co-processor's, hires cursor's and extended palettes' bytes a pro
 - 2026-11-30: SDK 0.6.3 pinned (`sdk-0.6.3-c76404e7`, MultiCore's #191): the crash guard's counter is cleared on the RUN/STOP way back
   from the ROM dialog, and a start message says when the guard skipped the libraries (the lock-out found on the board, reported to
   MultiCore with Alex's go). API headers and ABI unchanged; `build.sh --check` passes.
+- 2026-11-30: K1.6 built: run 46467592551 (e719ae8) green end to end (lints, Vivado, the .cor pack with its ops check, the emulator test),
+  bitstream `c64uk-3f0f53ad0077c6ea`: 28,221 LUT (86.6 %; +1,300 against c46c49d), 73 of 75 block RAM tiles, 38 DSP, WNS +0.079 ns;
+  `trx64uk.cor` pre-released as `uk-main-e719ae81`. Not yet on the board.
