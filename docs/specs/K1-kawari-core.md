@@ -33,6 +33,11 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   `designs/c64_kawari/` (lane `bits:c64_kawari`).
 - **D5 (Alex, 2026-11-29: "bau die Workflows gerne um, so wie du es brauchst"):** the workflows are rebuilt for this repository;
   TRX64-Ultimate's are the template.
+- **D22 (Alex, 2026-12-01, through TRX64U-FW: "Also am liebsten umschaltbar .. wenn der Builder voll ist oder ich Ruhe brauche im
+  Arbeitszimmer, dann Hetzner"; "von Hand ist ok, aber halt so dass ich Laie das finde und verstehe"; "ein Server pro Repo"; here: "Ja
+  darfst du. Leg los."):** the Vivado build switchable between the builder and a Hetzner server, by hand, as TRX64-Ultimate's U27
+  (branch `u27-hetzner`): the switch workflow writes the repository variable `VIVADO_HOST`; a server stays up to minute 55 of its paid
+  hour (then 1:55 ...); an hourly sweep. Supersedes K1.2's "Hetzner out" (D5) and K1.3's "they stay out" for this feature.
 - **D6 (Alex, 2026-11-29: "warum nicht gleich die richtige ID ? Nicht so kompliziert"):** the core's identity: `.cor` id `trx64uk`,
   manifest name `TRX64UK` (`cor_pack.py --id/--name`, `desc.toml` `name`), title `TRX64 Kawari`. The ID block stays `TRX2`: MultiCore's base
   gives `api->c64`, the cartridge port and `api->trx` only to a bitstream whose ID block reads `TRX2` (wiki Writing-a-core-application §2,
@@ -437,3 +442,4 @@ Not built: the co-processor's, hires cursor's and extended palettes' bytes a pro
   only, the bytes of the pre-release `uk-main-38fe5f1d` (the build on the board; the tag at 19bffc8 adds only docs). The tag build's
   run 46514050423 was cancelled during its tier-2 benches (Alex: "das wird ewig dauern"), so no bench ran for this release and
   `tools/release_trx64uk.sh` was not used (it publishes every file of a tag build's pre-release).
+- 2026-12-01: D22 decided (the Hetzner switch, port of TRX64-Ultimate U27).
