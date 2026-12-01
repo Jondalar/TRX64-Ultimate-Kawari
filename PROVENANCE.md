@@ -4,6 +4,9 @@ Every FPGA building block that the TRX64 Ultimate builds read, where it comes fr
 under which licence. Scope is what the build scripts hand to Vivado
 (`designs/*/build.tcl`, `tools/vivado_lib.tcl`, our copy of Gideon's files in
 `vendor/gideon`), not everything that lies in the tree. Licences of the repository: `LICENSE` and `LICENSING.md`.
+CI scripts and workflows taken from another repository say so in a `PROVENANCE:` line of their header: TRX64U-MultiCore's (U20 B), and
+TRX64-Ultimate's Vivado-host files of K2 (`ci/ephemeral/`, `ci/publish_bits.py`, `.github/workflows/vivado-host.yml`, `vivado-sweep.yml`,
+from its branch `u27-hetzner` 45ee98e); both are Alex Damhuis' code in both repositories.
 
 Designs: **c64** = `designs/c64_kawari`, the only one (K1 D12 removed `designs/ddr2_test` and `designs/hdmi_test`).
 

@@ -1,6 +1,6 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-11-29. Decided: D1-D21 (§2). Open: Q1-Q11 (§3) as far as §2 has not decided them, one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-11-29. Decided: D1-D23 (§2). Open: Q1-Q11 (§3) as far as §2 has not decided them, one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`), K1.3's application part and its gateware cut (D7/D8; the build's numbers not
 yet); K1.4 Kawari v1.20 with its extensions (board test open); K1.5 Kawari's picture (benches and synthesis, not on the board); D20 the UDP streams out (benches and synthesis; Q10, Q11 open); K1.6
 the settings: the gateware (bench) and the app (local compile; not yet built by the CI, not on the board).
@@ -99,7 +99,8 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   Arbeitszimmer, dann Hetzner"; "von Hand ist ok, aber halt so dass ich Laie das finde und verstehe"; "ein Server pro Repo"; here: "Ja
   darfst du. Leg los."):** the Vivado build switchable between the builder and a Hetzner server, by hand, as TRX64-Ultimate's U27
   (branch `u27-hetzner`): the switch workflow writes the repository variable `VIVADO_HOST`; a server stays up to minute 55 of its paid
-  hour (then 1:55 ...); an hourly sweep. Supersedes K1.2's "Hetzner out" (D5) and K1.3's "they stay out" for this feature.
+  hour (then 1:55 ...); an hourly sweep. Supersedes K1.2's "Hetzner out" (D5) and K1.3's "they stay out" for this feature. Built as
+  [K2](K2-vivado-hetzner-switch.md) (its own spec and TODO row, as TRX64-Ultimate keeps U27 apart).
 - **D23 (Alex, 2026-12-01: "Ich fände es spannend das rauszufinden. Also lass mal versuchen 100% vom Kawari scope umzusetzen. Hat sonst
   niemand. Außer Randy in seinem fpga VIC Chip."):** all of Kawari v1.20's scope on this core, the 6567R56A's own host timing
   (64 x 262 through the scaler, HDMI and the A/V port) first among it; whether a monitor takes its ~61 Hz HDMI is found out on the board.
@@ -447,3 +448,4 @@ Not built: the co-processor's, hires cursor's and extended palettes' bytes a pro
   `tools/release_trx64uk.sh` was not used (it publishes every file of a tag build's pre-release).
 - 2026-12-01: D22 decided (the Hetzner switch, port of TRX64-Ultimate U27).
 - 2026-12-01: D23 decided (100 % of Kawari's scope, the 6567R56A's host timing included).
+- 2026-12-01: D22 built as K2 (workflows, `ci/ephemeral/`, checks, docs), merged to main; its proof runs and history: K2 §8.
