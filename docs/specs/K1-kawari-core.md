@@ -294,7 +294,7 @@ Read from the code (Kawari v1.20 + our patches: `cores/icepi/vicii-kawari/hdl`, 
 | EEPROM bank select, chip from the image | yes | K1.6 | unchanged | - |
 | the utility's EEPROM editor, flash page; HAVE_FLASH; timing editor (CONFIG_TIMING, `timeed` writes 0xD0-0xDF) | raw SPI; Kawari's bitstream update; its DVI/VGA timings | SPI locked | unchanged: no meaning (no physical EEPROM or flash behind Kawari, no Kawari DVI/VGA generator; 0xD0-0xDF are v1.20's extended palettes) | - |
 | hires modes, 80 columns, extended palettes, blitter, math, co-processor, 64K video RAM, enhanced multicolour | yes | K1.4 / K1.5 | unchanged | - |
-| 1581 | - (the C64U's drive, D10, D24) | the 1541 only | see the 1581 below | below |
+| 1581 | - (the C64U's drive, D10, D24) | the 1541 only (`c1541_drive`) | drive A is Gideon's `mm_drive` (1541 or 1581, the type follows the mounted image): below | below |
 
 Cost (estimated from the constructs, not synthesized): Kawari patch 0028 ~+30 LUT (9 flag FFs, the read mux, LumaCode's two 16 x 2 tables
 and the luma lookup's address mux); `av_out.v` ~+60 (three-way raster constants, the white line, the NTSC-50 increment); `vic_scaler.v`
@@ -306,6 +306,26 @@ the 60 Hz rows' 148.07 MHz.
 Not built, with the reason: Kawari's own outputs (WITH_DVI, NEED_RGB, GEN_RGB, GEN_LUMA_CHROMA, HAVE_FLASH): the host draws the picture
 (D15); the display flags as rows of the menu's Kawari page: they stay hidden keys the utility sets (D14 asks for the same settings in
 both; a page of flag rows is Alex's call).
+
+**The 1581 (D24).** Drive A is Gideon's multi-mode drive in the form TRX64U-MultiCore's c64scpu builds it (`designs/c64_kawari/mm_drive/`:
+copies of MultiCore's `cores/c64u` Gideon files, the 1571 removed there). Read from the code of commit "drive A is mm_drive":
+
+| feature | before | now | file |
+|---|---|---|---|
+| drive A's type | 1541 only (`c1541_drive`) | `mm_drive`: 1541 or 1581, the type follows the mounted image (the drive library's `drivetype`, +0xD) | `drive_unit.vhd`, `mm_drive/` |
+| memory path | `drive_mem.vhd`: LUTRAM line cache, its own DDR2 port (mig_arb client 2) | the same, as c64scpu's `c64u_drive_mem`: tags CPU 01, floppy 02, WD177x DMA 03, sound 04; the 64 K image at 0x0EE0000; the WD177x buffer is the library's `drv_buffer` in the app heap (DDR2) | `drive_mem.vhd` |
+| WD177x, .d81 | none | at 0x10021800 (`drive_wd`, map `wd177x`), interrupt on ITU high 1 (Gideon's map; the library polls); `side` (+0x6) | `ultimate_sys.vhd`, `gateware/c64_kawari.toml` |
+| capability word | 0x25E40202 | 0x25E40A02 (b11 CAPAB_MM_DRIVE) | `top.v` |
+| 1581 ROM | none | `[[rom]]` "1581 drive" (`1581.rom`, `1581.bin`, `dos1581.rom`, 32 KB, `drive.put_rom1581`; never in the bitstream or the repository), the row "ROM for 1581 mode", "Set as 1581 ROM" on a 32 KB `.rom`; both ROM rows put through their own type's put op (before: `drive.set_rom`, the type the drive had at that moment) | `desc.toml`, `menu.toml`, `trx64u_ops.cc` |
+| .d81 in the menu | none | Mount disk, Mount read only, Run disk, Browse; inside the image Mount & run, Real run; drive A's media `.d64,.g64,.d81`; "Create blank D81" | `menu.toml`, `ops_trx64u.txt` (`drive.set_rom_store1581`, `drive.roms_1581`) |
+
+Cost: ~+430 LUT, an upper bound: c64scpu's drive 2,140 LUT (synthesis, MultiCore `cores/c64scpu/trial/reports/build_trial_S2/
+utilization_hier_synth.rpt`) against ours 1,712 (routed); floppy sound stays off (`g_audio` false), which c64scpu's figure includes.
+Block RAM unchanged: 1 RAMB18 (`floppy_param_mem`), the WD177x FIFO in LUTRAM. With K1.8's ~+130: about 28,780 LUT of 32,600 (88 %,
+from 28,221 = 86.6 %), 73 of 75 block RAM tiles as before; the ~3,800 LUT left are a routing margin at this density, not room.
+Not built, with the reason: drive B and the 1571 (out in MultiCore's c64scpu too); a "Drive Type" row (the type follows the image, as
+in the drive library); floppy sound (off before as well: `top.v` leaves the audio open, no CAPAB_DRIVE_SOUND). The SDK's `emu_ops.py`
+caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the next release.
 
 ## 5. Status and history
 
@@ -499,4 +519,10 @@ both; a page of flag rows is Alex's call).
   33 + 8 runs), `tb_mode_req` (family 2), `tb_text_geom` (rows 12, 14), the pixel layer's two; compiled with iverilog, not run.
   Local: `tools/hdmi_modes.py check` and `selftest` (17 of 17) pass; `patch -p1` of 0028 reproduces `hdl/`; yosys elaborates Kawari
   (`vicii_kawari`, `hierarchy -check`) and reads `top` with its glue, no implicit net; `ci/lint.sh bits:c64_kawari`, `core:trx64uk`,
-  `tree` pass. D24: the 1581 in the same step (§4 K1.8). Not yet built by the CI, not on the board.
+  `tree` pass. Not yet built by the CI, not on the board.
+- 2026-12-01 (D24): the 1581 in the same step (§4 K1.8): drive A is Gideon's `mm_drive` as c64scpu builds it (1541 or 1581, no 1571),
+  the same `drive_mem` / DDR2 path, no new block RAM (~+430 LUT, from c64scpu's synthesis report); the WD177x at 0x10021800 on ITU high
+  interrupt 1, CAPAB_MM_DRIVE (0x25E40A02, which replaces the 0x5E40202 of the D20 entry above). trx64uk mounts `.d81` images, has a
+  1581 ROM row, its `[[rom]]` and "Set as 1581 ROM"; the ROM rows put through their type's put op. Benches `sim/drive`, `sim/pause` and
+  the `ultsys` stub follow (not run). Local: nvc analysis and elaboration of `ultimate_sys` and the drive benches' file lists, yosys
+  reads `top.v` without implicit nets, the lints pass. Not yet built by the CI, not on the board.
