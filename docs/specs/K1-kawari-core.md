@@ -528,3 +528,6 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   1581 ROM row, its `[[rom]]` and "Set as 1581 ROM"; the ROM rows put through their type's put op. Benches `sim/drive`, `sim/pause` and
   the `ultsys` stub follow (not run). Local: nvc analysis and elaboration of `ultimate_sys` and the drive benches' file lists, yosys
   reads `top.v` without implicit nets, the lints pass. Not yet built by the CI, not on the board.
+- 2026-12-01: K1.8 + 1581 built on Hetzner (K2; VIVADO_HOST=hetzner by Alex's switch run 46736825228): run 46734924729 attempt 2
+  (3715e98) green end to end, bitstream `c64uk-ab2dfc0507cbd0a9`: 28,716 LUT (88.1 %; +495 against K1.6), 73 of 75 block RAM tiles,
+  38 DSP, WNS +0.216 ns; `trx64uk.cor` pre-released as `uk-main-3715e989`. Not yet on the board.
