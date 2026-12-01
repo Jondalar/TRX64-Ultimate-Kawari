@@ -100,6 +100,9 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   darfst du. Leg los."):** the Vivado build switchable between the builder and a Hetzner server, by hand, as TRX64-Ultimate's U27
   (branch `u27-hetzner`): the switch workflow writes the repository variable `VIVADO_HOST`; a server stays up to minute 55 of its paid
   hour (then 1:55 ...); an hourly sweep. Supersedes K1.2's "Hetzner out" (D5) and K1.3's "they stay out" for this feature.
+- **D23 (Alex, 2026-12-01: "Ich fände es spannend das rauszufinden. Also lass mal versuchen 100% vom Kawari scope umzusetzen. Hat sonst
+  niemand. Außer Randy in seinem fpga VIC Chip."):** all of Kawari v1.20's scope on this core, the 6567R56A's own host timing
+  (64 x 262 through the scaler, HDMI and the A/V port) first among it; whether a monitor takes its ~61 Hz HDMI is found out on the board.
 
 ## 3. Questions (Alex, one at a time)
 
@@ -443,3 +446,4 @@ Not built: the co-processor's, hires cursor's and extended palettes' bytes a pro
   run 46514050423 was cancelled during its tier-2 benches (Alex: "das wird ewig dauern"), so no bench ran for this release and
   `tools/release_trx64uk.sh` was not used (it publishes every file of a tag build's pre-release).
 - 2026-12-01: D22 decided (the Hetzner switch, port of TRX64-Ultimate U27).
+- 2026-12-01: D23 decided (100 % of Kawari's scope, the 6567R56A's host timing included).
