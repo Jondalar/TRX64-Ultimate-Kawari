@@ -17,6 +17,12 @@ scheme are that tool's. This edition differs (spec U16 D1-D3): every row is lock
 System Modes of a family, and each row carries, for each of the three scales (Integer, Fit, Fill), its frame align line (hm_align)
 and the scaler's and the text layer's geometry (hm_geom).
 
+K1.8 (K1 D17, D23): a third family, the 6567R56A's raster (64 cycles x 262 lines at the NTSC and PAL-60 clocks, ~61 Hz): rows 12-15
+(480p, 720p, 1080p, 800 x 600), their totals chosen so that the frame is exactly the R56A's VIC frame (CEA's totals do not lock: the
+R56A frame is 2^12 x 131 dot4x clocks) with the pixel clock at or below the 60 Hz rows'. And where the active width is below the
+window's 800 half pixels (576p, 480p), every scale shows one output pixel per half pixel (Kawari's hires modes keep every pixel) and
+crops the window horizontally to the active width (hx0: the window's first VIC pixel at the left edge).
+
 Source of the timings: Gideon's table, software/u64/hdmi_scan.cc of 1541ultimate (sm_*), as MultiCore took it. The clock
 chain (designs/c64_kawari/top.v): dot4x -> mmcm_ref x31.25/26 -> CDCE (cdce_mode.v, I2C 0x64) -> GTP REFCLK = TMDS clock f_t ->
 usrclk = f_t/2 -> mmcm_pix (x12, /6) -> pix_clk = f_t. Pixel repetition ("gear" g): f_t = g x the pixel clock; every pixel lasts g
@@ -33,22 +39,25 @@ from fractions import Fraction as F
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VH = os.path.join(ROOT, "designs/c64_kawari/hdmi_modes.vh")
 
-# mode_ctl.v: dot4x of the four System Modes (mmcm_sys from 50 MHz: D, M, O0) and their family (0 = 63 x 312, 1 = 65 x 263)
+# mode_ctl.v: dot4x of the four System Modes (mmcm_sys from 50 MHz: D, M, O0). Family (the VIC's raster): 0 = 63 x 312 (6569), 1 = 65 x 263
+# (6567R8), 2 = 64 x 262 (6567R56A, K1.8); top.v picks 2 when System Mode is of family 1 and Kawari runs the 6567R56A
 DOT4X = {0: F(50_000_000) * F(5675, 100) / 3 / 30,      # PAL      31,527,778 Hz
          1: F(50_000_000) * F(47125, 1000) / 3 / 24,    # NTSC     32,725,694 Hz
          2: F(50_000_000) * F(4325, 100) / 3 / 22,      # PAL-60   32,765,152 Hz
          3: F(50_000_000) * F(35375, 1000) / 2 / 28}    # NTSC-50  31,584,821 Hz
-VM_FAM = {0: 0, 1: 1, 2: 1, 3: 0}
-VM_PRIMARY = {0: 0, 1: 1}                       # hm_rate: PAL for the 50 Hz rows, NTSC for the 60 Hz rows
-VM_ALT = {0: 3, 1: 2}                           # hm_rate_alt: NTSC-50, PAL-60
+FAM_VMS = {0: (0, 3), 1: (1, 2), 2: (1, 2)}     # the System Modes each family runs at
+VM_PRIMARY = {0: 0, 1: 1, 2: 1}                 # hm_rate: PAL for the 50 Hz rows, NTSC for the 60 Hz and R56A rows
+VM_ALT = {0: 3, 1: 2, 2: 2}                     # hm_rate_alt: NTSC-50, PAL-60
 REF_PER_DOT4X = F(3125, 100) / 26               # top.v mmcm_ref: the CDCE reference is 125/104 of dot4x
-VIC_FRAME = {0: 63 * 312 * 32, 1: 65 * 263 * 32}  # dot4x clocks per VIC frame (8 dots x 4 per cycle)
-VIC_LINES = {0: 312, 1: 263}
-VIC_LINE = {0: 63 * 32, 1: 65 * 32}             # dot4x clocks per VIC line
+VIC_FRAME = {0: 63 * 312 * 32, 1: 65 * 263 * 32, 2: 64 * 262 * 32}  # dot4x clocks per VIC frame (8 dots x 4 per cycle)
+VIC_LINES = {0: 312, 1: 263, 2: 262}
+VIC_LINE = {0: 63 * 32, 1: 65 * 32, 2: 64 * 32}  # dot4x clocks per VIC line
 
 HDMI_NAMES = ["576p/480p", "1280x720", "1920x1080", "800x600", "1024x768", "1280x1024"]
 # (vic, pixel clock Hz, hact, hfp, hsync, hbp, hpol, vact, vfp, vsync, vbp, vpol, gear, AVI aspect) by index family * 6 + hdmi
-# (MultiCore's MODES / HOST_MODES; row 6: vfp 11, one line more than CEA's 10, U16 D2)
+# (MultiCore's MODES / HOST_MODES; row 6: vfp 11, one line more than CEA's 10, U16 D2). Rows 12-15 (K1.8, the 6567R56A): the 60 Hz rows'
+# active areas, sync widths and AVI codes with totals that lock to the R56A frame (R56A_TOTALS): 480p one line less (vfp 9), 720p and
+# 1080p a shorter horizontal blanking (292, 176), 800 x 600 1024 x 655; the pixel clock is the TMDS clock / gear at NTSC.
 MODES = {
     0: (17, 27067270, 720, 12, 64, 68, 0, 576, 5, 5, 39, 0, 5, 1),
     1: (19, 74434928, 1280, 440, 40, 220, 1, 720, 5, 5, 20, 1, 2, 2),
@@ -59,13 +68,20 @@ MODES = {
     9: (0, 41028000, 800, 40, 124, 88, 1, 600, 20, 5, 25, 1, 3, 0),
     10: (0, 64995840, 1024, 24, 136, 160, 0, 768, 3, 6, 29, 0, 2, 0),     # not a row: no CDCE setting locks it (the selftest's control)
     11: (0, 106546560, 1280, 48, 112, 248, 1, 1024, 1, 3, 24, 1, 1, 0),   # not a row, as 10
+    12: (1, 25597787, 640, 16, 96, 48, 0, 480, 9, 2, 33, 0, 5, 1),
+    13: (4, 71993576, 1280, 72, 40, 180, 1, 720, 5, 5, 20, 1, 2, 2),
+    14: (16, 143987152, 1920, 32, 44, 100, 1, 1080, 4, 5, 36, 1, 1, 2),
+    15: (0, 40956306, 800, 12, 124, 88, 1, 600, 25, 5, 25, 1, 3, 0),
 }
 NAMES = ("vic", "pclk", "ha", "hfp", "hs", "hbp", "hpol", "va", "vfp", "vs", "vbp", "vpol", "gear", "asp")
-ROWS = {0, 1, 2, 6, 7, 8, 9}                    # U16 D2: 1024 x 768 and 1280 x 1024 do not lock, the 50 Hz PC rows do not exist
+ROWS = {0, 1, 2, 6, 7, 8, 9, 12, 13, 14, 15}    # U16 D2: 1024 x 768 and 1280 x 1024 do not lock, the 50 Hz PC rows do not exist; K1.8: 12-15
 # CEA-861 timing of each VIC the table uses: (hact, vact, htot, vtot, aspect); row 6 is allowed one line more (U16 D2)
 CEA = {1: (640, 480, 800, 525, 1), 17: (720, 576, 864, 625, 1), 4: (1280, 720, 1650, 750, 2), 19: (1280, 720, 1980, 750, 2),
        16: (1920, 1080, 2200, 1125, 2), 31: (1920, 1080, 2640, 1125, 2)}
 CEA_EXTRA_LINES = {6: 1}
+# K1.8: the R56A rows' totals (htot, vtot) instead of their CEA VIC's (no CEA total locks to the R56A frame; the line count stays CEA's where
+# a total locks)
+R56A_TOTALS = {12: (800, 524), 13: (1572, 750), 14: (2096, 1125)}
 GEARS = (1, 2, 3, 5)
 GTP_VCO = (1.6e9, 3.3e9)                        # GTP PLL VCO, DS181 (7 Series GTP, -1); the wizard's N = 20, M = 1, D = 4 (build.tcl)
 GTP_NMUL = 20
@@ -75,8 +91,9 @@ MMCM_M = 12                                     # mmcm_pix (top.v): usrclk x 12,
 CDCE_VCO = (80e6, 200e6)                        # CDCEL824 (SCAS945A)
 HDMI_MIN_PIX = 25e6
 # The VIC window the scaler shows (vic_scaler.v X0, Y0, Y0_60) and its size per family; the 1080p picture of today (1600 x 1080)
-X0, Y0 = 96, {0: 16, 1: 31}
-WIN = {0: (400, 270), 1: (400, 240)}
+# Y0[2] (K1.8): line 30, so that the window's last 8 lines are 0-7 of the next frame as at 60 Hz (pix_layer.v's still takes 8 lines there)
+X0, Y0 = 96, {0: 16, 1: 31, 2: 30}
+WIN = {0: (400, 270), 1: (400, 240), 2: (400, 240)}
 PIC_1080 = (1600, 1080)
 TEXT = (320, 200, 40, 35)                       # the C64 text area (pixels) and its place in the 50 Hz window (x 40, y 35)
 RING = 56                                       # vic_scaler.v: 56 VIC lines of ring (K1.5: 800 half pixels a line)
@@ -141,8 +158,15 @@ def steps(fam, ha, va, sc):
     Integer: the largest whole k, the same on both axes, whose 400 x 270 (240) window fits; where that is 1 (576p, 480p: the ring
     cannot hold a window read at 1 line per VIC line, U16 D3, Alex 2026-11-14) Integer is Fit. Fill: hact / 400 and vact / 270 (240).
     The text area (U16 D6) follows the picture horizontally and, vertically, the factor the 50 Hz window (270 lines) would have at this
-    scale, in both families (1080p60 Fit: 4 x 4 as before U16, not 4.5)."""
+    scale, in both families (1080p60 Fit: 4 x 4 as before U16, not 4.5).
+    K1.8: an active width below the window's half pixels (576p, 480p: 720 / 640 for 800) shows one output pixel per half pixel at every
+    scale (h = 1/2: no hires pixel of Kawari's is dropped) and crops the window to the active width (geom: hx0); Integer and Fit take 2
+    lines a VIC line (the 1080p proportion at that step), Fill the active height as before."""
     wpx, wln = WIN[fam]
+    if ha < 2 * wpx:
+        if sc == 2:
+            return F(1, 2), F(wln, va), F(WIN[0][1], va)
+        return F(1, 2), F(1, 2), F(1, 2)
     k = min(ha // wpx, va // wln)
     if sc == 1 or (sc == 0 and k < 2):
         s_ = min(F(ha, PIC_1080[0]), F(va, PIC_1080[1]))
@@ -165,6 +189,11 @@ def geom(fam, ha, va, htot, vtot, sc, align):
         if f.denominator > 63 or f.numerator > 63 or f > 1: raise SystemExit("row %dx%d scale %s: step %s does not fit 6 bits / is > 1" % (ha, va, SCALES[sc], f))
     wpx, wln = WIN[fam]
     ww, wh = math.ceil(wpx / h), math.ceil(wln / v)      # output pixel x shows VIC pixel floor(x h): the window ends where that reaches wpx
+    hx0 = 0                                              # K1.8: the window's first VIC pixel at its left edge (cropped to the active width)
+    if ww > ha:
+        hx0 = (ww - ha) // 2 * h
+        if hx0.denominator != 1: raise SystemExit("row %dx%d scale %s: crop %s is not whole VIC pixels" % (ha, va, SCALES[sc], hx0))
+        hx0, ww = int(hx0), ha
     xw0, yw0 = (ha - ww) // 2, (va - wh) // 2
     tw, th = math.ceil(TEXT[0] / h), math.ceil(TEXT[1] / tv)
     xt0, yt0 = (ha - tw) // 2, (va - th) // 2
@@ -175,8 +204,8 @@ def geom(fam, ha, va, htot, vtot, sc, align):
         L = Y0[fam] + k
         d = RING if k + RING < VIC_LINES[fam] else VIC_LINES[fam] - k + k % RING
         y1, y2 = yw0 + math.ceil(k / v), yw0 + math.ceil((k + 1) / v) - 1
-        for c in (0, wpx - 1):
-            x1, x2 = xw0 + math.ceil(c / h), xw0 + math.ceil((c + 1) / h) - 1
+        for c in (hx0, wpx - 1 - hx0):
+            x1, x2 = xw0 + math.ceil((c - hx0) / h), xw0 + math.ceil((c - hx0 + 1) / h) - 1
             rf = align * Lc + y1 * Lo + x1 * Lo / htot           # first read of (k, c)
             rl = align * Lc + y2 * Lo + (x2 + 1) * Lo / htot     # end of its last read
             a_ = (rf - (L * Lc + (X0 + c + 1) * 4)) / Lc          # after the VIC wrote it
@@ -184,7 +213,7 @@ def geom(fam, ha, va, htot, vtot, sc, align):
             mf = a_ if mf is None else min(mf, a_)
             mo = b_ if mo is None else min(mo, b_)
     return dict(hn=h.numerator, hd=h.denominator, vn=v.numerator, vd=v.denominator, tvn=tv.numerator, tvd=tv.denominator,
-                ww=ww, wh=wh, xw0=xw0, yw0=yw0, tw=tw, th=th, xt0=xt0, yt0=yt0, m_read=mf, m_ring=mo)
+                ww=ww, wh=wh, hx0=hx0, xw0=xw0, yw0=yw0, tw=tw, th=th, xt0=xt0, yt0=yt0, m_read=mf, m_ring=mo)
 
 def align_for(fam, ha, va, htot, vtot, sc):
     """U16 D3: one align line per row and scale (a scale change re-aligns the output frame once): the smallest at which every window
@@ -201,7 +230,7 @@ def compute():
         htot, vtot = ha + hfp + hs + hbp, va + vfp + vs + vbp
         lk = lock_for(fam, gear, htot, vtot)
         rate = {vm: (None if lk is None else int(round(float(DOT4X[vm] * REF_PER_DOT4X * lk["N"] / lk["M"] / gear))))
-                for vm in DOT4X if VM_FAM[vm] == fam}
+                for vm in FAM_VMS[fam]}
         rows.append(dict(idx=m, fam=fam, name=HDMI_NAMES[hd], vic=vic, asp=asp, ha=ha, hfp=hfp, hs=hs, hbp=hbp, hpol=hpol, va=va,
                          vfp=vfp, vs=vs, vbp=vbp, vpol=vpol, gear=gear, pclk=pclk, htot=htot, vtot=vtot, lk=lk, rate=rate,
                          align=[align_for(fam, ha, va, htot, vtot, sc) for sc in range(3)]))
@@ -210,11 +239,11 @@ def compute():
         r["gs"] = [geom(fam, ha, va, htot, vtot, sc, r["align"][sc]) for sc in range(3)]
     return rows
 
-def nm(r): return "%s %d Hz" % (r["name"], 50 if r["fam"] == 0 else 60)
+def nm(r): return "%s %s" % (r["name"], ("50 Hz", "60 Hz", "61 Hz R56A")[r["fam"]])
 
 def limits(rows):
     bad = []
-    if {r["idx"] for r in rows} != ROWS: bad.append("rows %s are not the 7 of U16 D2" % sorted(r["idx"] for r in rows))
+    if {r["idx"] for r in rows} != ROWS: bad.append("rows %s are not the 11 of U16 D2 and K1.8" % sorted(r["idx"] for r in rows))
     for r in rows:
         n = nm(r)
         if r["lk"] is None: bad.append("%s: no CDCE setting makes the frame exactly the VIC frame (cannot lock)" % n); continue
@@ -236,12 +265,15 @@ def limits(rows):
             g = CEA.get(r["vic"])
             if g is None: bad.append("%s: VIC %d is not in the CEA table of this tool" % (n, r["vic"]))
             else:
-                if (r["ha"], r["va"], r["htot"], r["vtot"] - CEA_EXTRA_LINES.get(r["idx"], 0)) != g[:4]:
+                tot = R56A_TOTALS.get(r["idx"], (g[2], g[3] + CEA_EXTRA_LINES.get(r["idx"], 0)))
+                if (r["ha"], r["va"], r["htot"], r["vtot"]) != (g[0], g[1]) + tot:
                     bad.append("%s: raster %dx%d (total %dx%d) is not CEA VIC %d" % (n, r["ha"], r["va"], r["htot"], r["vtot"], r["vic"]))
                 if r["asp"] != g[4]: bad.append("%s: AVI aspect %d, VIC %d wants %d" % (n, r["asp"], r["vic"], g[4]))
         elif r["asp"] != 0: bad.append("%s: a PC row (VIC 0) carries no aspect" % n)
         for sc, g in enumerate(r["gs"]):
             ns = "%s %s" % (n, SCALES[sc])
+            if g["hx0"] and 2 * g["hn"] != g["hd"]: bad.append("%s: a cropped window not at one output pixel per half pixel" % ns)
+            if 2 * g["hn"] > g["hd"]: bad.append("%s: step %d/%d drops hires half pixels" % (ns, g["hn"], g["hd"]))
             if g["xw0"] < 0 or g["yw0"] < 0 or g["xw0"] + g["ww"] > r["ha"] or g["yw0"] + g["wh"] > r["va"]:
                 bad.append("%s: the window %dx%d at (%d, %d) is not inside the active area" % (ns, g["ww"], g["wh"], g["xw0"], g["yw0"]))
             if g["xt0"] < 0 or g["yt0"] < 0: bad.append("%s: the text area is larger than the active area" % ns)
@@ -268,18 +300,19 @@ def chip_limits(rows):
 
 def vh(rows):
     L = ["// GENERATED by tools/hdmi_modes.py gen - do not edit. U16: the HDMI modes of c64_kawari, every one locked to the VIC frame.",
-         "// mode index m = family * 6 + hdmi: family 0 = 50 Hz, 1 = 60 Hz; hdmi 0 576p/480p, 1 720p, 2 1080p, 3 800x600 (4 1024x768 and 5 1280x1024 do not lock)",
-         "// hm_valid / hm_locked: the 7 rows of U16 D2 (rows 3, 4, 5, 10, 11 do not exist: every function answers 0 for them)",
+         "// mode index m = family * 6 + hdmi: family 0 = 50 Hz, 1 = 60 Hz, 2 = the 6567R56A's 64 x 262 (~61 Hz, K1.8); hdmi 0 576p/480p, 1 720p,",
+         "// 2 1080p, 3 800x600 (4 1024x768 and 5 1280x1024 do not lock)",
+         "// hm_valid / hm_locked: the 11 rows of U16 D2 and K1.8 (rows 3, 4, 5, 10, 11 do not exist: every function answers 0 for them)",
          "// hm_row: {vic[6:0], gear[3:0], hact[11:0], hfp[11:0], hsync[11:0], hbp[11:0], hpol, vact[10:0], vfp[10:0], vsync[10:0], vbp[10:0], vpol}",
          "// hm_aspect: AVI picture aspect M1:M0 (0 none, 1 4:3, 2 16:9).",
          "// hm_cdce_lock: CDCE registers 0x18..0x1B (N[11:4]; N[3:0],R[8:5]; R[4:0],Q[5:3]; Q[2:0],P,range): the frame is exactly the VIC frame.",
-         "// hm_rate: the pixel clock in Hz (TMDS clock / gear, for N/CTS) in the family's first System Mode (PAL, NTSC); hm_rate_alt in its",
-         "// second (NTSC-50, PAL-60).",
+         "// hm_rate: the pixel clock in Hz (TMDS clock / gear, for N/CTS) in the family's first System Mode (PAL, NTSC, NTSC); hm_rate_alt in",
+         "// its second (NTSC-50, PAL-60, PAL-60).",
          "// hm_align(m, sc): the VIC line at which vic_scaler aligns the frame (one per row and scale: a scale change re-aligns it once).",
-         "// hm_geom(m, sc), sc = scale 0 Integer, 1 Fit, 2 Fill (U16 D3): {hn[5:0], hd[5:0], vn[5:0], vd[5:0], tvn[5:0], tvd[5:0], xw0[11:0],",
-         "// yw0[10:0], xt0[11:0], yt0[10:0]}: vic_scaler steps hn/hd VIC pixels per output pixel and vn/vd VIC lines per output line from the",
-         "// window's first pixel / line (xw0, yw0, relative to the active origin); c64_text's text area from (xt0, yt0), hn/hd C64 pixels per",
-         "// output pixel and tvn/tvd C64 lines per output line.", ""]
+         "// hm_geom(m, sc), sc = scale 0 Integer, 1 Fit, 2 Fill (U16 D3): {hx0[5:0], hn[5:0], hd[5:0], vn[5:0], vd[5:0], tvn[5:0], tvd[5:0],",
+         "// xw0[11:0], yw0[10:0], xt0[11:0], yt0[10:0]}: vic_scaler steps hn/hd VIC pixels per output pixel and vn/vd VIC lines per output line",
+         "// from the window's first pixel / line (xw0, yw0, relative to the active origin), starting at VIC pixel hx0 of the window (K1.8: the",
+         "// crop of 576p / 480p); c64_text's text area from (xt0, yt0), hn/hd C64 pixels per output pixel and tvn/tvd C64 lines per output line.", ""]
     def block(head, rows_, line):
         L.extend([head, "    case (m)"] + [line(r) for r in rows_])
         L.extend(["    default: %s = 0;" % head.split("(")[0].split()[-1], "    endcase", "endfunction", ""])
@@ -300,12 +333,12 @@ def vh(rows):
         for r in rows:
             L.append("    {2'd%d, 4'd%d}: hm_align = 9'd%d;  // %s %s" % (sc, r["idx"], r["align_hw"][sc], nm(r), SCALES[sc]))
     L.extend(["    default: hm_align = 0;", "    endcase", "endfunction", ""])
-    L.extend(["function [81:0] hm_geom(input [3:0] m, input [1:0] sc);", "    case ({sc, m})"])
+    L.extend(["function [87:0] hm_geom(input [3:0] m, input [1:0] sc);", "    case ({sc, m})"])
     for sc in range(3):
         for r in rows:
             g = r["gs"][sc]
-            L.append("    {2'd%d, 4'd%d}: hm_geom = {6'd%d, 6'd%d, 6'd%d, 6'd%d, 6'd%d, 6'd%d, 12'd%d, 11'd%d, 12'd%d, 11'd%d};  // %s %s: window %dx%d, text %dx%d, margins %.1f / %.1f lines" %
-                     (sc, r["idx"], g["hn"], g["hd"], g["vn"], g["vd"], g["tvn"], g["tvd"], g["xw0"], g["yw0"], g["xt0"], g["yt0"], nm(r), SCALES[sc],
+            L.append("    {2'd%d, 4'd%d}: hm_geom = {6'd%d, 6'd%d, 6'd%d, 6'd%d, 6'd%d, 6'd%d, 6'd%d, 12'd%d, 11'd%d, 12'd%d, 11'd%d};  // %s %s: window %dx%d, text %dx%d, margins %.1f / %.1f lines" %
+                     (sc, r["idx"], g["hx0"], g["hn"], g["hd"], g["vn"], g["vd"], g["tvn"], g["tvd"], g["xw0"], g["yw0"], g["xt0"], g["yt0"], nm(r), SCALES[sc],
                       g["ww"], g["wh"], g["tw"], g["th"], float(g["m_read"]), float(g["m_ring"])))
     L.extend(["    default: hm_geom = 0;", "    endcase", "endfunction", ""])
     return "\n".join(L)
@@ -332,7 +365,7 @@ def decode(text):
     rowf, lck, rate, alt, lkd = fn("hm_row"), fn("hm_cdce_lock"), fn("hm_rate"), fn("hm_rate_alt"), fn("hm_locked")
     aln = {(int(a), int(m)) for a, m in re.findall(r"\{2'd(\d), 4'd(\d+)\}: hm_align = ", text)}
     if any(set(d) != ROWS for d in (rowf, lck, rate, alt, lkd, fn("hm_valid"), fn("hm_aspect"))) or aln != {(sc, m) for sc in range(3) for m in ROWS}:
-        return ["hdmi_modes.vh: the functions do not name exactly the rows of U16 D2"]
+        return ["hdmi_modes.vh: the functions do not name exactly the rows of U16 D2 and K1.8"]
     for m in sorted(ROWS):
         n = "mode %d" % m
         f = [int(x) for x in re.findall(r"\d+'[db](\d+)", rowf[m])]
@@ -373,7 +406,7 @@ def check():
     if cur != vh(rows): bad.append("designs/c64_kawari/hdmi_modes.vh is not what `gen` writes")
     for b in bad: print("FAIL:", b)
     if not bad:
-        print("PASS hdmi_modes: 7 rows locked exactly to the VIC frame (both System Modes of each family), inside every limit "
+        print("PASS hdmi_modes: 11 rows locked exactly to the VIC frame (both System Modes of each family), inside every limit "
               "(GTP, mmcm_pix, CDCE rules decoded from the file, CEA raster, gear), window inside the active area, ring margins >= %d lines, "
               "1080p rows as shipped, hdmi_modes.vh current" % MARGIN)
     return 1 if bad else 0

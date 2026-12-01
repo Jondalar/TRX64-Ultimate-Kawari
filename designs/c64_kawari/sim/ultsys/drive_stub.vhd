@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- sim/ultsys: the 1541 (CPU, VIAs, GCR) is not part of what the bench tests; a stand-in keeps the
--- bench's simulation speed up. Entity as in designs/c64_kawari/drive_unit.vhd.
+-- sim/ultsys: the drive (mm_drive: CPU, VIAs, CIA, GCR, WD177x) is not part of what the bench tests; a
+-- stand-in keeps the bench's simulation speed up. Entity as in designs/c64_kawari/drive_unit.vhd.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -9,7 +9,7 @@ use work.mem_bus_pkg.all;
 
 entity drive_unit is
 generic (
-    g_audio         : boolean := true );
+    g_audio         : boolean := false );
 port (
     clock           : in  std_logic;
     reset           : in  std_logic;
@@ -19,6 +19,7 @@ port (
 
     io_req          : in  t_io_req;
     io_resp         : out t_io_resp;
+    irq             : out std_logic;        -- the 1581's WD177x: a command waits (level)
 
     dp_req_tgl      : out std_logic;        -- DDR2 port, see drive_mem
     dp_addr         : out std_logic_vector(25 downto 0);
@@ -45,20 +46,20 @@ port (
     act_led_n       : out std_logic;
     motor_led_n     : out std_logic;
     dirty_led_n     : out std_logic;
-    audio_sample    : out signed(12 downto 0);
+    audio_sample    : out signed(12 downto 0);  -- 0 without g_audio
 
     -- status words (no reader since K1 D8: ultimate_sys leaves dbg and cpu_trace open): last GCR fetch address; GCR fetches and their
     -- answers; the drive CPU's last bus cycle {0, ATN, DATA, CLK, SYNC, SO,
     -- IRQ, read, data, address}; SYNC and byte-ready (SO) edges, last GCR byte;
-    -- {c1541_drive's dbg_status: half track, step, motor, mode, write_prot_n,
+    -- {mm_drive's dbg_status: half track, step, motor, mode, write_prot_n,
     -- inserted, power, reset, byte ready; last write to VIA 2 port B ($1C00);
     -- highest half track since reset}; parameter RAM words as the app wrote
     -- them: half track 0 {length - 1 | bit time << 16}, half track 34 the same;
     -- {GCR fetches in the last 100 ms, drive CPU cycles (wraps)}
     dbg             : out std_logic_vector(255 downto 0);
-    -- the drive CPU's cycles as they complete (cpu_part_1541's debug stream,
-    -- one clock after the cycle): {opcode fetch (patch 0004), ATN, DATA, CLK,
-    -- disk SYNC, SO, IRQ, read, data, address}
+    -- the drive CPU's cycles as they complete (mm_drive_cpu's debug stream,
+    -- one clock after the cycle): {0, ATN, DATA, CLK, disk SYNC, SO, IRQ,
+    -- read, data, address}
     cpu_trace       : out std_logic_vector(31 downto 0);
     cpu_trace_valid : out std_logic );
 end entity;
@@ -66,6 +67,7 @@ end entity;
 architecture stub of drive_unit is
 begin
     io_resp         <= c_io_resp_init;
+    irq             <= '0';
     dp_req_tgl      <= '0';
     dp_addr         <= (others => '0');
     dp_we           <= '0';

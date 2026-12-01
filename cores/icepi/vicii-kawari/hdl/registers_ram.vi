@@ -109,6 +109,9 @@ task read_ram(
                         dbo <= {6'b0, eeprom_bank};
 `endif
                     `EXT_REG_DISPLAY_FLAGS:
+`ifdef HOST_FLAGS
+                        dbo <= {host_flags[6], ~standard_sw, host_flags[5:0]};
+`else
                         dbo <= {
 `ifdef GEN_LUMA_CHROMA
                               white_line,
@@ -125,9 +128,13 @@ task read_ram(
                               last_raster_lines
 `else
                               6'b0
-`endif                              
+`endif
                               };
+`endif
                     `EXT_REG_DISPLAY_FLAGS2:
+`ifdef HOST_FLAGS
+                        dbo <= {5'b0, host_flags[8], 1'b0, host_flags[7]};
+`else
                         dbo <= {
                               5'b0, // reserved
 `ifdef GEN_LUMA_CHROMA
@@ -142,6 +149,7 @@ task read_ram(
                               3'b0
 `endif
                               };
+`endif
 `ifdef HIRES_MODES
                     `EXT_REG_CURSOR_LO:
                         dbo <= hires_cursor_lo;
@@ -186,17 +194,20 @@ task read_ram(
 `endif
 `endif
                     // Advertise some capability bits
+                    // trx64uk 10: bit n is CAP_*_BIT n of common.vh, the
+                    // masks the utility tests (kawari.h CAP_RGB_BIT 1 ...);
+                    // upstream's list put RGB at bit 7 and HIRES at bit 0.
                     `EXT_REG_CAP_LO:
                     begin
                         dbo <= {
-                           `HAS_RGB_CAP,
-                           `HAS_DVI_CAP,
-                           `HAS_COMP_CAP,
-                           `HAS_CONFIG_RGB_CAP,
-                           `HAS_CONFIG_LUMA_CAP,
-                           1'b0, // unused
-                           `HAS_PERSIST_CAP,
-                           `HAS_HIRES_CAP
+                           `HAS_HIRES_CAP,       // 7 CAP_HIRES_BIT
+                           `HAS_PERSIST_CAP,     // 6 CAP_PERSIST_BIT
+                           1'b0,                 // 5 CAP_CONFIG_TIMING_BIT
+                           `HAS_CONFIG_LUMA_CAP, // 4 CAP_CONFIG_LUMA_BIT
+                           `HAS_CONFIG_RGB_CAP,  // 3 CAP_CONFIG_RGB_BIT
+                           `HAS_COMP_CAP,        // 2 CAP_COMP_BIT
+                           `HAS_DVI_CAP,         // 1 CAP_DVI_BIT
+                           `HAS_RGB_CAP          // 0 CAP_RGB_BIT
                         };
                     end
                     `EXT_REG_CAP_HI:
@@ -392,6 +403,13 @@ task write_ram(
                         last_hpolarity <= data[`HPOLARITY_BIT];
                         last_vpolarity <= data[`VPOLARITY_BIT];
 `endif // NEED_RGB
+`ifdef HOST_FLAGS
+                        // trx64uk 10: the host's flags, persisted bit for
+                        // bit as written (bit 6, the switch, as 0)
+                        host_flags[6:0] <= {data[`WHITE_LINE_BIT], data[5:0]};
+                        persist_eeprom(do_persist, `EXT_REG_DISPLAY_FLAGS,
+                                       {data[`WHITE_LINE_BIT], 1'b0, data[5:0]});
+`else
                         persist_eeprom(do_persist, `EXT_REG_DISPLAY_FLAGS,
                                        {
 `ifdef GEN_LUMA_CHROMA
@@ -411,9 +429,13 @@ task write_ram(
                                         6'b0
 `endif
                                        });
+`endif
                     end
                     `EXT_REG_DISPLAY_FLAGS2:
                     begin
+`ifdef HOST_FLAGS
+                        host_flags[8:7] <= {data[`LUMACODE_BIT], data[`NTSC_50_BIT]};
+`endif
 `ifdef GEN_LUMA_CHROMA
 `ifdef LUMACODE
                         lumacode <= data[`LUMACODE_BIT];

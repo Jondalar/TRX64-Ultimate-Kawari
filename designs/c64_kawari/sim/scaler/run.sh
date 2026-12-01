@@ -1,18 +1,18 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# U16: vic_scaler.v on hdmi_timing.v (tb_scaler.v), every row of U16 D2 at every scale (Integer, Fit, Fill), two frames each after the
-# lock; four of the runs also change the scale (two that move the align line, two that keep it) and two check Kawari's palette writes
-# and the scan lines; five runs show a hires picture (K1.5: two pixels a dot, 800 half pixels across the window); then the three negative
-# controls (+mut) must fail. JOBS runs in parallel (default 4).
+# U16: vic_scaler.v on hdmi_timing.v (tb_scaler.v), every row of U16 D2 and K1.8 (the 6567R56A's rows 12-15) at every scale (Integer,
+# Fit, Fill), two frames each after the lock; five of the runs also change the scale (three that move the align line, two that keep it)
+# and two check Kawari's palette writes and the scan lines; eight runs show a hires picture (K1.5: two pixels a dot; K1.8: 576p and 480p
+# crop the window and show every half pixel); then the three negative controls (+mut) must fail. JOBS runs in parallel (default 4).
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 d=$(cd "$here/../.." && pwd)
 out=$here/build
 mkdir -p "$out"
 iverilog -g2012 -y "$d" -y "$d/sim" -I "$d" -o "$out/tb.vvp" "$d/sim/tb_scaler.v"
-cases="0:0 0:1:2 0:2 1:0 1:1 1:2 2:0 2:1:2:x 2:2 6:0 6:1 6:2 7:0 7:1 7:2 8:0 8:1:0:x 8:2 9:0:1 9:1 9:2"
+cases="0:0 0:1:2 0:2 1:0 1:1 1:2 2:0 2:1:2:x 2:2 6:0 6:1 6:2 7:0 7:1 7:2 8:0 8:1:0:x 8:2 9:0:1 9:1 9:2 12:0 12:1 12:2 13:0 13:1 13:2 14:0 14:1:2 14:2 15:0 15:1 15:2"
 ctls="2:1:1 0:1:2 8:2:3"
-hcases="0:1 2:1 7:1 8:2 9:0"
+hcases="0:1 2:1 7:1 8:2 9:0 0:2 6:1 14:1"
 jobs=${JOBS:-4}
 for c in $cases; do
   m=$(echo $c | cut -d: -f1); s=$(echo $c | cut -d: -f2); s2=$(echo $c | cut -d: -f3); x=$(echo $c | cut -d: -f4)
@@ -48,4 +48,4 @@ for c in $ctls; do
   else echo "FAIL control +mut=$u (mode $m scale $s) not caught"; fail=1; fi
 done
 [ $fail = 0 ] || { echo "FAIL scaler"; exit 1; }
-echo "PASS scaler (7 rows x 3 scales, 4 scale changes, Kawari palette writes and scan lines, 5 hires runs, 3 controls caught)"
+echo "PASS scaler (11 rows x 3 scales, 5 scale changes, Kawari palette writes and scan lines, 8 hires runs, 3 controls caught)"

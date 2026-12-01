@@ -8,8 +8,9 @@
 //     NTSC, PAL-60 or NTSC-50 (T40, mode_ctl.v).
 //   - memory: block RAM (c64_mem, inside c64_core) in place of the SDRAM port.
 // and replaces kawari's 576p output with the HDMI modes of U16 (576p, 720p,
-// 1080p at 50 Hz; 480p, 720p, 1080p, 800 x 600 at 60 Hz; the family follows
-// the System Mode; power-up 1080p, the app asks for its mode at 0x4F00 of the
+// 1080p at 50 Hz; 480p, 720p, 1080p, 800 x 600 at 60 Hz, and at ~61 Hz on the
+// 6567R56A's 64 x 262 raster, K1.8; the family follows the System Mode and
+// Kawari's chip; power-up 1080p, the app asks for its mode at 0x4F00 of the
 // overlay window, mode_req.v), every one locked to the VIC frame:
 //   - hdmi_timing.v runs the mode's frame, one VIC frame long; vic_scaler.v
 //     takes the VIC's native pixels and scales them onto it at the app's scale
@@ -562,7 +563,7 @@ module top #(
                                         icap_data[8*icap_g+6], icap_data[8*icap_g+7]};
     end endgenerate
     ICAPE2 #(.ICAP_WIDTH("X32")) icap_i0 (.CLK(cpu_clk), .CSIB(~icap_we), .RDWRB(1'b0), .I(icap_i), .O());
-    ultimate_sys #(.g_capabilities({2'b00, FPGA_TYPE, 28'h5E40202})) ult (
+    ultimate_sys #(.g_capabilities({2'b00, FPGA_TYPE, 28'h5E40A02})) ult (   // b11 CAPAB_MM_DRIVE: drive A is mm_drive (1541 or 1581)
         .clock(cpu_clk), .reset(cpu_rst),
         .mem_request(m_request), .mem_tag(m_tag), .mem_read_writen(m_rwn),
         .mem_address(m_address), .mem_byte_en(m_byte_en), .mem_wdata(m_wdata),
@@ -847,6 +848,8 @@ module top #(
     wire       pix_h;                       // K1.5: Kawari's half dot, {pix_x, pix_h} = hires_raster_x
     wire [22:0] kw_pal_w;                   // K1 D15: Kawari's colour register writes (kw_pal.v)
     wire [27:0] kw_luma;                    // K1 D16: Kawari's composite registers (av_out.v)
+    wire  [8:0] kw_flags;                   // K1.8: Kawari's display flags (vicii_kawari.v flags_o)
+    wire  [1:0] kw_chip;                    // K1.8: the chip model Kawari runs
     wire [4:0] c64_leds;
     wire  [7:0] ram_rdata;                  // c64_mem's second port: the byte read (the DMA window, the text layer)
 
@@ -894,16 +897,26 @@ module top #(
         vmode_s1  <= vmode;
         vmode_sys <= vmode_s1;
     end
+    // K1.8: the 6567R56A's raster (64 x 262) when Kawari runs it (with a 65-cycle System Mode: av_out, pix_layer, and mode_req's
+    // family 2 with mode_ctl's cdce_v60); HDMI's raster lines from Kawari's DISPLAY_FLAGS (b0 raster lines, not with b1 native y),
+    // beside the app's own Scanlines
+    reg         r56_sys = 1'b0, kw_scan = 1'b0;
+    always @(posedge sys_clk) begin
+        r56_sys <= kw_chip == 2'd2;
+        kw_scan <= kw_flags[0] & ~kw_flags[1];
+    end
+    (* ASYNC_REG = "TRUE" *) reg [1:0] r56_50 = 2'b00;
+    always @(posedge clk50) r56_50 <= {r56_50[0], r56_sys};
 
     // ---- U23: the analogue picture on the A/V port, on the VIC's own raster (av_out.v), the pixel layer over it (pix_layer.v) --
     wire [11:0] av_hc;
     wire [8:0]  av_tl, av_ga;
-    wire        av_v60, av_on, av_il, av_fo;
+    wire        av_v60, av_r56, av_on, av_il, av_fo;
     wire [15:0] av_fg;
     av_out avo (
         .clk(sys_clk), .pix(pix_color), .px(pix_x), .py(pix_y), .vmode(vmode_sys), .fmt(video_fmt), .blank(c64_halted),
-        .pal_w(kw_pal_w), .luma(kw_luma),
-        .hc(av_hc), .tl(av_tl), .v60_o(av_v60), .il_o(av_il), .fo_o(av_fo), .ly_fg(av_fg), .ly_on(av_on), .ly_ga(av_ga),
+        .pal_w(kw_pal_w), .luma(kw_luma), .r56(r56_sys), .kflags(kw_flags),
+        .hc(av_hc), .tl(av_tl), .v60_o(av_v60), .r56_o(av_r56), .il_o(av_il), .fo_o(av_fo), .ly_fg(av_fg), .ly_on(av_on), .ly_ga(av_ga),
         .r_o(AVID_R), .g_o(AVID_G), .b_o(AVID_B), .syn_n(AVID_SYNCn), .fb(AVID_FB)
     );
     // the DAC's clock: the inverted sys_clk, so it takes each word (IOB flops on the rising edge) half a clock later
@@ -1012,6 +1025,7 @@ module top #(
         .dma_req(dma_cyc_req), .dma_addr(dma_cyc_addr), .dma_we(dma_cyc_we), .dma_wdata(dma_cyc_wdata),
         .dma_done(dma_cyc_done), .dma_rdata(dma_cyc_rdata), .ultimax(app_s2[5]),
         .pix_color(pix_color), .pix_x(pix_x), .pix_y(pix_y), .pix_h(pix_h), .pal_w(kw_pal_w), .luma_o(kw_luma),
+        .kw_flags(kw_flags), .kw_chip_o(kw_chip),
         .leds(c64_leds),
         .keys(c64_keys), .joy1(c64_joy1), .joy2(c64_joy2), .restore(c64_restore), .freeze_btn(c64_freeze),
         .iec_atn_o(c64_atn_o), .iec_clk_o(c64_clk_o), .iec_data_o(c64_data_o),
@@ -1080,7 +1094,7 @@ module top #(
     assign ovl_rdata = mr_rhit ? mr_rdata : o_rdata;
     mode_req mreq (
         .clk_sys(cpu_clk), .we(ovl_we), .addr(ovl_addr), .wdata(ovl_wdata), .rdata(mr_rdata), .rhit(mr_rhit),
-        .clk50(clk50), .fam_v60(mc_cdce_v60), .vm_mode(vm_mode), .vm_rst(vm_rst),
+        .clk50(clk50), .fam_v60(mc_cdce_v60), .fam_r56(r56_50[1]), .vm_mode(vm_mode), .vm_rst(vm_rst),
         .clk_pix(pix_clk), .mode_pix(mode_pix), .fstart(fstart), .scale_pix(scale_pix),
         .gt_ready(gt_ready), .pix_locked(pix_locked), .running(running), .mode_q(m_mode)
     );
@@ -1103,14 +1117,14 @@ module top #(
     wire        s_de, s_hs, s_vs, de, hs, vs, video_locked;
     wire [11:0] s_cx, cx;
     wire [10:0] s_cy, cy;
-    wire [81:0] geom;                               // hm_geom(m_mode, scale_pix): the scaler's and the text layer's geometry
+    wire [87:0] geom;                               // hm_geom(m_mode, scale_pix): the scaler's and the text layer's geometry
     vic_scaler scaler (
         .vclk(sys_clk), .pix(pix_color), .px(pix_x), .py(pix_y), .ph(pix_h), .pal_w(kw_pal_w),
         .clk(pix_clk), .rst(pix_rst), .ce(pce),
         .mode(m_mode), .scale(scale_pix), .t_de(t_de), .t_hs(t_hs), .t_vs(t_vs), .t_cx(t_cx), .t_cy(t_cy),
         .xact0(m_xact0), .yact0(m_yact0), .hact(m_hact), .vact(m_vact), .htot_m1(m_htot_m1), .geom(geom), .align(align),
         .rgb(s_rgb), .de(s_de), .hs(s_hs), .vs(s_vs), .cx(s_cx), .cy(s_cy), .locked(video_locked),
-        .blank(c64_halted), .x_text(), .scan(scanlines)
+        .blank(c64_halted), .x_text(), .scan(scanlines | kw_scan)
     );
 
     // the app's menu (U64-II overlay, 0x10140000) on top of the picture, centred on the active area
@@ -1139,8 +1153,8 @@ module top #(
         .ui_clk(ui_clk), .ui_rst(ui_rst || !ddr_calib), .v_addr(v_addr), .v_cmd(v_cmd), .v_en(v_en),
         .v_rdy(v_rdy), .v_wdf_data(v_wdf_data), .v_wdf_mask(v_wdf_mask), .v_wdf_wren(v_wdf_wren),
         .v_rd_data(c_rd_data), .v_rd_data_valid(v_rd_valid), .v_urgent(v_urgent),
-        .vclk(sys_clk), .pix(pix_color), .px(pix_x), .py(pix_y), .v60(v60),
-        .tv_hc(av_hc), .tv_tl(av_tl), .tv_v60(av_v60), .tv_il(av_il), .tv_fo(av_fo), .tv_fg(av_fg), .tv_on(av_on), .tv_ga(av_ga),
+        .vclk(sys_clk), .pix(pix_color), .px(pix_x), .py(pix_y), .v60(v60), .r56(r56_sys),
+        .tv_hc(av_hc), .tv_tl(av_tl), .tv_v60(av_v60), .tv_r56(av_r56), .tv_il(av_il), .tv_fo(av_fo), .tv_fg(av_fg), .tv_on(av_on), .tv_ga(av_ga),
         .clk(pix_clk), .ce(pce), .hact(m_hact), .vact(m_vact), .xact0(m_xact0), .yact0(m_yact0),
         .rgb_in(o_rgb), .de_in(o_de), .hs_in(o_hs), .vs_in(o_vs), .cx_in(o_cx), .cy_in(o_cy),
         .rgb(p_rgb), .de(p_de), .hs(p_hs), .vs(p_vs), .cx(p_cx), .cy(p_cy)

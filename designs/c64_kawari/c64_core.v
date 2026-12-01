@@ -90,6 +90,8 @@ module c64_core #(
     output wire       pix_h,                //   the half dot ({pix_x, pix_h} = Kawari's hires_raster_x)
     output wire [22:0] pal_w,               // Kawari's colour register writes {we, index, R6 G6 B6} (clk)
     output wire [27:0] luma_o,              // Kawari's composite registers (vicii_kawari.v) (clk)
+    output wire [8:0] kw_flags,             // K1.8: Kawari's display flags (vicii_kawari.v flags_o; clk, quasi-static)
+    output wire [1:0] kw_chip_o,            // K1.8: the chip model Kawari runs (common.vh CHIP*; clk, changes in Kawari's reset)
     // K1.6 Kawari's settings EEPROM (kw_eeprom.v): the app's byte window (toggle handshake, trx_io page 9), a toggle per
     // byte Kawari wrote (trx_io's IRQ cause b1)
     input  wire       kw_a_tgl,
@@ -353,6 +355,7 @@ module c64_core #(
     wire        kw_spi_c, kw_spi_d, kw_spi_s, kw_spi_q, kw_hw_tgl, kw_hw_ack;
     wire  [7:0] kw_hw_a, kw_hw_d;
     wire  [1:0] kw_chip;
+    assign kw_chip_o = kw_chip;
     kw_eeprom kwe (
         .clk(clk), .spi_c(kw_spi_c), .spi_d(kw_spi_d), .spi_s(kw_spi_s), .spi_q(kw_spi_q),
         .a_tgl(kw_a_tgl), .a_addr(kw_a_addr), .a_we(kw_a_we), .a_wdata(kw_a_wdata),
@@ -441,7 +444,7 @@ module c64_core #(
         .kbd_overlay_pulse(), .kbd_reset_pulse(), .kbd_tape_play_pulse(),
 
         .vic_pix_color(pix_color), .vic_pix_x(pix_x), .vic_pix_y(pix_y), .vic_pix_h(pix_h),
-        .vic_pal_w(pal_w), .vic_luma_o(luma_o),
+        .vic_pal_w(pal_w), .vic_luma_o(luma_o), .vic_flags_o(kw_flags),
         .vic_spi_c(kw_spi_c), .vic_spi_d(kw_spi_d), .vic_spi_s(kw_spi_s), .vic_spi_q(kw_spi_q),
         .vic_hw_tgl(kw_hw_tgl), .vic_hw_a(kw_hw_a), .vic_hw_d(kw_hw_d), .vic_hw_ack(kw_hw_ack),
         .vic_chip(kw_chip), .vic_rst(kw_vic_rst),

@@ -62,7 +62,7 @@ a write to them is accepted and has no effect.
 | UltiSID / filters | `C64_EMUSID*` served; curves, digi, split | T25 (engine with TRX_SID=1; Copper dropped, T25.2) |
 | Turbo | `C64_TURBOREGS_EN`, `SPEED_PREFER/UPDATE`, $D030/$D031/$D07A/$D0BC | T29 |
 | System Mode / NTSC | `C64_VIDEOFORMAT`, PLL over I2C 0x64 and MMCM DRP are swallowed and replaced | T40 (done) |
-| Drives | drive A is `c1541_drive` only; no drive B, 1571/1581 (`mm_drive`); CAPAB_DRIVE_1541_2/MM_DRIVE clear; WD177x irq lines | T56 |
+| Drives | drive A is `mm_drive` since K1.8 (2026-12-01): a 1541 or a 1581, no 1571 (MultiCore's copy), CAPAB_MM_DRIVE set, its WD177x on ITU high interrupt 1; no drive B (CAPAB_DRIVE_1541_2 clear) | T56 |
 | Freeze | shadow I/O session, CAPS2, `C64_STOP_MODE` always immediate | T12 |
 | UCI | served from Gideon's VHDL; `$DF1C`/`$DE1C`/`$DFFC` slot, interrupt `irq_in(4)` | T28 (done) |
 | Flash, update, reboot | `W25Q_Flash::reboot` uses ICAP (`w25q_flash.cc:370`, ICAP 0x10060600 is `r_none`): `MENU_C64_HARD_BOOT` and the end of an app update do nothing; decided: power off | T49, T50, T44 |

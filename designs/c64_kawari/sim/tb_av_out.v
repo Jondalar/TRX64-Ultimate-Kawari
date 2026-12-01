@@ -10,6 +10,9 @@
 // (250, the layer's BT.601 encoding), and during the halt on the black picture (75 / 88). K1: a hires line (the colour changes every
 // two clocks, Kawari's two pixels a dot) comes out at that resolution in RGB and in Y/C; a write of Kawari's colour register 1 changes
 // RGB's white; Kawari's luma, amplitude and phase registers change Y/C's luma, chroma swing and chroma phase.
+// K1.8: +r56 (with vm=1 or 2) runs the 6567R56A's raster, 64 x 262 (line period 512 dots, hsync 38, broad pulses 220 dots); +wl sets
+// Kawari's white line (DISPLAY_FLAGS b7: line 150's dot 90 at Kawari's luma 0x3B = 224, without it the blank 75 there); +n50 (with
+// vm=0) Kawari's NTSC-50 flag: NTSC colour on the PAL raster (red against the burst -67.5 degrees, black 88 while halted).
 `timescale 1ns / 1ps
 module tb_av_out;
     reg clk = 1'b0;
@@ -35,12 +38,14 @@ module tb_av_out;
         lt[12] = 18'h32000; lt[13] = 18'h3BA0D; lt[14] = 18'h32F1D; lt[15] = 18'h37000;
     end
     reg  [17:0] lb = 18'h08000;
+    reg        r56 = 1'b0, wl = 1'b0, n50 = 1'b0;
+    wire       ntsc_e = vm == 1 || vm == 3 || (vm == 0 && n50);
     always @(posedge clk) if (!halt) lb <= lt[pix];
     wire [27:0] luma = {6'd12, 4'd12, lb};
 
     av_out dut (.clk(clk), .pix(pix), .px(px), .py(py), .vmode(vm[1:0]), .fmt(fmt), .blank(halt),
-                .pal_w(pal_w), .luma(luma),
-                .hc(hc), .tl(), .v60_o(), .ly_fg(16'hFFFF), .ly_on(lay_d[3]), .ly_ga(9'd256),
+                .pal_w(pal_w), .luma(luma), .r56(r56), .kflags({1'b0, n50, wl, 6'd0}),
+                .hc(hc), .tl(), .v60_o(), .r56_o(), .ly_fg(16'hFFFF), .ly_on(lay_d[3]), .ly_ga(9'd256),
                 .r_o(r), .g_o(g), .b_o(b), .syn_n(syn_n), .fb(fb));
     always @(posedge clk) lay_d <= {lay_d[2:0], hc >= 12'd1760 && hc < 12'd1840};
 
@@ -84,7 +89,7 @@ module tb_av_out;
     // the chroma's phase on line 150 against the subcarrier (dut.ph six clocks before the output: the Kawari path's latency), for red
     // and for the burst: P' = atan2(sum c cos, sum c sin) of c = chroma - 128 = M sin(theta + P'); red's against the burst's
     integer cmin, cmax, rmin, rmax, bmin, bmax;
-    reg [7:0] y_w, y_b, y_s, rgb_w, rgb_k, c_w, lay_v, h_lay, h_pic, gw, bw;
+    reg [7:0] y_w, y_b, y_s, rgb_w, rgb_k, c_w, lay_v, h_lay, h_pic, gw, bw, wl_max;
     reg       comp_ok;
     reg [31:0] h0, h1, h2, h3, h4, h5, h6;
     real th, rs, rc, bs, bc, ph_red, ph_bst;
@@ -94,7 +99,7 @@ module tb_av_out;
             wait (py == 0 && px == 0); @(posedge clk);
             n_hs = 0; n_eq = 0; n_se = 0; n_bad = 0; bad_per = 0;
             cmin = 255; cmax = 0; rmin = 255; rmax = 0; bmin = 255; bmax = 0; comp_ok = 1;
-            rs = 0; rc = 0; bs = 0; bc = 0;
+            rs = 0; rc = 0; bs = 0; bc = 0; wl_max = 0;
             while (!(py == L - 1 && px == W - 1)) begin
                 @(posedge clk);
                 h6 = h5; h5 = h4; h4 = h3; h3 = h2; h2 = h1; h1 = h0; h0 = dut.ph;
@@ -104,6 +109,7 @@ module tb_av_out;
                 if (py == 150 && px == 200) begin y_w = g; rgb_w = r; c_w = b; gw = g; bw = b; end
                 if (py == 150 && px == 100) begin y_b = g; rgb_k = r; end
                 if (py == 150 && px == 20) y_s = g;
+                if (py == 150 && px >= 88 && px < 100 && g > wl_max) wl_max = g;
                 if (py == 150 && px == 450) lay_v = rgb ? r : g;
                 if (py == 150 && px >= 330 && px < 410) begin if (b < rmin) rmin = b; if (b > rmax) rmax = b; end
                 if (py == 150 && px >= 56 && px < 68) begin if (b < bmin) bmin = b; if (b > bmax) bmax = b; end
@@ -143,11 +149,14 @@ module tb_av_out;
     real    ph_a, ph_b, ph_w;
     initial begin
         if (!$value$plusargs("vm=%d", vm)) vm = 0;
-        W   = (vm == 1 || vm == 2) ? 520 : 504;
-        L   = (vm == 1 || vm == 2) ? 263 : 312;
-        HSW = ((vm == 1 || vm == 2) ? 39 : 38) * 4;
+        r56 = $test$plusargs("r56") && (vm == 1 || vm == 2);
+        wl  = $test$plusargs("wl");
+        n50 = $test$plusargs("n50");
+        W   = r56 ? 512 : (vm == 1 || vm == 2) ? 520 : 504;
+        L   = r56 ? 262 : (vm == 1 || vm == 2) ? 263 : 312;
+        HSW = ((vm == 1 || vm == 2) && !r56 ? 39 : 38) * 4;
         EQW = (20 * 4);
-        SEW = ((vm == 1 || vm == 2) ? 224 : 217) * 4;
+        SEW = (r56 ? 220 : (vm == 1 || vm == 2) ? 224 : 217) * 4;
         repeat (3) begin wait (py == 0 && px == 1); wait (py == 1); end
         // RGB
         frame(1);
@@ -160,13 +169,15 @@ module tb_av_out;
         frame(0);
         ph_a = ph_red;
         // red's phase 80 against the burst's 96 (PAL, line 150 even) or 128 (NTSC): -22.5 or -67.5 degrees
-        ph_w = (vm == 1 || vm == 3) ? -67.5 : -22.5;
+        ph_w = ntsc_e ? -67.5 : -22.5;
         $display("vm %0d Y/C: red's chroma phase against the burst %0.1f degrees (Kawari: %0.1f)", vm, ph_a, ph_w);
         if (ph_a - ph_w > 8.0 || ph_w - ph_a > 8.0) begin $display("FAIL vm %0d chroma phase", vm); fails = fails + 1; end
         $display("vm %0d Y/C: luma white %0d black %0d sync %0d; chroma white %0d, red %0d..%0d, burst %0d..%0d; composite %0s; fb %0d",
                  vm, y_w, y_b, y_s, c_w, rmin, rmax, bmin, bmax, comp_ok ? "ok" : "wrong", fb);
         if (y_w != 237 || y_b != 62 || y_s != 0 || fb !== 1'b0) begin $display("FAIL vm %0d luma", vm); fails = fails + 1; end
         if (lay_v != 250) begin $display("FAIL vm %0d Y/C layer %0d", vm, lay_v); fails = fails + 1; end
+        $display("vm %0d Y/C: white line %0s, luma at dot 90 %0d", vm, wl ? "on" : "off", wl_max);
+        if (wl_max != (wl ? 224 : 75)) begin $display("FAIL vm %0d white line", vm); fails = fails + 1; end
         if (c_w < 126 || c_w > 130 || rmax - rmin < 70 || rmax - rmin > 84 || bmax - bmin < 64 || bmax - bmin > 76 || !comp_ok) begin
             $display("FAIL vm %0d chroma", vm); fails = fails + 1;
         end
@@ -182,7 +193,7 @@ module tb_av_out;
         halt = 0;
         $display("vm %0d halt: %0d hsync edges in three lines; luma layer %0d, picture %0d", vm, falls, h_lay, h_pic);
         if (falls < 3 || falls > 4) begin $display("FAIL vm %0d halt", vm); fails = fails + 1; end
-        if (h_lay != 250 || h_pic != ((vm == 1 || vm == 3) ? 88 : 75)) begin $display("FAIL vm %0d halt picture", vm); fails = fails + 1; end
+        if (h_lay != 250 || h_pic != (ntsc_e ? 88 : 75)) begin $display("FAIL vm %0d halt picture", vm); fails = fails + 1; end
 
         // K1 D15: a hires line, two colours a dot, in RGB (175 / 0) and in Y/C (Kawari's white 237 / black 62)
         hires_line(1);
@@ -208,7 +219,8 @@ module tb_av_out;
                  vm, kw_y, kw_c, ph_a, ph_b);
         if (kw_y != 164 || kw_c > 2) begin $display("FAIL vm %0d Kawari luma / amplitude", vm); fails = fails + 1; end
         if (ph_b - ph_a - 90.0 > 8.0 || 90.0 - (ph_b - ph_a) > 8.0) begin $display("FAIL vm %0d Kawari phase", vm); fails = fails + 1; end
-        if (fails == 0) $display("PASS av_out vm %0d", vm); else $display("FAIL av_out vm %0d", vm);
+        if (fails == 0) $display("PASS av_out vm %0d%0s%0s%0s", vm, r56 ? " r56" : "", wl ? " wl" : "", n50 ? " n50" : "");
+        else $display("FAIL av_out vm %0d", vm);
         $finish;
     end
 endmodule

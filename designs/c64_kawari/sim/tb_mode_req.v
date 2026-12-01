@@ -35,7 +35,7 @@ module tb;
     wire [1:0] scale_pix;
     wire fstart = ce && cx == 12'd0 && cy == 11'd0;          // as top.v
     mode_req dut (.clk_sys(clk_sys), .we(we), .addr(addr), .wdata(wdata), .rdata(rdata), .rhit(rhit),
-        .clk50(clk50), .fam_v60(fam != 0), .vm_mode(vm_mode), .vm_rst(vm_rst),
+        .clk50(clk50), .fam_v60(fam != 0), .fam_r56(fam == 2), .vm_mode(vm_mode), .vm_rst(vm_rst),
         .clk_pix(pix_clk), .mode_pix(mode_pix), .fstart(fstart), .scale_pix(scale_pix),
         .gt_ready(1'b1), .pix_locked(pix_locked), .running(running), .mode_q(mode_q));
     cdce_mode i2c (.clk(clk50), .rst(vm_rst), .scl_low(scl_low), .sda_low(sda_low), .done(done), .mode(vm_mode));
@@ -43,17 +43,19 @@ module tb;
         .cx(cx), .cy(cy), .running(running), .hact(hact), .vact(vact), .xact0(xact0), .yact0(yact0), .gear(gear), .vic(vic), .rate(rate),
         .sx_e(sx_e), .fw_m1(fw_m1), .sy_e(sy_e), .ey_e(ey_e), .ph_e(ph_e), .mode_q(mode_q));
 
-    // clocks per frame of each row, written out: htot * vtot * gear (row 6: 526 lines, U16 D2)
-    integer want [0:11];
+    // clocks per frame of each row, written out: htot * vtot * gear (row 6: 526 lines, U16 D2; rows 12-15: the 6567R56A's, K1.8)
+    integer want [0:15];
     initial begin
         want[0] = 864*625*5;   want[1] = 1980*750*2;  want[2] = 2640*1125;
         want[6] = 800*526*5;   want[7] = 1650*750*2;  want[8] = 2200*1125;   want[9] = 1052*650*3;
+        want[12] = 800*524*5;  want[13] = 1572*750*2; want[14] = 2096*1125;  want[15] = 1024*655*3;
     end
-    // the 4 CDCE bytes of each row (tools/hdmi_modes.py table: N 25/7, 55/14, 55/14, 16/5, 990/263, 990/263, 78/25)
-    reg [31:0] pll_lock [0:11];
+    // the 4 CDCE bytes of each row (tools/hdmi_modes.py table: N 25/7, 55/14, 55/14, 16/5, 990/263, 990/263, 78/25; 13/4, 117/32, 117/32, 78/25)
+    reg [31:0] pll_lock [0:15];
     initial begin
         pll_lock[0] = 32'h0190238D; pll_lock[1] = 32'h037033ED; pll_lock[2] = 32'h037033ED;
         pll_lock[6] = 32'h01001B2D; pll_lock[7] = 32'h3DE0F3CD; pll_lock[8] = 32'h3DE0F3CD; pll_lock[9] = 32'h04E0C30C;
+        pll_lock[12] = 32'h00D0034D; pll_lock[13] = 32'h075043AD; pll_lock[14] = 32'h075043AD; pll_lock[15] = 32'h04E0C30C;
     end
 
     // ---- the I2C slave: START / STOP / bytes from SCL and SDA (open drain: the line is high unless pulled low)
@@ -110,7 +112,7 @@ module tb;
         else ok_req = fam ? ((v % 6) <= 3) : ((v % 6) <= 2);      // the rows of U16 D2 in the System Mode's family
     end endfunction
     function integer eff_req(input integer v); begin
-        eff_req = (fam ? 6 : 0) + (v % 6);
+        eff_req = fam * 6 + (v % 6);
     end endfunction
 
     task check_status(input integer exp_row, input integer exp_ref); begin
@@ -200,7 +202,7 @@ module tb;
         $display("scale write %0d: %0s, in use %0d", v, v < 3 ? "taken at the next frame start" : "refused", scale_pix);
     end endtask
 
-    integer a, b;
+    integer a, b, fi;
     reg ph_i2c = 0, ph_scale = 0;
     initial begin
         ph_i2c = $test$plusargs("i2c"); ph_scale = $test$plusargs("scale");
@@ -215,6 +217,7 @@ module tb;
         if (ph_i2c) begin
             for (a = 0; a < 12; a = a + 1) if (ok_req(a)) i2c_row(a);
             fam = 1; for (a = 0; a < 12; a = a + 1) if (ok_req(a)) begin repeat (100) @(posedge clk50); i2c_row(a); end
+            fam = 2; for (a = 0; a < 12; a = a + 1) if (ok_req(a)) begin repeat (100) @(posedge clk50); i2c_row(a); end
         end else if (ph_scale) begin
             a = 0; while (!running && a < 100000) begin @(posedge clk50); a = a + 1; end
             bus_read(10); if (rd !== 8'd1 || scale_pix !== 2'd1) begin fails = fails + 1; $display("FAIL power-up scale %0d / %0d want 1 (Fit)", rd, scale_pix); end
@@ -225,16 +228,18 @@ module tb;
             bus_read(10); if (rd !== 8'd0) begin fails = fails + 1; $display("FAIL 0x4F0A after a mode request: %0d", rd); end
             write_scale(1);
         end else begin
-            for (fam = 0; fam < 2; fam = fam + 1) begin
+            for (fi = 0; fi < 3; fi = fi + 1) begin
+                fam = fi;
                 if (fam) begin
-                    // the family follows the System Mode: a change restarts the synthesizer on the other family's row, with no request
+                    // the family follows the System Mode (and Kawari's 6567R56A, family 2): a change restarts the synthesizer on the other
+                    // family's row, with no request
                     request(2, 99);
                     repeat (2) @(posedge clk50);
-                    retune; cur = 8;
+                    retune; cur = fam * 6 + 2;
                     a = 0; while (!running && a < 100000) begin @(posedge clk50); a = a + 1; end
                     repeat (4) @(posedge pix_clk);
-                    if (vm_mode !== 4'd8 || mode_q !== 4'd8) begin fails = fails + 1; $display("FAIL family bit: vm_mode %0d mode_q %0d want 8", vm_mode, mode_q); end
-                    else $display("family bit 1: the row follows to 8");
+                    if (vm_mode !== cur[3:0] || mode_q !== cur[3:0]) begin fails = fails + 1; $display("FAIL family %0d: vm_mode %0d mode_q %0d want %0d", fam, vm_mode, mode_q, cur); end
+                    else $display("family %0d: the row follows to %0d", fam, cur);
                 end
                 request(2, 99);
                 for (a = 0; a < 16; a = a + 1)
@@ -246,7 +251,13 @@ module tb;
                     end
                 request(16, 2); request(255, 2); request(18, 2); request(8'h8C, 2);      // bits 7:4 set: refused
             end
-            fam = 1;
+            // the 6567R56A (family 2) back to the 6567R8 (family 1) with 1080p: row 14 -> 8
+            request(2, 99);
+            fam = 1; repeat (2) @(posedge clk50);
+            retune; cur = 8;
+            a = 0; while (!running && a < 100000) begin @(posedge clk50); a = a + 1; end
+            repeat (4) @(posedge pix_clk);
+            if (vm_mode !== 4'd8 || mode_q !== 4'd8) begin fails = fails + 1; $display("FAIL R56A to R8: vm_mode %0d mode_q %0d want 8", vm_mode, mode_q); end
             request(2, 8);                                          // a request for family 0 lands on the System Mode's family
             if (cur != 8) begin fails = fails + 1; $display("FAIL family 1: request 2 gave row %0d", cur); end
             // 800 x 600 (row 9), then the System Mode goes to 50 Hz: no row 3 there, the family's 576p (row 0) is taken; back to 60 Hz: 9

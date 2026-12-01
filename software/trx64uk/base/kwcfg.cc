@@ -12,7 +12,10 @@
 //     settings, Discard) finds them in step and nothing but a change of the person is taken as an edit.
 //   - the chip's bit 0 is the line format (D17): a chip of the other format than System Mode moves System Mode to the mode with the same colour encoding
 //     (PAL <-> PAL-60, NTSC <-> NTSC-50); a System Mode of the other format gives the chip the format's default (6569R3, 6567R8). CTRL+P / CTRL+N at power
-//     on choose System Mode for this start only, and the chip follows for this start only.
+//     on choose System Mode for this start only, and the chip follows for this start only. The 6567R56A's 64 x 262 needs nothing here: the host takes
+//     its raster from the chip Kawari runs (K1.8: top.v r56_sys, the scaler's, HDMI's and the A/V port's third raster).
+//   - the display flags (D14, K1.8): Kawari keeps them in its registers and the host's outputs follow them (raster lines on HDMI, the white line,
+//     NTSC-50 and lumacode on the A/V port); a change of the keys reaches the image and restarts Kawari, which reads them again.
 //   - the freeze text's and the still's palette is the running chip's palette (D21; u64cfg_show_palette): 6 bits to 8 as c << 2 | c >> 4.
 // Every handler runs with the core lock (an operation, a hook, the service poll).
 #include "kwcfg.h"
@@ -47,8 +50,8 @@ struct Bank {
 };
 
 // The setting a register of a bank holds, and its mask (its values are 0 .. mask); null: the register is none of the 98 (the fourth byte of a colour,
-// the co-processor's, the hires cursor's and the extended palettes' registers keep kw_factory.h's bytes: Kawari's reset values). The same set as the live
-// path's (kw_eeprom.v live_reg).
+// the co-processor's, the hires cursor's and the extended palettes' registers keep kw_factory.h's bytes: Kawari's reset values; Kawari never writes them
+// into its EEPROM: registers_ram.vi's write_ram calls persist_eeprom for none of them, K1.8). The same set as the live path's (kw_eeprom.v live_reg).
 static uint8_t *reg_field(Bank &k, int r, uint8_t *mask)
 {
     if (r >= R_RGB && r < R_BLACK && (r & 3) != 3) {
@@ -415,15 +418,10 @@ static void rows_show(void)
 // Chip c into the image, Kawari restarted with it; the rows and the palette are c's.
 static void chip_image(int c)
 {
-    static bool told_r56a;
     g_chip = c;
     img_byte(R_CHIP, (uint8_t)c);
     reload(false);
     lib_logf("[kawari] chip %s", chip_names[c]);
-    if (c == 2 && !told_r56a) {
-        told_r56a = true;
-        lib_logf("[kawari] the 6567R56A's line is 64 x 262; the host's NTSC timing is 65 x 263 (K1 D17: open)");
-    }
     rows_show();
     show_palette();
 }
@@ -506,15 +504,18 @@ static void kw_resync(void)
     g_gen = settings_generation();
     read_banks(g_cfg);
     read_flags();
-    img_byte(R_FLAGS, g_flags);
-    img_byte(R_FLAGS2, g_flags2);
+    bool fl = img_byte(R_FLAGS, g_flags);
+    fl = img_byte(R_FLAGS2, g_flags2) || fl;
     for (int c = 0; c < NCHIP; c++) {
         img_bank(c);
     }
     int c = chip_setting();
     if (c != g_chip) {
-        chip_take(c);
+        chip_take(c);                               // Kawari restarts with the chip and reads the flags too
     } else {
+        if (fl) {
+            reload(false);                          // the display flags have no live path (kw_fx_flags)
+        }
         rows_show();
         show_palette();
     }
@@ -656,12 +657,18 @@ int kw_fx_chip(CoreCtx *, const OpArgs &, OpOut &)
 }
 
 // The flags go into the image; Kawari reads them at its next restart (registers_eeprom.vi takes DISPLAY_FLAGS in its chip pass).
+// The display flags of the settings (a loaded config, Discard): into the image, and Kawari restarted to read them (no live path for bank 0's registers:
+// kw_eeprom.v pushes the running chip's bank only). Equal flags (the start: kw_start wrote them) change nothing.
 int kw_fx_flags(CoreCtx *, const OpArgs &, OpOut &)
 {
     if (kw_ready() && !g_storing) {
         read_flags();
-        img_byte(R_FLAGS, g_flags);
-        img_byte(R_FLAGS2, g_flags2);
+        bool a = img_byte(R_FLAGS, g_flags);
+        bool b = img_byte(R_FLAGS2, g_flags2);
+        if (a || b) {
+            reload(false);
+            lib_logf("[kawari] display flags %02X %02X: Kawari reads them", g_flags, g_flags2);
+        }
     }
     return OPE_OK;
 }

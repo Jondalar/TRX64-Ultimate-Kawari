@@ -213,6 +213,12 @@ module registers
            input [7:0] hw_a,
            input [7:0] hw_d,
            output reg hw_ack = 1'b0,
+`ifdef HOST_FLAGS
+           // trx64uk 10: the display flags for the host's outputs (DISPLAY_FLAGS
+           // b5:0 at 5:0, b7 white line at 6; DISPLAY_FLAGS2 b0 NTSC-50 at 7,
+           // b2 lumacode at 8); written, read and persisted as upstream's own
+           output reg [8:0] host_flags = 9'h040,
+`endif
 `ifdef LUMA_CHROMA_REGS
 `ifdef CONFIGURABLE_LUMAS
            output reg [5:0] blanking_level,
@@ -672,6 +678,18 @@ COLOR_REGS color_regs(clk_dot4x,
                       24'b0, // we never write to port b
                       color_regs_data_out_b // read value for color lookups
                      );
+`endif
+`endif
+
+`ifdef HOST_FLAGS
+`ifdef LUMACODE
+`ifndef GEN_LUMA_CHROMA
+// trx64uk 10: lumacode with the host's encoder (HOST_LUMA_CHROMA): the luma
+// lookup below takes the two symbols, as with GEN_LUMA_CHROMA's lumacode_ff
+wire lumacode = host_flags[8];
+reg [1:0] lumacode_ff = 2'd3; // important for alignment
+always @(posedge clk_dot4x) lumacode_ff <= lumacode_ff + 2'd1;
+`endif
 `endif
 `endif
 

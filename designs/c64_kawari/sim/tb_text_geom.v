@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // U16 D6 bench: c64_text.v's geometry on hdmi_timing.v's counters, one row of U16 D2 and one scale per run (+mode=M +sc=S;
-// sim/text/run.sh runs all 21). The C64 side is a model of the RAM / colour RAM ports (granted at once, data a clock later): screen
+// sim/text/run.sh runs 27: the 7 rows and K1.8's rows 12 and 14). The C64 side is a model of the RAM / colour RAM ports (granted at once, data a clock later): screen
 // byte = the cell's row, glyph byte 0x55 on even and 0xAA on odd character lines, colour 1; the machine is paused, the view is
 // TX_VIEW's reset value, TX_CTRL.show is set through the register port. For one whole frame after the first, every output pixel must
 // be exactly what the geometry of hm_geom(mode, scale) says: inside the text area (tw x th from (xt0, yt0) of the active area,
@@ -28,7 +28,7 @@ module tb;
         .de(de_t), .hs(hs_t), .vs(vs_t), .cx(cx_t), .cy(cy_t), .running(running), .hact(hact), .vact(vact), .xact0(xact0),
         .yact0(yact0), .gear(), .htot_m1(htot_m1), .vtot_m1(vtot_m1), .vic(), .rate(), .sx_e(), .fw_m1(), .sy_e(), .ey_e(),
         .ph_e(), .mode_q(mode_q));
-    reg [81:0] geom;
+    reg [87:0] geom;
     initial begin
         #1 geom = hm_geom(m, sc);
         if (mut == 1) geom[75:70] = geom[75:70] + 6'd1;

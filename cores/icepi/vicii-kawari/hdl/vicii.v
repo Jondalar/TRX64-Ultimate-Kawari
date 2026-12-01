@@ -145,6 +145,8 @@ module vicii
            // trx64uk (HOST_LUMA_CHROMA): {black level, burst amplitude, luma,
            // phase, amplitude of pixel_color3 one clock later}, else 0
            output [27:0] luma_o,
+           // trx64uk 10 (HOST_FLAGS): the display flags (registers host_flags), else 0
+           output [8:0] flags_o,
            // trx64uk: $D000-$D02F as a read returns them, without side effects
            // (c64_turbo.v vic_regs)
            output [383:0] sb_regs
@@ -984,6 +986,12 @@ assign luma_o = {blanking_level, burst_amplitude, luma_b};
 `else
 assign luma_o = 28'd0;
 `endif
+`ifdef HOST_FLAGS
+wire [8:0] host_flags;
+assign flags_o = host_flags;
+`else
+assign flags_o = 9'd0;
+`endif
 
 registers vic_registers(
               .rst(rst),
@@ -1128,6 +1136,9 @@ registers vic_registers(
               .hw_a(hw_a),
               .hw_d(hw_d),
               .hw_ack(hw_ack),
+`ifdef HOST_FLAGS
+              .host_flags(host_flags),
+`endif
 `ifdef LUMA_CHROMA_REGS
 `ifdef CONFIGURABLE_LUMAS
               .blanking_level(blanking_level),

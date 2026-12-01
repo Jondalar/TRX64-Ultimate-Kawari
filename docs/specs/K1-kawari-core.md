@@ -1,9 +1,10 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-11-29. Decided: D1-D23 (§2). Open: Q1-Q11 (§3) as far as §2 has not decided them, one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-12-01. Decided: D1-D24 (§2). Open: Q1-Q11 (§3) as far as §2 has not decided them, one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`), K1.3's application part and its gateware cut (D7/D8; the build's numbers not
 yet); K1.4 Kawari v1.20 with its extensions (board test open); K1.5 Kawari's picture (benches and synthesis, not on the board); D20 the UDP streams out (benches and synthesis; Q10, Q11 open); K1.6
-the settings: the gateware (bench) and the app (local compile; not yet built by the CI, not on the board).
+the settings: the gateware (bench) and the app (local compile; not yet built by the CI, not on the board); K1.8 all of Kawari's scope
+(D23) and the 1581 (D24): written, not yet built by the CI, not on the board.
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
 to 8438e6f taken over, SDK 0.6.2).
 **Number:** K1 (registry: the TODO table in `TODO.md`; this repository counts K numbers, TRX64-Ultimate's U and T numbers stay theirs).
@@ -104,6 +105,8 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
 - **D23 (Alex, 2026-12-01: "Ich fände es spannend das rauszufinden. Also lass mal versuchen 100% vom Kawari scope umzusetzen. Hat sonst
   niemand. Außer Randy in seinem fpga VIC Chip."):** all of Kawari v1.20's scope on this core, the 6567R56A's own host timing
   (64 x 262 through the scaler, HDMI and the A/V port) first among it; whether a monitor takes its ~61 Hz HDMI is found out on the board.
+- **D24 (Alex, 2026-12-01: "1581 gleich mit. Nicht so viele Vivado Läufe. Die kosten Zeit (und Geld)"):** the 1581 (D10) is built in
+  the same step as K1.8, so one Vivado run covers both (§4 K1.8).
 
 ## 3. Questions (Alex, one at a time)
 
@@ -174,7 +177,8 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   part (086f358) and the gateware's part of D7/D8 are done (2026-11-29, §5); the room it made comes from the next build.
 - **K1.4 Kawari v1.20 (U25 A, Q6), then its extensions (U25 B, D2 there).** Built in full, measured against the room K1.3 made.
 - **K1.5 Kawari's picture (Q4, D15, D16; below)**, **K1.6 the settings (Q3; below: the gateware and the app built, not yet by the CI)**, **K1.7 the identity (D6), done 2026-11-29**.
-- **K1.8 Board** (Alex): U25 §5 B6 and S1.
+- **K1.8 all of Kawari's scope (D23) and the 1581 (D24)**: below.
+- **K1.9 Board** (Alex): U25 §5 B6 and S1; the board tests of K1.5, K1.6 and K1.8.
 
 ### K1.5 Kawari's picture (D15, D16)
 
@@ -186,9 +190,9 @@ contents = `colors.bin`). Y/C: Kawari's composite registers (`luma_o`, trx64uk 0
 
 | block | what it gets | block RAM / LUT / DSP (synthesis d868989 against 414f0a93; §5) | app | stays open |
 |---|---|---|---|---|
-| Kawari (patches 0024-0026) | `pix_h`, `pal_w`, `luma_o` out; COLOR_REGS in distributed RAM (was a RAMB36) | `vicii` 17 -> 16 RAMB36; 4,708 -> 4,811 LUT (COLOR_REGS 24 -> 48, 24 of them LUTRAM) | - | CAP_LO: config-luma bit 0 (upstream's `CONFIGURABLE_LUMA` typo), composite bit now 1: what Kawari's utility then offers is not verified |
-| `vic_scaler.v` (HDMI) | ring 56 lines x 800 half pixels (`hires_raster_x` 193-992, was 64 x 512 dots); output pixel reads half pixel `2 hpx + (2 hacc >= hd)`; `kw_pal` | 4 RAMB36 -> 5 RAMB36 + 1 RAMB18 (+1.5 tiles); 220 -> 259 LUT | - | ring margin 14.28 -> 6.28 lines (worst: 720p50 Integer); 576p/480p show 720 pixels for 800 half pixels (one in ten hires pixels dropped) |
-| `av_out.v` (A/V) | no 2x path needed: it samples `pix` every clock; RGB from `kw_pal`; Y/C from `luma_o`: Y = 75 + (L - black level) x 51/16, chroma `sin(burst phase + P) x M(A)`, burst amplitude M(burst register) | 2 RAMB18 (the sine ROM, three reads) -> 0 (LUT ROM); 488 -> 711 LUT; DSP 10 -> 13 | - | the gains (51/16, the M table anchored at burst amplitude 12) are a model, not measured on a Kawari board; black (luma 8) under the reset black level 12 gives Y 62 below blank 75; white line, NTSC-50, lumacode (GEN_LUMA_CHROMA) not built |
+| Kawari (patches 0024-0026) | `pix_h`, `pal_w`, `luma_o` out; COLOR_REGS in distributed RAM (was a RAMB36) | `vicii` 17 -> 16 RAMB36; 4,708 -> 4,811 LUT (COLOR_REGS 24 -> 48, 24 of them LUTRAM) | - | CAP_LO: K1.8 (patch 0028) |
+| `vic_scaler.v` (HDMI) | ring 56 lines x 800 half pixels (`hires_raster_x` 193-992, was 64 x 512 dots); output pixel reads half pixel `2 hpx + (2 hacc >= hd)`; `kw_pal` | 4 RAMB36 -> 5 RAMB36 + 1 RAMB18 (+1.5 tiles); 220 -> 259 LUT | - | ring margin 14.28 -> 6.28 lines (worst: 720p50 Integer); 576p/480p showed 720 / 640 pixels for 800 half pixels (one in ten / five hires pixels dropped): K1.8 crops them instead |
+| `av_out.v` (A/V) | no 2x path needed: it samples `pix` every clock; RGB from `kw_pal`; Y/C from `luma_o`: Y = 75 + (L - black level) x 51/16, chroma `sin(burst phase + P) x M(A)`, burst amplitude M(burst register) | 2 RAMB18 (the sine ROM, three reads) -> 0 (LUT ROM); 488 -> 711 LUT; DSP 10 -> 13 | - | the gains (51/16, the M table anchored at burst amplitude 12) are a model, not measured on a Kawari board; black (luma 8) under the reset black level 12 gives Y 62 below blank 75; white line, NTSC-50, lumacode: K1.8 |
 | `pix_layer.v` still | 1x: one index per dot (the dot's last clock: in hires the odd half pixel) | 0 | decodes with the app's palette | 2x needs 108 KB a still for 64 KB slots (base and app format); Kawari's palette for the decode needs a read path (D14) |
 | ~~`udp_stream.v`~~ | removed with the UDP streams (D20, §5 2026-11-30) | - | - | - |
 | `c64_text.v` (freeze text) | the app's C64_PALETTE (`pal_ram.v`), unchanged | 0 | `c64_palette` (TOML) now colours only the freeze text | - |
@@ -216,7 +220,7 @@ not yet built by the CI, not on the board).
 | start, RELOAD | yes | Kawari reads the image after configuration (the bitstream's) and at every restart. RELOAD restarts it through `c64_core.v`'s System Mode switch path (`trst`): the C64 stands while Kawari is in reset (warm-up and chip pass, 8.3 ms; `kw_hold` keeps the CPU's state, `turbo_inh` the turbo), then runs during the registers pass (4.2 ms; BUSY is already 0, live writes wait for it). No C64 reset. A RELOAD while the machine is paused waits until it runs. A System Mode switch and the core's clock reset (`sys_rst`) read the image too; the C64's reset does not (`c64_core.v` `vic_reset_req` 0, D19). |
 | live path (D14) | yes | LIVE_LO..LIVE_HI of the running chip's bank, the settings bytes only, go from the image into Kawari's overlay registers through `hw_*`, one per PHI2 cycle: no C64 bus cycle, the CPU's port pointer stays. Kawari's write updates the host's copies (`kw_pal`, `luma_o`) as a CPU write does. While the machine is paused the push waits. |
 | chip -> video standard (D17) | yes (app) | The gateware does not switch the clock by the chip: the app keeps System Mode and the image's chip in step (below), STATUS shows the chip Kawari runs. Without the app's part Kawari would run the image's chip (the 6569R3) whatever System Mode says (before K1.6 `standard_sw` followed System Mode). |
-| 6567R56A (D17) | no | Kawari runs it at the NTSC clock (System Mode NTSC), 64 x 262 against the 65 x 263 the host's NTSC mode is built for (`av_out.v` W, L, sync constants; `vic_scaler.v` 263-line ring rows, `hdmi_modes`' align lines). Not simulated. Expected: frames 1.9 % shorter, so HDMI's frame restart at each VIC frame cuts every output frame about 5 lines short (a monitor may drop the mode); A/V sync from a 65-cycle layout on 64-cycle lines (sync and window shifted). |
+| 6567R56A (D17) | K1.8 | the host's third raster (§4 K1.8). |
 
 The app (built 2026-11-30, `base/kwcfg.cc`; the design of 2b885ac changed where the base's code said so, marked "changed"):
 
@@ -261,9 +265,68 @@ The app (built 2026-11-30, `base/kwcfg.cc`; the design of 2b885ac changed where 
   `kawari.reload` (the image again from the settings, Kawari restarted), `kawari.factory` (`chip`: running, 6567R8, 6569R3, 6567R56A,
   6569R1); states `kawari.chip`, `kawari.dirty`; gone the states `u64.palette`, `u64.palettes` (`base/ops_trx64u.txt`).
 
-Open (Alex): the 6567R56A's host timing (it is offered; the app logs once that the host runs it on its 65 x 263 NTSC timing).
-Not built: the co-processor's, hires cursor's and extended palettes' bytes a program persists stay in the image until the next start
-(they are no settings of the utility; the start writes their reset values).
+K1.8 closed both points that stood here: the 6567R56A's host timing is built, and the co-processor's, hires cursor's and extended
+palettes' registers are never persisted by Kawari itself (`registers_ram.vi` `write_ram` calls `persist_eeprom` for none of them), so
+the image holds their reset values as on a real Kawari.
+
+### K1.8 all of Kawari's scope (D23) and the 1581 (D24)
+
+Read from the code (Kawari v1.20 + our patches: `cores/icepi/vicii-kawari/hdl`, `vicii_kawari.vh`; the host: `designs/c64_kawari`,
+`cores/icepi/kw_eeprom.v`, `software/trx64uk/base`) and from Kawari's utility (`disks/util/config/menu.c`, `comped`, `rgbed`, `timeed`,
+`include/kawari.h` of upstream `main`, read 2026-12-01). The chip's raster: 6569R1/R3 63 x 312, 6567R8 65 x 263, 6567R56A 64 x 262
+(Kawari's `cycles.v`, `raster.v`); the host's family is System Mode's, the 6567R56A's when Kawari runs it with a 65-cycle System Mode
+(`top.v` `r56_sys` from c64_core's `kw_chip_o`; the app keeps chip and System Mode in step, K1.6).
+
+| feature (as the user or a program sees it) | Kawari v1.20 | ours before | ours now | file |
+|---|---|---|---|---|
+| 6567R56A, 64 x 262 | its own raster at the NTSC clock | the host on 65 x 263: HDMI frame and ring drift (the frame lock is taken once, `vic_scaler.v`), A/V sync from the 6567R8's layout | third raster family. HDMI rows 12-15 locked exactly to the R56A frame: 480p 800 x 524 (gear 5, 25.567 MHz, TMDS 127.8 MHz), 720p 1572 x 750 (gear 2, 71.907 MHz), 1080p 2096 x 1125 (gear 1, 143.814 MHz), 800 x 600 1024 x 655 (gear 3, 40.907 MHz); CDCE 13/4, 117/32, 117/32, 78/25; 60.99 Hz at NTSC, 61.06 Hz at PAL-60 (CEA's totals do not lock: the R56A frame is 2^12 x 131 dot4x clocks); the CEA VIC code and aspect stay. Scaler: window from line 30 (`Y0_56`), ring rows modulo 262. A/V: W 512, L 262, hsync 10-48, visible 90-502, equalising 266-286, broad 230 / 266-486 (Kawari's `comp_sync.v`, `equalization.v`, `serration.v` for the R56A); interlace while halted as on the even 6569 raster. The pixel layer's still (lines 30-261 + 0-7) and its A/V copy (centre clock 1184) | `tools/hdmi_modes.py`, `hdmi_modes.vh`, `vic_scaler.v`, `mode_req.v`, `av_out.v`, `pix_layer.v`, `top.v`, `c64_core.v`, `kwcfg.cc` (the log line "host runs it on 65 x 263" gone) |
+| hires modes on HDMI 576p / 480p | every pixel on its own DVI | 720 / 640 output pixels for 800 half pixels: one hires pixel in ten (576p) / five (480p) dropped, at every scale | one output pixel per half pixel at every scale, the window cropped to the active width (`hm_geom` hx0: 576p shows dots 116-475 of the window's 96-495, 20 border dots a side; 480p dots 136-455, the 320 of the text area, no side border); Integer and Fit 2 lines a VIC line (576p 540 of 576 lines, 480p 480), Fill the active height. Why: 720 < 800, so every hires pixel can show only cropped; blending pairs would mix colours after the palette on the HDMI path | `hdmi_modes.py`, `vic_scaler.v` |
+| palette, lumas, phases, amplitudes, black level, burst | configurable, persisted | K1.5 / K1.6 | unchanged | - |
+| DISPLAY_FLAGS b0 raster lines | darker doubled lines (DVI/VGA) | no register (NEED_RGB only): read 0, a save persisted 0 | a register (patch 0028, `host_flags`), persisted; HDMI darkens the last output line of every VIC line (OR the app's Scanlines), not with b1, as Kawari's `half_bright` | patch 0028, `top.v` `kw_scan` |
+| b1 native Y (15 kHz), b2 native X (1x width) | no line / pixel doubling on its VGA/DVI | no register | stored, read back, persisted; no meaning here: the A/V port is always 15 kHz, HDMI has no 15 kHz row and its width is the app's Scale; b1 turns raster lines off as on Kawari | patch 0028 |
+| b3 CSYNC, b4 V polarity, b5 H polarity | its RGB header: composite or separate H/V sync, VGA polarities (the NEED_RGB sync outputs) | no register | stored, read back, persisted; no meaning: the A/V DIN has one sync pin (`AVID_SYNCn`), composite, SCART's negative polarity | patch 0028 |
+| b6 external switch | read only | `~standard_sw` (tied 1: reads 0) | unchanged | - |
+| b7 white line | luma 0x3B, no chroma, at the first visible dot of each line (`comp_sync.v` WHITE_BURST) | no register: a save persisted 0 | A/V Y/C: dot 90 of every visible line at luma 0x3B, no chroma; on by default (the image's 0x80, the utility's default) | patch 0028, `av_out.v` |
+| DISPLAY_FLAGS2 b0 NTSC-50 | a PAL chip with NTSC colour (`comp_sync.v` colsel) | persisted, no effect | A/V: NTSC encoding with System Mode PAL (subcarrier 3.579545 MHz of 31.527778 MHz); System Mode NTSC-50 stays the other way | patch 0028, `av_out.v` |
+| b1 PAL-60 | commented out upstream | - | none (System Mode PAL-60 is ours) | - |
+| b2 lumacode | the luma lookup takes the LumaCode symbols, two a dot (LUMACODE) | not built | LUMACODE: Kawari's `luma_o` carries the symbols' lumas, the A/V port's Y follows; the utility offers it only on its REV_4LH board, a program sets the bit | patch 0028, `vicii_kawari.vh` |
+| CAP_LO / CAP_HI | upstream's read case puts RGB at bit 7 and HIRES at bit 0, against `common.vh`'s CAP_*_BIT and the utility's masks (bit 0 RGB); config-luma 0 (`CONFIGURABLE_LUMA`, never defined) | the same: 0x2B read as RGB + DVI, composite not seen | bit n = CAP_*_BIT n: RGB 1 (the A/V port's RGB), DVI 1 (HDMI), COMP 1, CONFIG_RGB 1, CONFIG_LUMA 1, CONFIG_TIMING 0, PERSIST 1, HIRES 1: 0xDF; CAP_HI COPROC 1. The utility then offers raster lines, 15 kHz, 1x width, CSYNC, polarities (stored; meaning as above) and white line, NTSC-50 | patch 0028 (`registers_ram.vi`, `common.vh`, HOST_RGB / HOST_DVI) |
+| persistence | magic, CFG_VERSION, chip, DISPLAY_FLAGS(2), colours, lumas, phases, amplitudes, black level, burst (`persist_eeprom` calls); never the co-processor, the hires cursor, the extended palettes | the same set; DISPLAY_FLAGS persisted as 0 | the same set, DISPLAY_FLAGS bit for bit (upstream swaps b4 / b5 in the persisted byte); config keys unchanged (`Kawari Display Flags`, `... 2`, the bank texts); a changed flags key restarts Kawari (`kw_fx_flags`, `kw_resync`) | patch 0028, `kwcfg.cc` |
+| EEPROM bank select, chip from the image | yes | K1.6 | unchanged | - |
+| the utility's EEPROM editor, flash page; HAVE_FLASH; timing editor (CONFIG_TIMING, `timeed` writes 0xD0-0xDF) | raw SPI; Kawari's bitstream update; its DVI/VGA timings | SPI locked | unchanged: no meaning (no physical EEPROM or flash behind Kawari, no Kawari DVI/VGA generator; 0xD0-0xDF are v1.20's extended palettes) | - |
+| hires modes, 80 columns, extended palettes, blitter, math, co-processor, 64K video RAM, enhanced multicolour | yes | K1.4 / K1.5 | unchanged | - |
+| 1581 | - (the C64U's drive, D10, D24) | the 1541 only (`c1541_drive`) | drive A is Gideon's `mm_drive` (1541 or 1581, the type follows the mounted image): below | below |
+
+Cost (estimated from the constructs, not synthesized): Kawari patch 0028 ~+30 LUT (9 flag FFs, the read mux, LumaCode's two 16 x 2 tables
+and the luma lookup's address mux); `av_out.v` ~+60 (three-way raster constants, the white line, the NTSC-50 increment); `vic_scaler.v`
+~+15 (hx0, the third family's row and wrap); `mode_req.v` ~+10; `hdmi_modes.vh`'s tables ~+6 (`hm_geom` and `hm_align` read {scale,
+mode}, six address bits, one LUT6 per output bit, so rows 12-15 add none; hx0 adds six bits); `pix_layer.v` ~+5. About +130 LUT, no block
+RAM, no DSP. The pixel clock of the R56A rows (122.7-143.8 MHz) stays under the 151.86 MHz constraint (`pins.xdc` `hdmi_refclk`) and
+the 60 Hz rows' 148.07 MHz.
+
+Not built, with the reason: Kawari's own outputs (WITH_DVI, NEED_RGB, GEN_RGB, GEN_LUMA_CHROMA, HAVE_FLASH): the host draws the picture
+(D15); the display flags as rows of the menu's Kawari page: they stay hidden keys the utility sets (D14 asks for the same settings in
+both; a page of flag rows is Alex's call).
+
+**The 1581 (D24).** Drive A is Gideon's multi-mode drive in the form TRX64U-MultiCore's c64scpu builds it (`designs/c64_kawari/mm_drive/`:
+copies of MultiCore's `cores/c64u` Gideon files, the 1571 removed there). Read from the code of commit "drive A is mm_drive":
+
+| feature | before | now | file |
+|---|---|---|---|
+| drive A's type | 1541 only (`c1541_drive`) | `mm_drive`: 1541 or 1581, the type follows the mounted image (the drive library's `drivetype`, +0xD) | `drive_unit.vhd`, `mm_drive/` |
+| memory path | `drive_mem.vhd`: LUTRAM line cache, its own DDR2 port (mig_arb client 2) | the same, as c64scpu's `c64u_drive_mem`: tags CPU 01, floppy 02, WD177x DMA 03, sound 04; the 64 K image at 0x0EE0000; the WD177x buffer is the library's `drv_buffer` in the app heap (DDR2) | `drive_mem.vhd` |
+| WD177x, .d81 | none | at 0x10021800 (`drive_wd`, map `wd177x`), interrupt on ITU high 1 (Gideon's map; the library polls); `side` (+0x6) | `ultimate_sys.vhd`, `gateware/c64_kawari.toml` |
+| capability word | 0x25E40202 | 0x25E40A02 (b11 CAPAB_MM_DRIVE) | `top.v` |
+| 1581 ROM | none | `[[rom]]` "1581 drive" (`1581.rom`, `1581.bin`, `dos1581.rom`, 32 KB, `drive.put_rom1581`; never in the bitstream or the repository), the row "ROM for 1581 mode", "Set as 1581 ROM" on a 32 KB `.rom`; both ROM rows put through their own type's put op (before: `drive.set_rom`, the type the drive had at that moment) | `desc.toml`, `menu.toml`, `trx64u_ops.cc` |
+| .d81 in the menu | none | Mount disk, Mount read only, Run disk, Browse; inside the image Mount & run, Real run; drive A's media `.d64,.g64,.d81`; "Create blank D81" | `menu.toml`, `ops_trx64u.txt` (`drive.set_rom_store1581`, `drive.roms_1581`) |
+
+Cost: ~+430 LUT, an upper bound: c64scpu's drive 2,140 LUT (synthesis, MultiCore `cores/c64scpu/trial/reports/build_trial_S2/
+utilization_hier_synth.rpt`) against ours 1,712 (routed); floppy sound stays off (`g_audio` false), which c64scpu's figure includes.
+Block RAM unchanged: 1 RAMB18 (`floppy_param_mem`), the WD177x FIFO in LUTRAM. With K1.8's ~+130: about 28,780 LUT of 32,600 (88 %,
+from 28,221 = 86.6 %), 73 of 75 block RAM tiles as before; the ~3,800 LUT left are a routing margin at this density, not room.
+Not built, with the reason: drive B and the 1571 (out in MultiCore's c64scpu too); a "Drive Type" row (the type follows the image, as
+in the drive library); floppy sound (off before as well: `top.v` leaves the audio open, no CAPAB_DRIVE_SOUND). The SDK's `emu_ops.py`
+caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the next release.
 
 ## 5. Status and history
 
@@ -449,3 +512,19 @@ Not built: the co-processor's, hires cursor's and extended palettes' bytes a pro
 - 2026-12-01: D22 decided (the Hetzner switch, port of TRX64-Ultimate U27).
 - 2026-12-01: D23 decided (100 % of Kawari's scope, the 6567R56A's host timing included).
 - 2026-12-01: D22 built as K2 (workflows, `ci/ephemeral/`, checks, docs), merged to main; its proof runs and history: K2 §8.
+- 2026-12-01: K1.8 written (§4 K1.8), on Alex's rule (all code first, one pipeline run): the 6567R56A's raster through HDMI (rows 12-15,
+  ~61 Hz, exact CDCE locks), the scaler and the A/V port; 576p / 480p show every hires half pixel (cropped window); Kawari patch 0028
+  (trx64uk 10): CAP_LO in the utility's bit order with RGB, DVI, composite and config-luma set, the display flags as registers that the
+  host follows (HDMI raster lines, A/V white line, NTSC-50, LumaCode); the app restarts Kawari on a changed flags key and logs no
+  R56A warning any more. K1.6's two open lines were wrong or are closed (Kawari persists no co-processor, cursor or extended palette
+  register). Benches adjusted and extended: `tb_av_out` (+r56, +wl, +n50; 7 runs), `tb_scaler` (rows 12-15, three crop hires runs;
+  33 + 8 runs), `tb_mode_req` (family 2), `tb_text_geom` (rows 12, 14), the pixel layer's two; compiled with iverilog, not run.
+  Local: `tools/hdmi_modes.py check` and `selftest` (17 of 17) pass; `patch -p1` of 0028 reproduces `hdl/`; yosys elaborates Kawari
+  (`vicii_kawari`, `hierarchy -check`) and reads `top` with its glue, no implicit net; `ci/lint.sh bits:c64_kawari`, `core:trx64uk`,
+  `tree` pass. Not yet built by the CI, not on the board.
+- 2026-12-01 (D24): the 1581 in the same step (§4 K1.8): drive A is Gideon's `mm_drive` as c64scpu builds it (1541 or 1581, no 1571),
+  the same `drive_mem` / DDR2 path, no new block RAM (~+430 LUT, from c64scpu's synthesis report); the WD177x at 0x10021800 on ITU high
+  interrupt 1, CAPAB_MM_DRIVE (0x25E40A02, which replaces the 0x5E40202 of the D20 entry above). trx64uk mounts `.d81` images, has a
+  1581 ROM row, its `[[rom]]` and "Set as 1581 ROM"; the ROM rows put through their type's put op. Benches `sim/drive`, `sim/pause` and
+  the `ultsys` stub follow (not run). Local: nvc analysis and elaboration of `ultimate_sys` and the drive benches' file lists, yosys
+  reads `top.v` without implicit nets, the lints pass. Not yet built by the CI, not on the board.
