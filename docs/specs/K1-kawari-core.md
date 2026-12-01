@@ -1,6 +1,6 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-12-01. Decided: D1-D24 (§2). Open: Q1-Q11 (§3) as far as §2 has not decided them, one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-12-01. Decided: D1-D25 (§2). Open: Q1-Q11 (§3) as far as §2 has not decided them, one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`), K1.3's application part and its gateware cut (D7/D8; the build's numbers not
 yet); K1.4 Kawari v1.20 with its extensions (board test open); K1.5 Kawari's picture (benches and synthesis, not on the board); D20 the UDP streams out (benches and synthesis; Q10, Q11 open); K1.6
 the settings: the gateware (bench) and the app (local compile; not yet built by the CI, not on the board); K1.8 all of Kawari's scope
@@ -100,11 +100,14 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   Arbeitszimmer, dann Hetzner"; "von Hand ist ok, aber halt so dass ich Laie das finde und verstehe"; "ein Server pro Repo"; here: "Ja
   darfst du. Leg los."):** the Vivado build switchable between the builder and a Hetzner server, by hand, as TRX64-Ultimate's U27
   (branch `u27-hetzner`): the switch workflow writes the repository variable `VIVADO_HOST`; a server stays up to minute 55 of its paid
-  hour (then 1:55 ...); an hourly sweep. Supersedes K1.2's "Hetzner out" (D5) and K1.3's "they stay out" for this feature. Built as
+  hour (then 1:55 ...); a sweep (by hand since D25). Supersedes K1.2's "Hetzner out" (D5) and K1.3's "they stay out" for this feature. Built as
   [K2](K2-vivado-hetzner-switch.md) (its own spec and TODO row, as TRX64-Ultimate keeps U27 apart).
 - **D23 (Alex, 2026-12-01: "Ich fände es spannend das rauszufinden. Also lass mal versuchen 100% vom Kawari scope umzusetzen. Hat sonst
   niemand. Außer Randy in seinem fpga VIC Chip."):** all of Kawari v1.20's scope on this core, the 6567R56A's own host timing
   (64 x 262 through the scaler, HDMI and the A/V port) first among it; whether a monitor takes its ~61 Hz HDMI is found out on the board.
+- **D25 (Alex, 2026-12-01: "KEINE nightly läufe !!! raus aus jedem Schedule und KEINE startet die bitte !"):** no workflow of this
+  repository runs on a schedule: `nightly.yml` (was 02:00 daily) and `vivado-sweep.yml` (was hourly) run by hand only (workflow_dispatch;
+  the nightly's `scratch/nightly/**` push trigger went too), and nobody starts them but Alex.
 - **D24 (Alex, 2026-12-01: "1581 gleich mit. Nicht so viele Vivado Läufe. Die kosten Zeit (und Geld)"):** the 1581 (D10) is built in
   the same step as K1.8, so one Vivado run covers both (§4 K1.8).
 
@@ -531,3 +534,4 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
 - 2026-12-01: K1.8 + 1581 built on Hetzner (K2; VIVADO_HOST=hetzner by Alex's switch run 46736825228): run 46734924729 attempt 2
   (3715e98) green end to end, bitstream `c64uk-ab2dfc0507cbd0a9`: 28,716 LUT (88.1 %; +495 against K1.6), 73 of 75 block RAM tiles,
   38 DSP, WNS +0.216 ns; `trx64uk.cor` pre-released as `uk-main-3715e989`. Not yet on the board.
+- 2026-12-01: D25: the schedules of the nightly and the Hetzner sweep removed (both workflows disabled at once, then by hand only).

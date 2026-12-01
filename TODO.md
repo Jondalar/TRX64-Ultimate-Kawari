@@ -12,4 +12,4 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 | ID | Status | Title | Open | Details |
 |---|---|---|---|---|
 | K1 | 🔨 | trx64uk: the Kawari core (v1.20 + extensions) on the C64U, without monitor and ring | CI build K1.6, K1.8 + 1581 (D24); board tests K1.5, K1.6, K1.8, 1581; Q10, Q11; open 1x parts with Alex | [K1](docs/specs/K1-kawari-core.md) |
-| K2 | 🔨 | Vivado switchable: our builder or a rented Hetzner server (K1 D22, port of TRX64-Ultimate U27) | the first run of the sweep (hourly, from main) | [K2](docs/specs/K2-vivado-hetzner-switch.md) |
+| K2 | 🔨 | Vivado switchable: our builder or a rented Hetzner server (K1 D22, port of TRX64-Ultimate U27) | none; the sweep runs by hand only (K1 D25) | [K2](docs/specs/K2-vivado-hetzner-switch.md) |
