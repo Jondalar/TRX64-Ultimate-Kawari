@@ -11,7 +11,7 @@ trx64mc-builds; repository variable `EPH_APP_ID`, secrets `EPH_APP_KEY`, `HCLOUD
 **Number:** K2 (registry: the TODO table in `TODO.md`). **Decided by:** [K1](K1-kawari-core.md) D22, which supersedes K1.2's "Hetzner out" (D5)
 for this feature.
 
-Open (one line, as in the TODO table): merge to main; App permission Variables: Read and write; first runs of the switch and the sweep
+Open (one line, as in the TODO table): App permission Variables: Read and write (Alex); first runs of the switch and the sweep
 
 ## 1. Origin
 
