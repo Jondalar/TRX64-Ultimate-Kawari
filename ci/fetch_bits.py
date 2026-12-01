@@ -4,7 +4,7 @@
 # Changed here: our one entry (c64uk-<key>) and tag prefix (ci/pkg.env BUILDS_TAG_PREFIX); no targets, no imported entries, no host_sha checks (one
 # flat bitstream, no partials routed against a host).
 """U20 B (MultiCore T239.1 D19, D40): restore the cache entries of $CI_BIT_CACHE from the <prefix>bit-<entry> releases of the builds repository, so the
-core lane reads c64_kawari.bit as ci/bitstream.sh leaves it in its cache (CI_BIT_CACHE/c64u-<key>/).
+core lane reads c64_kawari.bit as ci/bitstream.sh leaves it in its cache (CI_BIT_CACHE/c64uk-<key>/).
 
   ci/fetch_bits.sh            every entry of ci/keys.sh
   ci/fetch_bits.sh --names    print the entry names only
