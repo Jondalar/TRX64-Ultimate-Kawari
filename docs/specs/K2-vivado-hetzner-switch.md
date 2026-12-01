@@ -11,7 +11,7 @@ trx64mc-builds; repository variable `EPH_APP_ID`, secrets `EPH_APP_KEY`, `HCLOUD
 **Number:** K2 (registry: the TODO table in `TODO.md`). **Decided by:** [K1](K1-kawari-core.md) D22, which supersedes K1.2's "Hetzner out" (D5)
 for this feature.
 
-Open (one line, as in the TODO table): App permission Variables: Read and write (Alex); first runs of the switch and the sweep
+Open (one line, as in the TODO table): the first run of the sweep (hourly, from main)
 
 ## 1. Origin
 
@@ -218,3 +218,5 @@ keeper at minute 55: one started hour, EUR 0.1378 net.
   (`fetch_bits: 1 fetched`), core, emulator tests and Result green; run success. The keeper deleted the server at 19:38:48 (minute 55, one
   started hour, EUR 0.1378) and runner registration 21; the repository's runners afterwards: 0. The commit after it removes the proof files
   (key back to `c64uk-3f0f53ad0077c6ea`, released by the builder).
+- 2026-12-01: Alex granted the App "Variables: Read and write"; the switch's first run 46735534006 (host builder, the value it had)
+  wrote VIVADO_HOST (updated 20:15:06Z), so the App's installation token may write the variable. Open: the sweep's first scheduled run.
