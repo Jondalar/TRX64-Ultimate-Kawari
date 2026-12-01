@@ -1,16 +1,17 @@
 # K2 — the bitstream's Vivado switchable between our builder and a rented Hetzner server
 
 **Status:** 🔨 built 2026-12-01 on branch `k-hetzner` (from `main` 07371e1), ported from TRX64-Ultimate's U27 (branch `u27-hetzner`,
-45ee98e, not merged there yet): workflows, scripts, tests and these docs; the local checks pass (§5). The proof runs on Hetzner (a parity
-build, a run end to end) follow (§8). Not on `main` yet: until the merge the switch is the repository variable `VIVADO_HOST`, set by hand
-(D1), and the hourly sweep does not run (GitHub runs a schedule only from the default branch).
+45ee98e, not merged there yet): workflows, scripts, tests and these docs; the local checks pass (§5). Proven on Hetzner 2026-12-01 in run
+46717961939: parity with the builder's release, and the pipeline end to end with the server deleted by the keeper (§8). Not on `main` yet:
+until the merge the switch is the repository variable `VIVADO_HOST`, set by hand (D1), and neither the switch workflow nor the hourly sweep
+can run (GitHub runs a dispatch and a schedule only from the default branch).
 **Repo:** TRX64-Ultimate-Kawari (`.github/workflows`, `ci/`, `ci/ephemeral/`, `tools/check_workflows.py`); the Hetzner project and its Vivado
 snapshot `vivado-env:2024.1`, both shared with TRX64-Ultimate; the GitHub App `trx64-hetzner-vivado` (installed on this repository and on
 trx64mc-builds; repository variable `EPH_APP_ID`, secrets `EPH_APP_KEY`, `HCLOUD_TOKEN`).
 **Number:** K2 (registry: the TODO table in `TODO.md`). **Decided by:** [K1](K1-kawari-core.md) D22, which supersedes K1.2's "Hetzner out" (D5)
 for this feature.
 
-Open (one line, as in the TODO table): proof runs on Hetzner (parity, end to end); merge to main; App permission Variables: Read and write
+Open (one line, as in the TODO table): merge to main; App permission Variables: Read and write; first runs of the switch and the sweep
 
 ## 1. Origin
 
@@ -182,7 +183,9 @@ time for c64_kawari is about 11 min (`uk-bit-c64uk-3f0f53ad0077c6ea`'s steps); a
 F-b, and a server's first build of our gateware synthesizes `c64_core` out of context cold. A build on a new server should end well before its
 minute 55: one started hour, EUR 0.1378; a second build in that window adds nothing. The snapshot (EUR 0.14 a month) is TRX64-Ultimate's.
 The project's limit of 8 dedicated vCPUs fits one CCX23 per repository. The keeper and the other GitHub-hosted jobs cost nothing (public
-repository). Measured: §8.
+repository). Measured in run 46717961939 (§8): a new CCX23 in nbg1, the parity build 16 min 7 s (`c64_core` synthesized out of context
+cold), the new key 10 min 47 s (`c64_core` from the server's cache; the builder: about 11 min), the Vivado job 27 min 19 s; deleted by the
+keeper at minute 55: one started hour, EUR 0.1378 net.
 
 ## 7. For Alex
 
@@ -203,3 +206,15 @@ repository). Measured: §8.
 - 2026-12-01: K1 D22 (Alex: "Ja darfst du. Leg los."). Built on branch `k-hetzner` from `main` 07371e1 as a port of TRX64-Ultimate's U27
   (`u27-hetzner` 45ee98e; `git diff f286b9e 45ee98e` read file by file, U27's spec and history read). `ci/ephemeral/test_dryrun.sh` 110
   checks, `tools/check_workflows.py --selftest`, `ci/test_builds.py`, `ci/lint.sh tree`: all pass on the Mac. `VIVADO_HOST` not set.
+- 2026-12-01: proof on Hetzner, run 46717961939 (commit 7ef4ad9, D12: `ci/ephemeral/parity.txt` names e719ae8 / `c64uk-3f0f53ad0077c6ea`,
+  a comment line in `tools/vivado_lib.tcl` moves the key to `c64uk-0c4de08bd9d427c4`). `VIVADO_HOST` set to `hetzner` 18:42:47 UTC, the
+  push, back to `builder` 18:46:10 UTC (the dispatcher had read it). hz_start created server 178546313 (CCX23, nbg1, snapshot
+  `vivado-env:2024.1`) at 18:43:28, its runner online, the Vivado job started 18:44:45; the apt timers off, no package upgrade (apt
+  installed only the runner's `installdependencies.sh` libraries).
+  Parity build of e719ae8: WNS 0.079 ns on both, LUT / FF / BRAM / DSP 28221 / 26027 / 73 / 38 on both, the configuration data after the
+  sync word differs in 8 bytes (offsets 76-79 and 1846348-1846351: USR_ACCESS and the CRC after it): parity yes; nothing published. Then
+  `c64uk-0c4de08bd9d427c4`: WNS 0.079 ns, published 19:12:18 as `uk-bit-c64uk-0c4de08bd9d427c4` in trx64mc-builds in the builder's form
+  (pre-release, branch main, `c64_kawari.bit`, `from` 7ef4ad99, `key`, `wns.txt`, `reports.tar.gz`, `SHA256SUMS`). The bits job fetched it
+  (`fetch_bits: 1 fetched`), core, emulator tests and Result green; run success. The keeper deleted the server at 19:38:48 (minute 55, one
+  started hour, EUR 0.1378) and runner registration 21; the repository's runners afterwards: 0. The commit after it removes the proof files
+  (key back to `c64uk-3f0f53ad0077c6ea`, released by the builder).

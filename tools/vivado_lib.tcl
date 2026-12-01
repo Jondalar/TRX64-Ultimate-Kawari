@@ -117,4 +117,3 @@ proc trx_tree {dir} {
     }
     return [lsort $out]
 }
-# K2 proof run (2026-12-01): this comment only moves the gateware key, so the run builds on Hetzner; the next commit removes it again.
