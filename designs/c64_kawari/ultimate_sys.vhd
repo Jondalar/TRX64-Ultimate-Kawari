@@ -57,10 +57,10 @@
 --     uci_unit.vhd at 0x10044000-0x10045FFF, in the C64's clock (c64_clock)
 --     with its slot side on the C64 bus (uci_*, c64_core.v); its interrupt is
 --     ITU irq_in(4) as in ultimate_logic_32.
---   - Drive A (drive_unit: Gideon's c1541_drive) at 0x10020000, its memory
---     on a DDR2 port of its own (drv_mem_*, mig_arb client 2 in top.v); its
---     serial bus pins go to iec_bus.v in top.v. Drive B and the IEC processor
---     (0x10028000) are not there.
+--   - Drive A (drive_unit: Gideon's mm_drive, a 1541 or a 1581) at 0x10020000,
+--     its memory on a DDR2 port of its own (drv_mem_*, mig_arb client 2 in
+--     top.v), its WD177x interrupt ITU high interrupt 1; its serial bus pins go
+--     to iec_bus.v in top.v. Drive B and the IEC processor (0x10028000) are not.
 --------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -72,9 +72,9 @@ use work.io_bus_pkg.all;
 
 entity ultimate_sys is
 generic (
-    -- spec 5: ULTIMATE64, type 2 (XC7A50T), CARTRIDGE, HARDWARE_IEC, DRIVE_1541_1,
-    -- ETH_RMII, USB_HOST2, EEPROM (GMod2, trx_io.v), COMMAND_INTF (the UCI)
-    g_capabilities  : std_logic_vector(31 downto 0) := X"25C40222" );
+    -- spec 5: ULTIMATE64, type 2 (XC7A50T), CARTRIDGE, HARDWARE_IEC, DRIVE_1541_1, MM_DRIVE,
+    -- ETH_RMII, USB_HOST2, EEPROM (GMod2, trx_io.v), COMMAND_INTF (the UCI); top.v gives its own
+    g_capabilities  : std_logic_vector(31 downto 0) := X"25C40A22" );
 port (
     clock           : in  std_logic;            -- 100 MHz: the app's timers assume it
     reset           : in  std_logic;
@@ -392,7 +392,7 @@ architecture rtl of ultimate_sys is
     signal irq_in       : std_logic_vector(7 downto 2);
     signal io_req       : t_io_req;
     signal io_resp      : t_io_resp;
-    signal irq          : std_logic;
+    signal irq, drv_irq : std_logic;        -- drv_irq: drive A's WD177x (ITU high interrupt 1)
 
     signal tick_16MHz   : std_logic;
     signal tick_4MHz    : std_logic;
@@ -558,9 +558,9 @@ begin
         rts         => wifi_rts,
         cts         => wifi_cts );
 
-    -- ITU high interrupts as in ultimate_logic_32: 3 WiFi; 4 Bling RX; ours:
-    -- 2 (drive B there) our IO block (level, cause register in trx_io.v)
-    irq_high <= (2 => cw_irq, 3 => wifi_irq, 4 => bl_irq, others => '0');
+    -- ITU high interrupts as in ultimate_logic_32: 1 drive A's WD177x (the 1581), 3 WiFi;
+    -- 4 Bling RX; ours: 2 (drive B there) our IO block (level, cause register in trx_io.v)
+    irq_high <= (1 => drv_irq, 2 => cw_irq, 3 => wifi_irq, 4 => bl_irq, others => '0');
 
     i_eth: entity work.ethernet_interface
     generic map (
@@ -1417,9 +1417,8 @@ begin
     c64_reset_req <= not c64_reset_n;
     hdmi_ddc_en   <= ddc_en_i;
 
-    -- drive A, as in ultimate_logic_32 (registers, parameter RAM, 64 K image
-    -- at 0x0EE0000, sounds at 0x0EC0000); it stops with the C64 when the app
-    -- asks for that (stop_on_freeze)
+    -- drive A, as in ultimate_logic_32 (registers, parameter RAM, WD177x, 64 K image at
+    -- 0x0EE0000); it stops with the C64 when the app asks for that (stop_on_freeze)
     i_drive: entity work.drive_unit
     port map (
         clock        => clock,
@@ -1429,6 +1428,7 @@ begin
         tick_1kHz    => tick_1kHz,
         io_req       => drv_req,
         io_resp      => drv_resp,
+        irq          => drv_irq,
         dp_req_tgl   => drv_mem_tgl,
         dp_addr      => drv_mem_addr,
         dp_we        => drv_mem_we,

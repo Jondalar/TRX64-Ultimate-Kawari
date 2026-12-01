@@ -346,7 +346,7 @@ static int load_rom(const char *key, const char *put_op, uint32_t size, char *ms
 }
 
 // T228 R21, FW C64::list_kernals / list_basics / list_chars (c64.cc:2353-2440) and C1541::list_roms (c1541.cc): the choices of a ROM row are the
-// files in /flash/roms of that ROM's size (Kernal and Basic 8192 bytes, Char 4096, a 1541 ROM 16384 or 32768), after the built-in one; the list ends
+// files in /flash/roms of that ROM's size (Kernal and Basic 8192 bytes, Char 4096, a 1541 ROM 16384 or 32768, a 1581 ROM 32768), after the built-in one; the list ends
 // with "Enter manually" (menuctl). The rows of the pick list (picklist.h): value TAB label. The app ABI's entry keeps 55 characters of a name: a name of
 // that length may have been cut, and a cut name is no file to offer.
 static const char *rom_choices(char *t, int tlen, const char *builtin, uint64_t size, uint64_t size2)
@@ -368,6 +368,7 @@ const char *state_roms_kernal(CoreCtx *) { static char t[24 * 60]; return rom_ch
 const char *state_roms_basic(CoreCtx *)  { static char t[24 * 60]; return rom_choices(t, sizeof(t), "", DRV_c64_roms_basic_COUNT, DRV_c64_roms_basic_COUNT); }
 const char *state_roms_char(CoreCtx *)   { static char t[24 * 60]; return rom_choices(t, sizeof(t), "", DRV_c64_roms_char_COUNT, DRV_c64_roms_char_COUNT); }
 const char *state_roms_1541(CoreCtx *)   { static char t[24 * 60]; return rom_choices(t, sizeof(t), "1541.rom", 16384, 32768); }   // "1541.rom" is the built-in one (drive.fx_misc)
+const char *state_roms_1581(CoreCtx *)   { static char t[24 * 60]; return rom_choices(t, sizeof(t), "1581.rom", 32768, 32768); }   // "1581.rom" likewise
 
 // The built-in image of a ROM role back in through the role's put operation (the base's "machine.put_builtin_rom"). 0, or the reason in msg.
 static int put_builtin_rom(const char *put_op, char *msg, int msglen)
@@ -438,7 +439,55 @@ int fx_power(CoreCtx *, const OpArgs &, OpOut &o)
 }
 
 // ---- drive A: the settings of Gideon's c1541 store that the library has a place for, and the actions the menu adds -------------------------------------
-#define DRIVE_ROM_BYTES 0x8000u                                      // d1541_drive.h: the largest drive ROM (a 1541 ROM is 16 or 32 KB)
+#define DRIVE_ROM_BYTES 0x8000u                                      // d1541_drive.h: the largest drive ROM (a 1541 ROM is 16 or 32 KB, a 1581 ROM 32 KB)
+
+// The ROM types of drive A (c1541.cc:51-53, CFG_C1541_ROMFILE0 and 2): the row, its built-in name and the library's put operation of that type.
+// The put operation, not drive.set_rom: that one puts the file for the type the drive has now, and the drive is a 1581 while a .d81 is in.
+struct DriveRom { const char *key, *builtin, *put_op; };
+static const DriveRom drive_roms[2] = { { "ROM for 1541 mode", "1541.rom", "drive.put_rom" }, { "ROM for 1581 mode", "1581.rom", "drive.put_rom1581" } };
+
+// The file at `path` (16 or 32 KB) into drive A as the ROM of `rom`'s type. 0, or the reason in msg.
+static int put_drive_rom_file(const DriveRom &rom, const char *path, char *msg, int msglen)
+{
+    uint8_t *buf = (uint8_t *)g_api->mem->malloc(DRIVE_ROM_BYTES);   // 32 KB while the ROM goes in (the put operation copies it)
+    if (!buf) {
+        snprintf(msg, msglen, "%s: no memory to read %s", rom.key, path);
+        return 1;
+    }
+    int n = g_api->fs->load(path, buf, DRIVE_ROM_BYTES);
+    if (n != 16384 && n != 32768) {
+        g_api->mem->free(buf);
+        snprintf(msg, msglen, "%s: %s is no drive ROM (16 or 32 KB)", rom.key, path);
+        return 1;
+    }
+    OpIn in[1] = { in_blob("data", buf, (uint32_t)n) };
+    OpResult r;
+    int rc = g_api->ops->call(rom.put_op, in, 1, &r);
+    g_api->mem->free(buf);
+    if (rc) {
+        snprintf(msg, msglen, "%s", r.msg);
+        return 1;
+    }
+    return 0;
+}
+
+// One ROM row: a change is applied at once, the other settings leave the ROM alone; "" and the built-in name put the built-in file back (not at the
+// start: the boot has put it), another name its file (also after "Reload ROMs": op_after_roms).
+static int drive_rom_row(const DriveRom &rom, char *last, int lastlen, char *msg, int msglen)
+{
+    const char *name = setting_text(rom.key);
+    bool changed = strncmp(last, name, lastlen - 1) != 0;
+    snprintf(last, lastlen, "%s", name);
+    if (changed && (ctx_state() & CTX_STARTED) && (!name[0] || !strcasecmp(name, rom.builtin))) {      // back to the standard ROM
+        return put_builtin_rom(rom.put_op, msg, msglen);
+    }
+    if (name[0] && strcasecmp(name, rom.builtin) && (changed || roms_after_reload)) {                  // another file than the standard one
+        char path[200];
+        snprintf(path, sizeof(path), "%s%s", name[0] == '/' ? "" : "/flash/roms/", name);
+        return put_drive_rom_file(rom, path, msg, msglen);
+    }
+    return 0;
+}
 
 int fx_drive_misc(CoreCtx *, const OpArgs &, OpOut &o)
 {
@@ -453,21 +502,9 @@ int fx_drive_misc(CoreCtx *, const OpArgs &, OpOut &o)
     if (!d || !d->set_options(&opt)) {
         return OPE_OK;                                              // no drive in this machine: nothing to set
     }
-    const char *rom = setting_text("ROM for 1541 mode");
-    static char last_rom[64];                                       // the choice the drive has now; a change is applied at once, the other settings leave the ROM alone
-    bool changed = strncmp(last_rom, rom, sizeof(last_rom) - 1) != 0;
-    snprintf(last_rom, sizeof(last_rom), "%s", rom);
-    if (changed && (ctx_state() & CTX_STARTED) && (!rom[0] || !strcasecmp(rom, "1541.rom"))) {      // back to the standard ROM
-        if (put_builtin_rom("drive.put_rom", o.msg, o.msglen)) {
-            return OPE_FAILED;
-        }
-    } else if (rom[0] && strcasecmp(rom, "1541.rom") && (changed || roms_after_reload)) {      // another file than the standard one
-        char path[200];
-        snprintf(path, sizeof(path), "%s%s", rom[0] == '/' ? "" : "/flash/roms/", rom);
-        OpIn in[2] = { in_str("slot", "iec:drive_a"), in_str("path", path) };
-        OpResult r;
-        if (g_api->ops->call("drive.set_rom", in, 2, &r)) {
-            snprintf(o.msg, o.msglen, "%s", r.msg);
+    static char last_rom[2][64];                                    // the choice of each row the drive has now
+    for (int i = 0; i < 2; i++) {
+        if (drive_rom_row(drive_roms[i], last_rom[i], sizeof(last_rom[i]), o.msg, o.msglen)) {
             return OPE_FAILED;
         }
     }
@@ -518,9 +555,10 @@ int op_after_roms(CoreCtx *c, const OpArgs &, OpOut &o)
     return rc;
 }
 
-// F3 on a .rom: "Set as 1541 ROM" - the file is copied to /flash/roms and its name stored in "ROM for 1541 mode" (TRX-Ultimate filetype_bin.cc:208-215, c1541.cc:1208-1214).
-// /flash is writable for the app on the monolith profile (fsif.h fs_flash_rw, T228 R21); where it is not (the MultiCore host) the file's own path is stored and the message says so.
-int op_set_rom_store(CoreCtx *, const OpArgs &a, OpOut &o)
+// F3 on a .rom: "Set as 1541 ROM" / "Set as 1581 ROM" - the file is copied to /flash/roms and its name stored in that type's row (TRX-Ultimate
+// filetype_bin.cc:208-215, c1541.cc:1208-1214). /flash is writable for the app on the monolith profile (fsif.h fs_flash_rw, T228 R21); where it is not
+// (the MultiCore host) the file's own path is stored and the message says so.
+static int rom_store(const DriveRom &rom, const OpArgs &a, OpOut &o)
 {
     const char *src = a.s(0);
     const char *base = strrchr(src, '/');
@@ -548,20 +586,20 @@ int op_set_rom_store(CoreCtx *, const OpArgs &a, OpOut &o)
         }
         g_api->mem->free(buf);
     }
-    OpIn in[2] = { in_str("key", "ROM for 1541 mode"), in_str("value", store) };
+    OpIn in[2] = { in_str("key", rom.key), in_str("value", store) };
     OpResult r;
     if (g_api->ops->call("settings.set", in, 2, &r)) {
         snprintf(o.msg, o.msglen, "%s", r.msg);
         return OPE_FAILED;
     }
-    OpIn d[2] = { in_str("slot", "iec:drive_a"), in_str("path", store == base ? dst : src) };
-    if (g_api->ops->call("drive.set_rom", d, 2, &r)) {
-        snprintf(o.msg, o.msglen, "%s", r.msg);
+    if (put_drive_rom_file(rom, store == base ? dst : src, o.msg, o.msglen)) {
         return OPE_FAILED;
     }
-    snprintf(o.msg, o.msglen, "%s is the ROM for 1541 mode%s", base, note);
+    snprintf(o.msg, o.msglen, "%s is the %s%s", base, rom.key, note);
     return OPE_OK;
 }
+int op_set_rom_store(CoreCtx *, const OpArgs &a, OpOut &o)     { return rom_store(drive_roms[0], a, o); }
+int op_set_rom_store1581(CoreCtx *, const OpArgs &a, OpOut &o) { return rom_store(drive_roms[1], a, o); }
 
 // "Insert Blank": a blank D64 made in a writable folder, mounted unlinked (nothing of it is written back), the file removed again
 int op_insert_blank(CoreCtx *, const OpArgs &, OpOut &o)

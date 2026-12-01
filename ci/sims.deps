@@ -28,7 +28,7 @@
 # the app RISC-V's caches (U19): rvlite_wrapper_dc and what it takes
 @cache = designs/c64_kawari/cache_cfg_pkg.vhd designs/c64_kawari/rv_dcache.vhd designs/c64_kawari/rv_icache.vhd designs/c64_kawari/rvlite_wrapper_dc.vhd
 # build.tcl's VHDL list is what eth and input compile besides Gideon's files
-@bt_vhdl = designs/c64_kawari/build.tcl designs/c64_kawari/bootrom_pkg.vhd designs/c64_kawari/usb_dpram.vhd designs/c64_kawari/pseudo_dpram_8x32_x7.vhd designs/c64_kawari/drive_mem.vhd designs/c64_kawari/drive_unit.vhd designs/c64_kawari/uci_unit.vhd designs/c64_kawari/flash_gate.vhd designs/c64_kawari/ultimate_sys.vhd @cache designs/c64_kawari/sim/usb/unisim_sim.vhd designs/c64_kawari/sim/usb/tl_string_util_pkg.vhd
+@bt_vhdl = designs/c64_kawari/build.tcl designs/c64_kawari/bootrom_pkg.vhd designs/c64_kawari/usb_dpram.vhd designs/c64_kawari/pseudo_dpram_8x32_x7.vhd designs/c64_kawari/drive_mem.vhd designs/c64_kawari/drive_unit.vhd designs/c64_kawari/mm_drive designs/c64_kawari/uci_unit.vhd designs/c64_kawari/flash_gate.vhd designs/c64_kawari/ultimate_sys.vhd @cache designs/c64_kawari/sim/usb/unisim_sim.vhd designs/c64_kawari/sim/usb/tl_string_util_pkg.vhd
 # the shared MIG UI model and DDR2 port
 @mig = designs/c64_kawari/ddr2_port.v designs/c64_kawari/sim/mig_ui_model.v
 # ddr2_lean, its calibration sequencer, the DDR2 and Xilinx primitive models, the run script (OPT-ddr2)

@@ -93,21 +93,39 @@ listed in the patch table below (MultiCore's `vendor/gideon` has the same form).
 | SPI (flash) | `io/spi/vhdl_source/spi.vhd`, `spi_peripheral_io.vhd` | Unmodified |
 | Ethernet RMII MAC | `io/rmii/vhdl_source/crc32.vhd`, `rmii_transceiver.vhd`, `eth_filter.vhd`, `eth_transmit.vhd`, `ethernet_interface.vhd`; `ip/free_queue/vhdl_source/*.vhd` | `eth_transmit.vhd` patched (0003). `ethernet_rmii.vhd` is vendored but not read by the build |
 | USB 2 host with nano CPU | `io/usb2/vhdl_source/*.vhd` (20 files), `ip/nano_cpu/vhdl_source/*.vhd`, `altera/distributed_stack.vhd`, `altera/align_read_to_bram.vhd`, `ip/memory/vhdl_source/dpram_8x16.vhd`, `dpram_8x32.vhd` (entities) | Unmodified; the RAM architectures are ours (`usb_dpram.vhd`) |
-| 1541 drive | `1541/vhdl_source/*.vhd` (16 files, incl. `via6522.vhd`); `6502n/vhdl_source/*.vhd` as the drive CPU | `c1541_drive.vhd` patched (0001), `floppy_stream.vhd` patched (0002), `cpu_part_1541.vhd` and `6502n/vhdl_source/cpu6502.vhd` patched (0004); the 6502n entities are renamed `drv_*` by `tools/vendor_gideon.sh` (mechanical) |
-| Infrastructure | `ip/clock/vhdl_source/fractional_div.vhd`, `ip/srl_fifo/vhdl_source/srl_fifo-xilinx.vhd` (uses Xilinx `unisim` SRL16E), `ip/sync_fifo/...`, `ip/async_fifo/...`, `ip/synchroniser/...`, `ip/memory/vhdl_source/spram.vhd`, `pseudo_dpram_8x32.vhd` (entity), `io/sigma_delta_dac/vhdl_source/noise_generator.vhd` (floppy sound) | Unmodified; the pseudo_dpram architecture is ours |
+| 1541 drive parts | `1541/vhdl_source/*.vhd` (14 files, incl. `via6522.vhd`); `6502n/vhdl_source/*.vhd` as the drive CPU | Since K1.8 drive A is `mm_drive` (`designs/c64_kawari/mm_drive`, below), which takes from here the VIA, `c1541_pkg`, `c1541_timing`, the `floppy*` files and `floppy_sound`; the build also reads the GCR codec (`bin2gcr`, `gcr2bin`, `gcr_codec`). `c1541_drive.vhd`, `cpu_part_1541.vhd` and `drive_registers.vhd` are vendored but no longer read (row "Vendored, not synthesized"). `floppy_stream.vhd` patched (0002), `6502n/vhdl_source/cpu6502.vhd` patched (0004); the 6502n entities under `cpu6502` (`alu` ... `proc_core`) are renamed `drv_*` by `tools/vendor_gideon.sh` (mechanical) |
+| Infrastructure | `target/simulation/packages/vhdl_source/tl_string_util_pkg.vhd` (read since K1.8: `hstr` in the reports of `mm_drive/cia_registers.vhd`), `ip/clock/vhdl_source/fractional_div.vhd`, `ip/srl_fifo/vhdl_source/srl_fifo-xilinx.vhd` (uses Xilinx `unisim` SRL16E), `ip/sync_fifo/...`, `ip/async_fifo/...`, `ip/synchroniser/...`, `ip/memory/vhdl_source/spram.vhd`, `pseudo_dpram_8x32.vhd` (entity), `io/sigma_delta_dac/vhdl_source/noise_generator.vhd` (floppy sound) | Unmodified; the pseudo_dpram architecture is ours |
 | Command interface (UCI) | `io/command_interface/vhdl_source/command_if_pkg.vhd`, `command_protocol.vhd`, `command_interface.vhd`; `ip/memory/vhdl_source/dpram.vhd`, `ip/busses/vhdl_source/slot_bus_pkg.vhd`, `io_bus_bridge2.vhd`, `ip/synchroniser/vhdl_source/synchronizer_gzw.vhd` | Unmodified; wrapped by our `designs/c64_kawari/uci_unit.vhd` (T28) |
-| Vendored, not synthesized | `ip/video/vhdl_source/char_generator_*.vhd`, `ip/video/vhdl_gen/font_pkg.vhd`, `ethernet_rmii.vhd`, `target/simulation/.../tl_string_util_pkg.vhd`, `software/io/usb/nano_minimal.nan`, `tools/parse_nano.py`, `software/portable/riscv/bootloader_u64ii.c`, `software/io/audio/sid_coeff.c` (the app's SID filter curve arrays, read by `designs/c64_kawari/sim/sid/run_m1.sh`) | References and simulation only; the fonts become BRAM content (below) |
+| Vendored, not synthesized | `ip/video/vhdl_source/char_generator_*.vhd`, `ip/video/vhdl_gen/font_pkg.vhd`, `ethernet_rmii.vhd`, `1541/vhdl_source/c1541_drive.vhd`, `cpu_part_1541.vhd`, `drive_registers.vhd` (the 1541-only drive before K1.8), `software/io/usb/nano_minimal.nan`, `tools/parse_nano.py`, `software/portable/riscv/bootloader_u64ii.c`, `software/io/audio/sid_coeff.c` (the app's SID filter curve arrays, read by `designs/c64_kawari/sim/sid/run_m1.sh`) | References and simulation only; the fonts become BRAM content (below) |
 
 ### Our patches on Gideon's code: `tools/patches/gideon`
 
 | Patch | File patched | Change | Licence |
 |---|---|---|---|
-| 0001-c1541-drive-debug-status.patch | `fpga/1541/vhdl_source/c1541_drive.vhd` | `dbg_status` output | Changes to GPL-3 files; own work |
+| 0001-c1541-drive-debug-status.patch | `fpga/1541/vhdl_source/c1541_drive.vhd` | `dbg_status` output (no built consumer since K1.8: `c1541_drive.vhd` is not read; `mm_drive/mm_drive.vhd` gives the same word) | Changes to GPL-3 files; own work |
 | 0002-floppy-head-on-track-18.patch | `fpga/1541/vhdl_source/floppy_stream.vhd` | head starts on track 18 after reset | as above |
 | 0003-eth-transmit-store-and-forward.patch | `fpga/io/rmii/vhdl_source/eth_transmit.vhd` | 2048-byte FIFO, start at 1536 bytes | as above |
-| 0004-drive-cpu-sync.patch | `fpga/1541/vhdl_source/cpu_part_1541.vhd`, `fpga/6502n/vhdl_source/cpu6502.vhd` | drive CPU sync and fetch flag for the drive trace (no reader since K1 D8: `drive_unit` keeps the outputs, `ultimate_sys` leaves them open) | as above |
+| 0004-drive-cpu-sync.patch | `fpga/1541/vhdl_source/cpu_part_1541.vhd`, `fpga/6502n/vhdl_source/cpu6502.vhd` | drive CPU sync and fetch flag for the drive trace (no reader since K1 D8; since K1.8 `cpu_part_1541.vhd` is not read and `mm_drive_cpu` leaves `cpu6502`'s `sync` open) | as above |
 | 0005-rvlite-dbg-pc.patch | `fpga/cpu_unit/rvlite/vhdl_source/core.vhd`, `rvlite_wrapper.vhd` | PC out for the RISC-V debug (no reader since K1 D8: `ultimate_sys` leaves `dbg_pc` open) | as above |
 | 0006-rvlite-mul-pipeline.patch | `fpga/cpu_unit/rvlite/vhdl_source/execute.vhd`, `multiply.vhd` | pipelined multiply | as above |
+
+### Gideon's multi-mode drive: `designs/c64_kawari/mm_drive` (K1.8)
+
+Drive A is Gideon's `mm_drive` (a 1541 or a 1581) in the form TRX64U-MultiCore's c64scpu core builds it: copies of
+MultiCore's `cores/c64u/gideon` files (MultiCore commit a69ae8aba, Alex's repository), which MultiCore took from Gideon's
+1541ultimate at **aa2ef5dc62b9ff73a87a1a90e15439c16308b49d** (`fpga/1541/vhdl_source`; MultiCore's
+`cores/c64u/gideon/PROVENANCE.md` has the record). Byte copies with their CRLF line ends; only `mm_drive.vhd` is changed here.
+Licence GPL-3 (Gideon's repository, `vendor/gideon/LICENSE.txt`): no file carries a licence or copyright header, none the clause
+"without written permission" (grep before copying). The unchanged five are identical to `fpga/1541/vhdl_source` of a 1541ultimate
+checkout (file compare, 2026-12-01). The rest of the drive (VIA, floppy, CPU, busses) is `vendor/gideon` above. Read by `build.tcl`
+and the drive benches (`sim/drive`, `sim/pause`).
+
+| File | Origin (MultiCore's column "from") | Change in MultiCore (Alex, T103 Q3) | Change here |
+|---|---|---|---|
+| `cia_pkg.vhd`, `cia_timer.vhd`, `cia_registers.vhd`, `stepper.vhd`, `wd177x.vhd` | app: unchanged from Gideon | none | none |
+| `drive_registers.vhd` | vendor | the drive type keeps bit 0 at 0 (no 1571) | none |
+| `mm_drive_cpu.vhd` | app | the 1571 removed (decode, VIA1 port A, parallel cable on the CIA, fast serial, side, 2 MHz); m(1) is the 1581 | none |
+| `mm_drive.vhd` | app | the GCR floppy on side 0 (double-sided GCR was the 1571) | the `dbg_status` output (half track, step, motor, mode, write_prot_n, inserted, power, drive reset, byte ready): the word patch 0001 gave `c1541_drive`, for the benches; own work, GPL-3 |
 
 ## Own modules: `designs/*`
 
@@ -120,7 +138,7 @@ carry `SPDX-License-Identifier: GPL-3.0-or-later`, except those noted as made fr
 | c64_kawari top and board glue | `designs/c64_kawari/top.v`, `vic_scaler.v`, `cdce_i2c.v`, `mode_ctl.v`, `c64u_keyboard.v`, `bling_keyboard.v`, `bling_io.v`, `case_leds.v`, `ddr2_port.v` (incl. `mig_arb`, `cpu_mem_bridge`), `i2s_out.v`, `app_i2c.v`, `app_input.v`, `usb_phy.v`, `iec_bus.v`, `hdmi_gtp.v`, `sock_audio.v`, `pal_ram.v`; constraints `pins.xdc`, `gtp_pins.xdc`, `usb_pins.xdc` | c64 | Some modules follow the behaviour of Gideon's software or VHDL, named in their comments (e.g. `i2s_out.v`, `usb_phy.v`, `app_i2c.v`); no Gideon source is copied into them as far as the headers say |
 | C64 core wrapper and memory | `designs/c64_kawari/c64_core.v`, `c64_mem.v`, `cart_slot.v`, `cart_fill.v`, `slot_port.v` (expansion port, T16), `dma_win.v`, `reu_ddr_map.v` | c64 | Wrap icepi's `c64_top` and `c64_cartridge` |
 | TRX IO, layers, overlay | `designs/c64_kawari/trx_io.v`, `trx_sys.v`, `pix_layer.v`, `c64_text.v`, `overlay.v` | c64 | `overlay.v` reimplements the register map and drawing of Gideon's char_generator (comment in the file) |
-| Glue for Gideon's blocks | `designs/c64_kawari/ultimate_sys.vhd`, `drive_unit.vhd`, `drive_mem.vhd`, `usb_dpram.vhd`, `pseudo_dpram_8x32_x7.vhd`, `uci_unit.vhd`, `flash_gate.vhd` (guard in front of Gideon's `spi_peripheral_io`) | c64 | Own code around Gideon's entities; `usb_dpram.vhd` and `pseudo_dpram_8x32_x7.vhd` are architectures for his entities (written after the UG901 template, per the header) |
+| Glue for Gideon's blocks | `designs/c64_kawari/ultimate_sys.vhd`, `drive_unit.vhd` (around `mm_drive`), `drive_mem.vhd`, `usb_dpram.vhd`, `pseudo_dpram_8x32_x7.vhd`, `uci_unit.vhd`, `flash_gate.vhd` (guard in front of Gideon's `spi_peripheral_io`) | c64 | Own code around Gideon's entities; `usb_dpram.vhd` and `pseudo_dpram_8x32_x7.vhd` are architectures for his entities (written after the UG901 template, per the header) |
 | Boot ROM content | `designs/c64_kawari/bootrom_pkg.vhd` (generated by `software/bootrom/mkpkg.py`) | c64 | Built from `software/bootrom/bootrom.c`, which its header says is "made from Gideon's U64-II boot loader" (`bootloader_u64ii.c`, GPL-3 per `vendor/gideon/LICENSE.txt`): a derivative of GPL-3 code |
 | DDR2 controller and PHY | `designs/c64_kawari/ddr2_lean.v`, `ddr2_ctrl.v` (lean + `cal_seq.v`), `cal_seq.v`, `ddr2_pins.xdc` | c64 | Own code (OPT-ddr2). The register block and the free-running read capture follow the idea of Gideon's `mem_io.vhd` / `ddr2_calibrator_u64ii.c` (GPL-3, read for the idea, nothing copied); `cal_seq.v` follows the search of `ddr2_calibrator_u64ii.c` (DQS read as data, tap sweep, longest run, bitslip) with different rules and none of its code |
 
@@ -144,7 +162,7 @@ carry `SPDX-License-Identifier: GPL-3.0-or-later`, except those noted as made fr
 No Commodore ROM is in a bitstream. The C64's Kernal, BASIC and character ROM
 block (`c64_mem.v`) starts blank; the Ultimate app writes what it loads from `/roms`
 (or its built-in defaults) through its ROM apertures, as on Gideon's core
-(`ultimate_sys.vhd`). The 1541's ROM is in DDR2, written by the app (`drive_mem.vhd`).
+(`ultimate_sys.vhd`). The drive's ROMs (the 1541's and the 1581's) are in DDR2, written by the app (`drive_mem.vhd`).
 
 ## Data used only by simulations
 

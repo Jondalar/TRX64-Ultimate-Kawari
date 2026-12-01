@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Build c64_core (cores/icepi + c64_core.v/c64_mem.v), drive A (drive_unit and
-# Gideon's 1541 from vendor/gideon, through sim/drive/drive_flat.vhd) and
+# Gideon's mm_drive, mm_drive/ and vendor/gideon, through sim/drive/drive_flat.vhd; the bench runs it as the 1541) and
 # iec_bus.v into a Verilator model for tb_drive.cpp; also the test disk
 # (mkdisk.py). Needs ghdl (the VHDL parts go through ghdl synth) and verilator
 # on PATH, e.g. from the OSS CAD Suite.
@@ -31,7 +31,7 @@ ghdl synth --std=08 -fsynopsys --out=verilog $C/c64_c1541/iecdrv_via6522.vhd \
   -e iecdrv_via6522 > "$out/gen/iecdrv_via6522.v" 2> "$out/gen/iecdrv_via6522.log"
 G=$root/vendor/gideon/fpga
 "$root/tools/gideon_sources.sh"
-B=$G/ip/busses/vhdl_source; N=$G/6502n/vhdl_source; L=$G/1541/vhdl_source
+B=$G/ip/busses/vhdl_source; N=$G/6502n/vhdl_source; L=$G/1541/vhdl_source; M=$D/mm_drive
 ghdl synth --std=08 -fsynopsys --out=verilog $B/io_bus_pkg.vhd $B/mem_bus_pkg.vhd $B/endianness_pkg.vhd \
   $B/io_bus_splitter.vhd $B/mem_bus_arbiter_pri.vhd $B/mem_bus_arbiter_pri_32.vhd $B/mem_to_mem32.vhd \
   $G/ip/clock/vhdl_source/fractional_div.vhd \
@@ -40,9 +40,11 @@ ghdl synth --std=08 -fsynopsys --out=verilog $B/io_bus_pkg.vhd $B/mem_bus_pkg.vh
   $N/proc_registers.vhd $N/proc_core.vhd $N/cpu6502.vhd \
   $G/ip/memory/vhdl_source/pseudo_dpram_8x32.vhd $D/pseudo_dpram_8x32_x7.vhd \
   $G/io/sigma_delta_dac/vhdl_source/noise_generator.vhd \
-  $L/c1541_pkg.vhd $L/via6522.vhd $L/cpu_part_1541.vhd $L/c1541_timing.vhd $L/floppy_param_mem.vhd \
-  $L/floppy_mem.vhd $L/floppy_stream.vhd $L/floppy.vhd $L/floppy_sound.vhd $L/drive_registers.vhd \
-  $L/c1541_drive.vhd $D/drive_mem.vhd $D/drive_unit.vhd $here/drive_flat.vhd \
+  $D/sim/usb/tl_string_util_pkg.vhd $G/ip/sync_fifo/vhdl_source/sync_fifo.vhd \
+  $L/c1541_pkg.vhd $L/via6522.vhd $L/c1541_timing.vhd $L/floppy_param_mem.vhd \
+  $L/floppy_mem.vhd $L/floppy_stream.vhd $L/floppy.vhd $L/floppy_sound.vhd \
+  $M/cia_pkg.vhd $M/cia_timer.vhd $M/cia_registers.vhd $M/stepper.vhd $M/wd177x.vhd $M/drive_registers.vhd \
+  $M/mm_drive_cpu.vhd $M/mm_drive.vhd $D/drive_mem.vhd $D/drive_unit.vhd $here/drive_flat.vhd \
   -e drive_flat > "$out/gen/drive_flat.v" 2> "$out/gen/drive_flat.log"
 python3 "$here/mkdisk.py" "$out/run/test.d64" "$out/run/test.gcr"
 # T65 is not used (CPU_MODEL 1) and has a signal called "break": an empty shell
