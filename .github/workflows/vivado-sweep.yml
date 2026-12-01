@@ -5,10 +5,13 @@ name: "Vivado: Hetzner sweep"
 # K2 (docs/specs/K2-vivado-hetzner-switch.md): the safety net behind the keeper of every pipeline run (pipeline.yml, job vivado_server). It
 # deletes this repository's Hetzner Vivado servers that no live run holds and that are idle, and the runner registrations of Vivado runners
 # whose server is gone (ci/ephemeral/vivado_server.py sweep). It names this repository in every request (the servers' repo label): the Hetzner
-# project is shared with TRX64-Ultimate, whose server it never touches. By hand only (Alex, 2026-12-01: "raus aus jedem Schedule", K1 D25):
-# Actions -> "Vivado: Hetzner sweep" -> Run workflow. Without the hourly run a server whose keeper died (a force-cancelled run, an outage)
-# is billed until someone deletes it (this sweep by hand): its power-off cap (360 min) stops Vivado, not the bill.
+# project is shared with TRX64-Ultimate, whose server it never touches. Every hour at minute 17, and by hand (Actions -> "Vivado: Hetzner
+# sweep" -> Run workflow). A server is billed by the started hour until it is deleted, so a server whose keeper died (a force-cancelled run,
+# an outage) costs at most until the next sweep; its power-off cap (360 min) stops Vivado, not the bill. K1 D25 took the schedules out;
+# Alex at once: "Bist du irre ? soll ich arm werden ?": the sweep keeps its schedule (D25 is the nightly only).
 on:
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:

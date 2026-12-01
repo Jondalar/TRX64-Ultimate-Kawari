@@ -100,14 +100,15 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   Arbeitszimmer, dann Hetzner"; "von Hand ist ok, aber halt so dass ich Laie das finde und verstehe"; "ein Server pro Repo"; here: "Ja
   darfst du. Leg los."):** the Vivado build switchable between the builder and a Hetzner server, by hand, as TRX64-Ultimate's U27
   (branch `u27-hetzner`): the switch workflow writes the repository variable `VIVADO_HOST`; a server stays up to minute 55 of its paid
-  hour (then 1:55 ...); a sweep (by hand since D25). Supersedes K1.2's "Hetzner out" (D5) and K1.3's "they stay out" for this feature. Built as
+  hour (then 1:55 ...); an hourly sweep. Supersedes K1.2's "Hetzner out" (D5) and K1.3's "they stay out" for this feature. Built as
   [K2](K2-vivado-hetzner-switch.md) (its own spec and TODO row, as TRX64-Ultimate keeps U27 apart).
 - **D23 (Alex, 2026-12-01: "Ich fände es spannend das rauszufinden. Also lass mal versuchen 100% vom Kawari scope umzusetzen. Hat sonst
   niemand. Außer Randy in seinem fpga VIC Chip."):** all of Kawari v1.20's scope on this core, the 6567R56A's own host timing
   (64 x 262 through the scaler, HDMI and the A/V port) first among it; whether a monitor takes its ~61 Hz HDMI is found out on the board.
 - **D25 (Alex, 2026-12-01: "KEINE nightly läufe !!! raus aus jedem Schedule und KEINE startet die bitte !"):** no workflow of this
-  repository runs on a schedule: `nightly.yml` (was 02:00 daily) and `vivado-sweep.yml` (was hourly) run by hand only (workflow_dispatch;
-  the nightly's `scratch/nightly/**` push trigger went too), and nobody starts them but Alex.
+  repository runs on a schedule: `nightly.yml` (was 02:00 daily) runs by hand only (workflow_dispatch; its `scratch/nightly/**` push
+  trigger went too), and nobody starts it but Alex. Except the Hetzner sweep: Claude took its hourly schedule out too, Alex at once: "Bist
+  du irre ? soll ich arm werden ?" (without it a server whose keeper died is billed until someone deletes it); it runs hourly again.
 - **D24 (Alex, 2026-12-01: "1581 gleich mit. Nicht so viele Vivado Läufe. Die kosten Zeit (und Geld)"):** the 1581 (D10) is built in
   the same step as K1.8, so one Vivado run covers both (§4 K1.8).
 
@@ -535,3 +536,4 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   (3715e98) green end to end, bitstream `c64uk-ab2dfc0507cbd0a9`: 28,716 LUT (88.1 %; +495 against K1.6), 73 of 75 block RAM tiles,
   38 DSP, WNS +0.216 ns; `trx64uk.cor` pre-released as `uk-main-3715e989`. Not yet on the board.
 - 2026-12-01: D25: the schedules of the nightly and the Hetzner sweep removed (both workflows disabled at once, then by hand only).
+- 2026-12-01: the sweep's schedule back (hourly at minute 17, re-enabled): D25 is the nightly only (Alex: "soll ich arm werden ?").

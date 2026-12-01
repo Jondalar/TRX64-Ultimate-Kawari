@@ -3,7 +3,7 @@
 **Status:** 🔨 built 2026-12-01 on branch `k-hetzner` (from `main` 07371e1), ported from TRX64-Ultimate's U27 (branch `u27-hetzner`,
 45ee98e, not merged there yet): workflows, scripts, tests and these docs; the local checks pass (§5). Proven on Hetzner 2026-12-01 in run
 46717961939: parity with the builder's release, and the pipeline end to end with the server deleted by the keeper (§8). Not on `main` yet:
-until the merge the switch is the repository variable `VIVADO_HOST`, set by hand (D1), and neither the switch workflow nor the sweep
+until the merge the switch is the repository variable `VIVADO_HOST`, set by hand (D1), and neither the switch workflow nor the hourly sweep
 can run (GitHub runs a dispatch and a schedule only from the default branch).
 **Repo:** TRX64-Ultimate-Kawari (`.github/workflows`, `ci/`, `ci/ephemeral/`, `tools/check_workflows.py`); the Hetzner project and its Vivado
 snapshot `vivado-env:2024.1`, both shared with TRX64-Ultimate; the GitHub App `trx64-hetzner-vivado` (installed on this repository and on
@@ -11,7 +11,7 @@ trx64mc-builds; repository variable `EPH_APP_ID`, secrets `EPH_APP_KEY`, `HCLOUD
 **Number:** K2 (registry: the TODO table in `TODO.md`). **Decided by:** [K1](K1-kawari-core.md) D22, which supersedes K1.2's "Hetzner out" (D5)
 for this feature.
 
-Open (one line, as in the TODO table): none; the sweep runs by hand only (K1 D25)
+Open (one line, as in the TODO table): none
 
 ## 1. Origin
 
@@ -126,7 +126,7 @@ job, a job of a live run waits for or runs on its label, or the last take is les
 and closing keep apart in time (a take writes `lease`/`leased`, waits 5 s and reads again; a close writes `state=closing`, waits 10 s, reads
 again and deletes only when nothing changed and the server is still idle).
 
-**The net.** `vivado-sweep.yml` (by hand only since K1 D25, Actions -> "Vivado: Hetzner sweep" -> Run workflow; it ran hourly at minute 17 before): deletes every idle server of this repository that no live
+**The net.** `vivado-sweep.yml` (hourly at minute 17, from `main`; by hand too): deletes every idle server of this repository that no live
 run holds, and runner registrations named `gh-vr-*` whose server is gone. Last: the server's power-off cap (an off server is still billed
 until deleted).
 
@@ -193,7 +193,7 @@ keeper at minute 55: one started hour, EUR 0.1378 net.
    `trx64-hetzner-vivado` → Edit → Permissions & events → Repository permissions → **Variables** → "Read and write" → Save. GitHub then asks
    the installation to accept it: Settings → Applications → Installed GitHub Apps → `trx64-hetzner-vivado` → Configure → accept the new
    permission. (Without it the switch workflow stops with that hint; the pipeline itself does not need it.)
-2. **Merge `k-hetzner` into `main`.** Only then the switch and the sweep show up (the sweep by hand only, K1 D25).
+2. **Merge `k-hetzner` into `main`.** Only then the switch shows up and the hourly sweep runs.
 3. **Switching, from then on:** repository TRX64-Ultimate-Kawari → tab **Actions** → on the left **"Vivado: Builder oder Hetzner"** → button
    **Run workflow** → choose `builder` (our machine) or `hetzner` (a rented server, about EUR 0.14 per started hour) → **Run workflow**. The
    next pipeline run uses it; the top line of every run's summary says where Vivado runs.
@@ -221,5 +221,5 @@ keeper at minute 55: one started hour, EUR 0.1378 net.
 - 2026-12-01: Alex granted the App "Variables: Read and write"; the switch's first run 46735534006 (host builder, the value it had)
   wrote VIVADO_HOST (updated 20:15:06Z), so the App's installation token may write the variable. Open: the sweep's first scheduled run.
 - 2026-12-01: the sweep's one scheduled run 46737921260 (20:27Z) ended green. Then K1 D25 (Alex: "raus aus jedem Schedule"): its
-  schedule removed, by hand only. Behind a dead keeper now only a sweep run by hand deletes the server: the power-off cap (360 min)
-  stops it, but an off server is billed until deleted.
+  schedule removed for about ten minutes; Alex: "Bist du irre ? soll ich arm werden ?": a server whose keeper died would be billed until
+  someone deleted it (the power-off cap stops Vivado, not the bill). Schedule back, workflow re-enabled; D25 is the nightly only.
