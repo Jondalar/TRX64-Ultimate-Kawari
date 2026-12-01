@@ -47,6 +47,18 @@
 // The A/V port (designs/c64_kawari/av_out.v) encodes luma/chroma from Kawari's
 // composite registers (K1 D16; our patch trx64uk 08). Needs CONFIGURABLE_LUMAS.
 `define HOST_LUMA_CHROMA 1
+// K1.8 (our patch trx64uk 10): Kawari's picture also leaves on the host's
+// analogue RGB (the A/V port) and HDMI: CAP_LO reports RGB and DVI as with
+// GEN_RGB / WITH_DVI, so Kawari's utility offers their display flags.
+`define HOST_RGB 1
+`define HOST_DVI 1
+// The display flags (DISPLAY_FLAGS, DISPLAY_FLAGS2) as registers for the host:
+// written, read back, persisted and restored as upstream's own, out on
+// flags_o (vicii.v) to the A/V port and HDMI (top.v).
+`define HOST_FLAGS 1
+// LumaCode (DISPLAY_FLAGS2 b2): the luma lookup takes the code's symbols,
+// two a dot, and av_out.v puts them on the A/V port's luma.
+`define LUMACODE 1
 // The enhanced legacy multicolor mode (5d096ec) has no switch of its own:
 // HIRES_MODES + WITH_EXTENSIONS (pixel_sequencer.v, extended_palettes).
 
@@ -57,7 +69,7 @@
 `define HAVE_EEPROM 1
 
 // Not built: WITH_DVI, GEN_LUMA_CHROMA, HAVE_FLASH, NEED_RGB, GEN_RGB,
-// TEST_PATTERN, OUTPUT_DOT_CLOCK, LUMACODE.
+// TEST_PATTERN, OUTPUT_DOT_CLOCK.
 // PAL_27MHZ / NTSC_26MHZ select DVI timings only (hires_dvi_sync*.v): not set.
 
 // ---- sprite delay pipeline -------------------------------------------------

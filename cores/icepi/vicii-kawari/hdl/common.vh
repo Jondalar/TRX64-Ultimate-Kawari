@@ -476,13 +476,21 @@
 // High byte
 `define CAP_COPROC_BIT 0
 
+// trx64uk 10: HOST_RGB / HOST_DVI, the host shows Kawari's picture on an
+// analogue RGB output (its A/V port) and a digital one (HDMI), from Kawari's
+// palette and pixel stream: the capabilities are reported as with GEN_RGB /
+// WITH_DVI.
 `ifdef GEN_RGB
+`define HAS_RGB_CAP 1'b1
+`elsif HOST_RGB
 `define HAS_RGB_CAP 1'b1
 `else
 `define HAS_RGB_CAP 1'b0
 `endif
 
 `ifdef WITH_DVI
+`define HAS_DVI_CAP 1'b1
+`elsif HOST_DVI
 `define HAS_DVI_CAP 1'b1
 `else
 `define HAS_DVI_CAP 1'b0
@@ -520,6 +528,15 @@
 `endif
 `ifndef GEN_LUMA_CHROMA
 `define GEN_LUMA_CHROMA 1'b1
+`endif
+`elsif CONFIGURABLE_LUMAS
+// trx64uk 10: the luma registers are CONFIGURABLE_LUMAS (the define every
+// build sets; CONFIGURABLE_LUMA above is never set): with the composite
+// registers (LUMA_CHROMA_REGS) the luma configuration exists.
+`ifdef LUMA_CHROMA_REGS
+`define HAS_CONFIG_LUMA_CAP 1'b1
+`else
+`define HAS_CONFIG_LUMA_CAP 1'b0
 `endif
 `else
 `define HAS_CONFIG_LUMA_CAP 1'b0

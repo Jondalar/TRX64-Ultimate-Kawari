@@ -200,6 +200,7 @@ module c64_top #(
   output wire       vic_pix_h,
   output wire [22:0] vic_pal_w,
   output wire [27:0] vic_luma_o,
+  output wire [8:0] vic_flags_o,        // K1.8: Kawari's display flags (vicii_kawari.v flags_o)
   // K1.6: Kawari's settings EEPROM (its SPI lines; c64_core.v kw_eeprom.v
   // answers), the host's write into Kawari's overlay registers (a toggle
   // handshake), the chip model Kawari runs and its reset (clk)
@@ -475,6 +476,7 @@ vicii_kawari #(
   .pix_h               (vic_pix_h),
   .pal_w               (vic_pal_w),
   .luma_o              (vic_luma_o),
+  .flags_o             (vic_flags_o),
   .spi_c               (vic_spi_c),
   .spi_d               (vic_spi_d),
   .eeprom_s            (vic_spi_s),

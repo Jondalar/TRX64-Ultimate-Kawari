@@ -32,8 +32,9 @@ Timewarp ring) to make that room, and TRX64 Ultimate stays as it is.
 
 ## Status
 
-First release v0.1.0 (2026-11-30); on the board Elite in its Kawari version (25 fps) runs. Open, among others: the 6567R56A's own timing
-(selectable, picture not right yet) and the 1581. Plan, decisions and open questions: [docs/specs/K1-kawari-core.md](docs/specs/K1-kawari-core.md);
+First release v0.1.0 (2026-11-30); on the board Elite in its Kawari version (25 fps) runs. Written, not yet built by the CI and not on
+the board (K1.8): the 6567R56A's own timing (HDMI at ~61 Hz), every hires pixel on 576p / 480p, Kawari's display flags and capability
+bits, and the 1581. Plan, decisions and open questions: [docs/specs/K1-kawari-core.md](docs/specs/K1-kawari-core.md);
 the list: [TODO.md](TODO.md).
 
 `BUILD.md`, `INSTALL.md`, `docs/manual/` and the other inherited documents still describe TRX64 Ultimate; they get rewritten as this core

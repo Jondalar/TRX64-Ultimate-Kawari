@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// U16 bench: vic_scaler.v on hdmi_timing.v, one row of U16 D2 and one scale per run (+mode=M +sc=S; sim/scaler/run.sh runs all 21).
-// The VIC is synthetic, 504 x 312 dots at PAL dot4x / 520 x 263 at NTSC dot4x, one dot per 4 vclk, with VIC-II Kawari's timing (K1.5):
+// U16 bench: vic_scaler.v on hdmi_timing.v, one row of U16 D2 and one scale per run (+mode=M +sc=S; sim/scaler/run.sh runs all 33).
+// The VIC is synthetic, 504 x 312 dots at PAL dot4x / 520 x 263 at NTSC dot4x / 512 x 262 at NTSC dot4x for rows 12-15 (K1.8, the
+// 6567R56A), one dot per 4 vclk, with VIC-II Kawari's timing (K1.5):
 // raster x moves on after the dot's fourth clock (dot_rising[0]), the half dot ph is high in its third and fourth ({x, ph} =
 // hires_raster_x); a legacy colour (x[3:0] ^ y[3:0]) changes a clock before x moves on (dot_rising[3]), a hires one (+hires: hires
 // pixel hx = 2 x + half has colour hx[3:0] ^ y[3:0]) also after the dot's first clock (dot_rising[1]). The pixel clock is the TMDS
 // clock of the row, dot4x x 125/104 x N/M with the CDCE's N/M written out here (tools/hdmi_modes.py table), so one output frame lasts
 // exactly one VIC frame (periods to 1 fs). After the lock, for NF frames:
 //   - every output frame has g x htot x vtot pixel clocks and lasts the VIC frame (within one pixel clock), `locked` stays, no align;
-//   - the window (from hm_geom: xw0, yw0, steps hn / hd, vn / vd; its size ceil(400 hd / hn) x ceil(wln vd / vn)) lies inside the
-//     active area, every pixel in it shows VIC pixel (X0 + floor((x - xw0) hn / hd), Y0 + floor((y - yw0) vn / vd)) (Y0_60 and the
-//     wrap at 263 at 60 Hz) in Kawari's reset palette, or with +hires the hires pixel 2 X0 + 1 + floor(2 (x - xw0) hn / hd) of that
+//   - the window (from hm_geom: xw0, yw0, hx0, steps hn / hd, vn / vd; its size ceil((400 - 2 hx0) hd / hn) x ceil(wln vd / vn)) lies
+//     inside the active area, every pixel in it shows VIC pixel (X0 + hx0 + floor((x - xw0) hn / hd), Y0 + floor((y - yw0) vn / vd))
+//     (Y0_60 and the wrap at 263 at 60 Hz, Y0_56 and 262 on the R56A) in Kawari's reset palette, or with +hires the hires pixel
+//     2 (X0 + hx0) + 1 + floor(2 (x - xw0) hn / hd) of that
 //     line; every other pixel is black, the window has exactly that many pixels per frame;
 //   - the ring: at every window pixel's block RAM read the address is (the window row mod 56) x 800 + the half pixel, and that slot
 //     holds that very raster line (the bench mirrors the VIC's writes into the slots: another line there = read before the VIC wrote
@@ -24,9 +26,9 @@
 `timescale 1ns/1fs
 module tb;
 `include "hdmi_modes.vh"
-    localparam X0 = 96, Y0 = 16, Y0_60 = 31;      // vic_scaler.v, tools/hdmi_modes.py
+    localparam X0 = 96, Y0 = 16, Y0_60 = 31, Y0_56 = 30;      // vic_scaler.v, tools/hdmi_modes.py
     integer m, sc, sc2, extra, NF, mut, hires;
-    integer fam, XMAX, YMAX, N, M, g, ha, va, htot, vtot, xa0, ya0, wln;
+    integer fam, XMAX, YMAX, N, M, g, ha, va, htot, vtot, xa0, ya0, wln, VL, Y0F;
     real    dot4x, ft, hv, hp;
     reg vclk = 0, clk = 0;
     initial begin
@@ -37,19 +39,22 @@ module tb;
         hires = $test$plusargs("hires");
         if (!$value$plusargs("nf=%d", NF)) NF = 2;
         if (!$value$plusargs("mut=%d", mut)) mut = 0;
-        fam = m >= 6;
+        fam = m >= 12 ? 2 : m >= 6 ? 1 : 0;
         dot4x = fam ? 50.0e6 * 47.125 / 3.0 / 24.0 : 50.0e6 * 56.75 / 3.0 / 30.0;   // NTSC / PAL (mode_ctl.v)
         case (m)        // the CDCE's N / M per row (hdmi_modes.vh hm_cdce_lock, tools/hdmi_modes.py)
         0: begin N = 25;  M = 7;   end
         1, 2: begin N = 55; M = 14; end
         6: begin N = 16;  M = 5;   end
         7, 8: begin N = 990; M = 263; end
+        12: begin N = 13; M = 4; end
+        13, 14: begin N = 117; M = 32; end
         default: begin N = 78; M = 25; end
         endcase
         ft = dot4x * 125.0 / 104.0 * N / M;
         hv = 1.0e9 / dot4x / 2.0;
         hp = 1.0e9 / ft / 2.0;
-        XMAX = fam ? 519 : 503; YMAX = fam ? 262 : 311; wln = fam ? 240 : 270;
+        XMAX = fam == 2 ? 511 : fam ? 519 : 503; YMAX = fam == 2 ? 261 : fam ? 262 : 311; wln = fam ? 240 : 270;
+        VL = YMAX + 1; Y0F = fam == 2 ? Y0_56 : fam ? Y0_60 : Y0;
     end
     always #(hv) vclk = ~vclk;
     always #(hp) clk = ~clk;
@@ -74,7 +79,7 @@ module tb;
     integer wi, wrow;
     initial for (wi = 0; wi < 44800; wi = wi + 1) wl[wi] = -1;
     always @(posedge vclk) begin
-        wrow = fam ? (y + 263 - Y0_60) % 263 : (y + 312 - Y0) % 312;
+        wrow = (y + VL - Y0F) % VL;
         if (hx >= 193 && hx < 993) wl[(wrow % 56) * 800 + hx - 193] = y;
     end
 
@@ -109,7 +114,7 @@ module tb;
     wire [10:0] t_cy, vact, yact0, vtot_m1, cy;
     wire [3:0]  gear, mode_q;
     wire de, hs, vs;
-    wire [81:0] geom;
+    wire [87:0] geom;
     hdmi_timing tim (.clk(clk), .rst(rst), .mode(mode), .align(align), .valid(), .aligned(aligned), .ce(ce), .rgb(t_rgb),
         .de(t_de), .hs(t_hs), .vs(t_vs), .cx(t_cx), .cy(t_cy), .running(running), .hact(hact), .vact(vact), .xact0(xact0),
         .yact0(yact0), .gear(gear), .htot_m1(htot_m1), .vtot_m1(vtot_m1), .vic(), .rate(), .sx_e(), .fw_m1(), .sy_e(), .ey_e(),
@@ -120,13 +125,13 @@ module tb;
         .rgb(rgb), .de(de), .hs(hs), .vs(vs), .cx(cx), .cy(cy), .locked(locked), .blank(1'b0), .x_text(), .scan(scan));
 
     // ---- the expected geometry of the scale in use (from hm_geom, as the tool wrote it)
-    integer hn, hd, vn, vd, xw0, yw0, ww, wh, fails = 0;
+    integer hx0, hn, hd, vn, vd, xw0, yw0, ww, wh, fails = 0;
     task set_geom(input integer s);
-        reg [81:0] gg;
+        reg [87:0] gg;
         begin
             gg = hm_geom(m, s);
-            hn = gg[81:76]; hd = gg[75:70]; vn = gg[69:64]; vd = gg[63:58]; xw0 = gg[45:34]; yw0 = gg[33:23];
-            ww = (400 * hd + hn - 1) / hn; wh = (wln * vd + vn - 1) / vn;
+            hx0 = gg[87:82]; hn = gg[81:76]; hd = gg[75:70]; vn = gg[69:64]; vd = gg[63:58]; xw0 = gg[45:34]; yw0 = gg[33:23];
+            ww = ((400 - 2 * hx0) * hd + hn - 1) / hn; wh = (wln * vd + vn - 1) / vn;
         end
     endtask
     task fail(input [8*64-1:0] what, input integer got, input integer want);
@@ -139,13 +144,13 @@ module tb;
     function in_win(input integer ox, input integer oy);
         in_win = ox >= xw0 && ox < xw0 + ww && oy >= yw0 && oy < yw0 + wh;
     endfunction
-    function integer ex_of(input integer ox); ex_of = X0 + ((ox - xw0) * hn) / hd; endfunction
-    function integer hi_of(input integer ox); hi_of = (2 * (ox - xw0) * hn) / hd; endfunction     // the half pixel of the window
+    function integer ex_of(input integer ox); ex_of = X0 + hx0 + ((ox - xw0) * hn) / hd; endfunction
+    function integer hi_of(input integer ox); hi_of = 2 * hx0 + (2 * (ox - xw0) * hn) / hd; endfunction     // the half pixel of the window
     function integer ey_of(input integer oy);
         integer r;
         begin
-            r = (fam ? Y0_60 : Y0) + ((oy - yw0) * vn) / vd;
-            ey_of = (fam && r >= 263) ? r - 263 : r;
+            r = Y0F + ((oy - yw0) * vn) / vd;
+            ey_of = (r >= VL) ? r - VL : r;
         end
     endfunction
     function last_of(input integer oy);     // the last output line of its VIC line
@@ -220,15 +225,15 @@ module tb;
         #1;
         mode = m; scale = sc;
         set_geom(sc);
-        vf = 63.0 * 312.0 * 32.0 * 2.0 * hv; if (fam) vf = 65.0 * 263.0 * 32.0 * 2.0 * hv;
+        vf = (XMAX + 1) / 8.0 * VL * 32.0 * 2.0 * hv;
         if (mut == 1 || mut == 2) begin : ctl
             integer al;
             al = hm_align(m, sc) + (mut == 1 ? -10 : 70);
-            al = (al + (fam ? 263 : 312)) % (fam ? 263 : 312);
+            al = (al + VL) % VL;
             force dut.al_v = al; force dut.al_want = al;
         end
         if (mut == 3) begin : ctl3
-            reg [81:0] gm;
+            reg [87:0] gm;
             gm = hm_geom(m, sc); gm[75:70] = gm[75:70] + 6'd1;
             repeat (3) @(posedge clk);
             force dut.geom = gm;
@@ -243,8 +248,8 @@ module tb;
         while (!locked && t < 3 * g * htot * vtot) begin @(posedge clk); t = t + 1; end
         if (!locked) begin fail("no lock within 3 frames", 0, 1); $display("FAIL scaler"); $finish; end
         check_frames(NF);
-        $display("mode %0d (%0dx%0d, %0dx%0d x%0d) scale %0d: window %0dx%0d at (%0d, %0d), steps %0d/%0d %0d/%0d, align line %0d, %0d frames checked%0s",
-                 m, ha, va, htot, vtot, g, sc, ww, wh, xw0, yw0, hn, hd, vn, vd, hm_align(m, sc), NF, hires ? " (hires, 800 half pixels)" : "");
+        $display("mode %0d (%0dx%0d, %0dx%0d x%0d) scale %0d: window %0dx%0d at (%0d, %0d) from VIC pixel %0d, steps %0d/%0d %0d/%0d, align line %0d, %0d frames checked%0s",
+                 m, ha, va, htot, vtot, g, sc, ww, wh, xw0, yw0, hx0, hn, hd, vn, vd, hm_align(m, sc), NF, hires ? " (hires, every half pixel shown)" : "");
         if (sc2 >= 0) begin
             a1 = hm_align(m, sc); a2 = hm_align(m, sc2);
             change_scale(sc2);

@@ -128,6 +128,10 @@ module vicii_kawari #(
   // the composite registers (HOST_LUMA_CHROMA): {black level 6, burst amplitude
   // 4, luma 6, phase 8, amplitude 4 of pix_color one clock later}, for av_out.v
   output [27:0] luma_o,
+  // K1.8 (HOST_FLAGS): the display flags for the host's outputs: DISPLAY_FLAGS
+  // b5:0 at 5:0, b7 white line at 6, DISPLAY_FLAGS2 b0 NTSC-50 at 7, b2
+  // lumacode at 8 (quasi-static)
+  output [8:0] flags_o,
   // $D000-$D02F as a read returns them, without side effects (c64_turbo.v vic_regs)
   output [383:0] sb_regs,
 
@@ -349,6 +353,7 @@ vicii vic_inst (
   .pix_h(pix_h),
   .pal_w(pal_w),
   .luma_o(luma_o),
+  .flags_o(flags_o),
   .sb_regs(sb_regs)
 );
 

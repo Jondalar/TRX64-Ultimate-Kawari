@@ -45,6 +45,7 @@ Result: `hdl/` here (the files the build reads: `designs/c64_kawari/build.tcl`);
 | 25 | trx64uk 07 | COLOR_REGS distributed, its writes out | ours (K1 D15): `pal_w` = `{color_regs_wr_a, color_regs_addr_a, color_regs_data_in_a[23:6]}`, the port-A write (whole entry: the one-channel read-modify-write); `colorreg.v` `ram_style "distributed"` (patch 06 dropped the attribute and Vivado took a RAMB36; port B reads address 0 without NEED_RGB). |
 | 26 | trx64uk 08 | HOST_LUMA_CHROMA | ours (K1 D16): `common.vh` defines LUMA_CHROMA_REGS for GEN_LUMA_CHROMA or HOST_LUMA_CHROMA; the black level (0x80) and burst amplitude (0x81) registers, their resets (12, 12) and CAP_LO's composite bit follow it; `luma_b` = LUMA_REGS port B (pixel_color3's luma, phase, amplitude one clock later), `luma_o` = `{blanking_level, burst_amplitude, luma_b}`. White line, NTSC-50, lumacode stay GEN_LUMA_CHROMA's. |
 | 27 | trx64uk 09 | HAVE_EEPROM on `rst_req`, the host's write port | ours (K1.6). m1nl 05 hands `handle_persist` `rst_req` where v1.20 handed `rst`, which only the sequence lifts: with a request of a few clocks the chip pass never ran and `rst` never fell. A request now (re)starts the read (rst up, warm-up pass, chip pass in reset, rst down, registers pass), a write in progress is dropped; the passes test `rst`. The registers pass's `write_ram` takes positional arguments (named ones are not Verilog-2005; yosys refuses). `chip` starts as the 6569R3. `hw_tgl/hw_a/hw_d/hw_ack`: the host's write into the overlay registers (`write_ram`, from_cpu 0, no persist), one per toggle, in the VIC half at phase 8, not while the EEPROM read runs. The colour/luma read-modify-write sets `*_aw` (the port pointer's auto-increment) only for a CPU write (`*_wr_cpu`); upstream also incremented after the registers pass's writes. |
+| 28 | trx64uk 10 | CAP_LO's bit order, the host's display flags, lumacode | ours (K1.8, D23). `registers_ram.vi`: CAP_LO in the order of `common.vh`'s CAP_*_BIT (bit 0 RGB ... bit 7 HIRES), the masks Kawari's utility tests (`disks/util/include/kawari.h` CAP_RGB_BIT 1 ...); upstream's list puts RGB at bit 7 and HIRES at bit 0. `common.vh`: HAS_CONFIG_LUMA_CAP with CONFIGURABLE_LUMAS and the composite registers (upstream tests CONFIGURABLE_LUMA, which no build defines), HAS_RGB_CAP / HAS_DVI_CAP with HOST_RGB / HOST_DVI. HOST_FLAGS: `host_flags`, DISPLAY_FLAGS b5:0 and b7 and DISPLAY_FLAGS2 b0 and b2 as registers (written, read back, persisted bit for bit, restored by the chip pass and the registers pass), out on `flags_o`; without NEED_RGB / GEN_LUMA_CHROMA upstream persisted 0 for every DISPLAY_FLAGS bit (and swaps b4/b5 in the persisted byte). LUMACODE with HOST_FLAGS: `lumacode` / `lumacode_ff` for the luma lookup's symbols. |
 
 Parity check: the set of changed lines `v1.20..HEAD` in `registers_common.vi` equals m1nl's `dbdc3d9..0ca04f4` in `registers_scaled.v` (sorted line sets, whitespace aside); `vicii.v` and `addressgen.v` differ only in the resolutions above.
 
@@ -65,8 +66,9 @@ No other edits (no timing fixes) exist in our copy.
 
 Config: WITH_EXTENSIONS, WITH_RAM, WITH_64K, CONFIGURABLE_RGB, CONFIGURABLE_LUMAS, HIRES_MODES, HIRES_RESET, WITH_MATH, WITH_BLITTER,
 WITH_CPU_COPROC, HOST_LUMA_CHROMA (ours, patch 26: the A/V port's encoder, av_out.v), HAVE_EEPROM (K1.6: the settings EEPROM, emulated
-outside Kawari by `cores/icepi/kw_eeprom.v`); the enhanced multicolor mode has no switch (HIRES_MODES + WITH_EXTENSIONS, `pixel_sequencer.v`). Not: WITH_DVI,
-GEN_LUMA_CHROMA, HAVE_FLASH, WITH_SPI, NEED_RGB, HAVE_SYNC_MODULE, PAL_27MHZ/NTSC_26MHZ (DVI timings only). Version 1.20 (upstream's
+outside Kawari by `cores/icepi/kw_eeprom.v`), HOST_RGB, HOST_DVI, HOST_FLAGS, LUMACODE (ours, patch 28, K1.8); the enhanced multicolor mode
+has no switch (HIRES_MODES + WITH_EXTENSIONS, `pixel_sequencer.v`). Not: WITH_DVI, GEN_LUMA_CHROMA, HAVE_FLASH, WITH_SPI, NEED_RGB,
+HAVE_SYNC_MODULE, PAL_27MHZ/NTSC_26MHZ (DVI timings only). Version 1.20 (upstream's
 build.sh), variant MAIN/LG. Timing: RAS_CAS_CUSTOM, RAS_CAS_IGNORE_NEGEDGE, our values in v1.20's names, `D4X_MUX_ROW_P 1` (was
 `MUX_ROW 2`; 5152fbb taken whole). Our arbiter latches the row on the first clock with RAS low (c64_bus_arbiter.v:285-289, RAS falls at
 [3]) and the U26 latch while RAS is high (:256-257): both see the row from [1] as from [2].
@@ -82,6 +84,8 @@ K1.6 (2026-11-30): outputs `spi_c`, `spi_d`, `eeprom_s`, `chip`, `hw_ack`, input
 c64_core.v's `kw_eeprom.v`. With HAVE_EEPROM `standard_sw` is tied 1 inside (the chip is the image's, K1 D17); `cfg_reset` tied 1 (inactive);
 locks: `spi_lock` 0 (closed: no raw SPI from the C64, the utility's EEPROM editor does not work), `extensions_lock` 0, `persistence_lock` 0
 (saves open).
+K1.8 (2026-12-01): output `flags_o` (patch 28) through c64_top.v (`vic_flags_o`) and c64_core.v (`kw_flags`, with `kw_chip_o`) to top.v:
+HDMI's raster lines (vic_scaler.v `scan`), av_out.v's white line and NTSC-50; the chip selects the 6567R56A's raster in top.v.
 
 ## Open points
 
@@ -94,8 +98,8 @@ locks: `spi_lock` 0 (closed: no raw SPI from the C64, the utility's EEPROM edito
 3. `stall` x 5152fbb: stall freezes `phi_phase_start` (not `dot_rising`) and is raised on [0] only; v1.20 puts cycle_type, vc/rc,
    sprite_mc++ and refc-- on [0] (char_buf_counter++ was there already). On trx64uk `vic_stall` cannot rise: c64_mem.v answers each
    read the next clock (`cmd_ready = 1`, `rdata_valid <= cmd_valid && !cmd_we`), so `mem_rdata_valid_combined` is never 0.
-4. Since K1.5 (D16) av_out.v takes CONFIGURABLE_LUMAS' values (patch 26). Upstream's `common.vh` still tests `CONFIGURABLE_LUMA`
-   (sic), so CAP_LO's config-luma bit reads 0, as on upstream's own boards; defining it would also define GEN_LUMA_CHROMA. Left as is.
+4. Closed by patch 28 (K1.8): CAP_LO's config-luma bit follows CONFIGURABLE_LUMAS with the composite registers, and CAP_LO's bits are
+   in the order the utility tests.
 5. `extra_regs_activated` is cleared by neither the VIC's nor the CPU's reset (only by $D03F bit 7 or a new bitstream).
 6. Not measured: the full set without NEED_RGB (U25's 5,044 LUT had NEED_RGB and Kawari's VGA line buffers, ~405 LUT); the legacy
    picture against v1.19 (U25 A4).

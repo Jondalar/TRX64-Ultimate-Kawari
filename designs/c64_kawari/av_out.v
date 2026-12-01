@@ -10,18 +10,20 @@
 // Both follow the colour index every clock, so Kawari's hires modes (two colours a dot) come out at their full resolution.
 // Words on [9:2] MSB first, IOB flops; AVID_CLK is the inverted sys_clk (top.v), so the DAC takes each word in the middle of its clock.
 //
-// The raster is the VIC's: the pixel stream (pix, px = raster_x, py = raster_line, one dot per 4 clocks). The sync is the one
-// vicii-kawari's comp_sync.v gives its luma (Randy Rossi, GPL-3.0: cores/icepi/vicii-kawari/hdl/comp_sync.v, equalization.v,
-// serration.v): hsync dots 10 to 48 (6569) / 49 (6567R8), and from the line after the last visible one three lines of equalising
-// pulses, three of broad (serration) pulses, three of equalising pulses. While the machine is halted (or the VIC's clock stands for
-// a DMA cycle) the raster runs on by itself from where the VIC stood, so the TV keeps its sync; the VIC's picture is black while
+// The raster is the VIC's: the pixel stream (pix, px = raster_x, py = raster_line, one dot per 4 clocks), on one of three layouts:
+// 63 x 312 (6569: PAL, NTSC-50), 65 x 263 (6567R8: NTSC, PAL-60) or, with a 65-cycle System Mode and Kawari running the 6567R56A (r56,
+// K1.8), 64 x 262. The sync is the one vicii-kawari's comp_sync.v gives its luma (Randy Rossi, GPL-3.0:
+// cores/icepi/vicii-kawari/hdl/comp_sync.v, equalization.v, serration.v, per chip): hsync dots 10 to 48 (6569, 6567R56A) / 49 (6567R8),
+// and from the line after the last visible one three lines of equalising pulses, three of broad (serration) pulses, three of
+// equalising pulses, their second half-line pulses from dot 262 / 270 / 266. While the machine is halted (or the VIC's clock stands
+// for a DMA cycle) the raster runs on by itself from where the VIC stood, so the TV keeps its sync; the VIC's picture is black while
 // halted, as on HDMI.
 //
 // Interlace while halted (U23, T259 D11: the menu's 576 / 480 lines in two fields): from the first frame start the raster
-// reaches on its own while the machine is halted, frames alternate between field X (the sync block as above; on the 6569
-// raster the frame has one more line, the blank line 300 twice) and field Y (the sync block half a line away: from the middle
-// of line 301 on the 6569 raster, from the middle of line 13 on the 6567R8, which then skips line 23). Every field is 312.5 /
-// 262.5 lines from vertical sync to vertical sync, and Y's lines lie half a field line above X's: Y shows the layer's even
+// reaches on its own while the machine is halted, frames alternate between field X (the sync block as above; on the even rasters,
+// 6569 and 6567R56A, the frame has one more line, the blank line 300 / 13 twice) and field Y (the sync block half a line away: from
+// the middle of line 301 / 14 on the even rasters, from the middle of line 13 on the 6567R8, which then skips line 23). Every field
+// is 312.5 / 262.5 lines from vertical sync to vertical sync, and Y's lines lie half a field line above X's: Y shows the layer's even
 // lines, X its odd ones (il_o, fo_o: the frame's, for pix_layer, which takes them at line tl 0). The first VIC dot that moves, or
 // the end of the halt, ends it at once (progressive again; the TV locks anew). The PAL V switch keeps alternating over the
 // repeated and the skipped line.
@@ -37,7 +39,10 @@
 // Kawari step = 175 / 55 codes: Kawari's default table, black 8 to white 63, spans blank to white when B = 8); chroma = s(P') M(A) /
 // 256, s = 127 sin of the colour subcarrier (an NCO in sys_clk: 4.43361875 MHz PAL, 3.579545 MHz NTSC encoding, for each System Mode's
 // clock) advanced by P' = P, on PAL's odd lines 255 - P (comp_sync.v); M(A) = 0.3616 (40 + 15 (A - 1)): Kawari's sine amplitudes
-// (util/Sine.java) scaled so that A = 12 gives this output's burst of before (0.3 V p-p). The burst: M(burst amplitude) at Kawari's
+// (util/Sine.java) scaled so that A = 12 gives this output's burst of before (0.3 V p-p). NTSC encoding: System Mode NTSC or NTSC-50,
+// or PAL with Kawari's NTSC-50 flag (DISPLAY_FLAGS2 b0, K1.8; Kawari: a PAL chip with NTSC colour, comp_sync.v colsel). Kawari's white
+// line (DISPLAY_FLAGS b7, K1.8): the first visible dot (90) of every visible line at Kawari's luma 0x3B, no chroma (comp_sync.v
+// WHITE_BURST). The burst: M(burst amplitude) at Kawari's
 // phases 96 / 160 (PAL, 135 / 225 degrees by line) or 128 (NTSC, 180), from dot hsync_end + 4, 18 dots (PAL, 10 cycles) or 20 dots
 // (NTSC, 9 cycles), not on the nine vertical sync lines. Chroma is centred on 128. Black while halted: luma 75 (PAL) / 88 (NTSC), no
 // chroma (as before D16). The pixel layer has no Kawari colours: its RGB goes the BT.601 way (stages 8-13: Y = (77 R + 150 G + 29 B)
@@ -54,9 +59,12 @@ module av_out (
     input  wire        blank,           // the machine is halted (any clock)
     input  wire [22:0] pal_w,           // Kawari's colour register writes (kw_pal.v), clk
     input  wire [27:0] luma,            // Kawari's composite registers: {B 6, burst 4, L 6, P 8, A 4} of pix one clock later (clk)
+    input  wire        r56,             // K1.8: Kawari runs the 6567R56A (clk, quasi-static)
+    input  wire [8:0]  kflags,          // K1.8: Kawari's display flags (vicii_kawari.v kw_flags; clk, quasi-static): b6 white line, b7 NTSC-50
     output wire [11:0] hc,              // the raster for the pixel layer: the clock of the line (dot x 4 + the dot's clock),
     output reg  [8:0]  tl = 9'd0,       //   the line from the end of the vertical sync (0 = the first after it),
-    output wire        v60_o,           //   the 6567R8 raster
+    output wire        v60_o,           //   a 65-cycle System Mode (the 6567R8 raster, or with r56_o the 6567R56A's)
+    output wire        r56_o,           //   the 6567R56A raster (64 x 262)
     output reg         il_o = 1'b0,     //   interlaced (halted); as of line tl 0, for the field that starts there
     output reg         fo_o = 1'b0,     //   that field shows the layer's odd lines (field X)
     input  wire [15:0] ly_fg,           // the layer's pixel (RGB565), four clocks after hc
@@ -76,20 +84,23 @@ module av_out (
     end
     wire rgb_mode = rgb_s[1];
 
-    // ---- the raster: 65 x 263 (6567R8 timing: NTSC, PAL-60) or 63 x 312 (6569 timing: PAL, NTSC-50)
+    // ---- the raster: 65 x 263 (6567R8 timing: NTSC, PAL-60), 64 x 262 (6567R56A, K1.8: the same System Modes with Kawari's chip) or
+    //      63 x 312 (6569 timing: PAL, NTSC-50); comp_sync.v's, equalization.v's and serration.v's constants per chip
     wire       v60  = vmode == 2'd1 || vmode == 2'd2;
-    wire       ntsc = vmode == 2'd1 || vmode == 2'd3;     // colour encoding
-    wire [9:0] W    = v60 ? 10'd520 : 10'd504;
-    wire [8:0] L    = v60 ? 9'd263  : 9'd312;
-    wire [9:0] HSE  = v60 ? 10'd49  : 10'd48;              // hsync end (start 10)
-    wire [9:0] HVE  = v60 ? 10'd510 : 10'd494;             // visible end (start 90)
+    wire       r56a = v60 && r56;                         // 64 x 262
+    wire       odd  = v60 && !r56;                        // 263 lines (the 6567R8): the interlace skips a line instead of repeating one
+    wire       ntsc = vmode == 2'd1 || vmode == 2'd3 || (vmode == 2'd0 && kflags[7]);     // colour encoding
+    wire [9:0] W    = r56a ? 10'd512 : v60 ? 10'd520 : 10'd504;
+    wire [8:0] L    = r56a ? 9'd262  : v60 ? 9'd263  : 9'd312;
+    wire [9:0] HSE  = odd  ? 10'd49  : 10'd48;                         // hsync end (start 10)
+    wire [9:0] HVE  = r56a ? 10'd502 : v60 ? 10'd510 : 10'd494;        // visible end (start 90)
     wire [8:0] VVE  = v60 ? 9'd13   : 9'd300;              // last visible line, then the blank lines up to VVS
     wire [8:0] VVS  = v60 ? 9'd23   : 9'd310;
     wire [8:0] VBS  = v60 ? 9'd14   : 9'd301;              // first of the nine vertical sync lines
-    wire [9:0] EQ0  = v60 ? 10'd270 : 10'd262;             // second equalising pulse, broad pulse starts
-    wire [9:0] EQ1  = v60 ? 10'd291 : 10'd282;
-    wire [9:0] SE0  = v60 ? 10'd234 : 10'd227;
-    wire [9:0] SE1  = v60 ? 10'd494 : 10'd479;
+    wire [9:0] EQ0  = r56a ? 10'd266 : v60 ? 10'd270 : 10'd262;        // second equalising pulse, broad pulse starts
+    wire [9:0] EQ1  = r56a ? 10'd286 : v60 ? 10'd291 : 10'd282;
+    wire [9:0] SE0  = r56a ? 10'd230 : v60 ? 10'd234 : 10'd227;
+    wire [9:0] SE1  = r56a ? 10'd486 : v60 ? 10'd494 : 10'd479;
 
     // own counters: they follow the VIC whenever its raster x moves, and run on by themselves when it stands.
     // il: interlaced (from a frame start reached on its own while halted); fy: this frame is field Y; rep: line 300 was
@@ -98,8 +109,8 @@ module av_out (
     reg  [8:0] ay = 9'd0;
     reg  [1:0] dc = 2'd0;
     reg        il = 1'b0, fy = 1'b0, rep = 1'b0, pflip = 1'b0;
-    wire       rep_now  = il && !fy && !v60 && ay == VVE && !rep;     // field X, 6569 raster: line 300 once more
-    wire       skip_now = il && fy && v60 && ay == VVS - 9'd1;         // field Y, 6567R8 raster: past line 23
+    wire       rep_now  = il && !fy && !odd && ay == VVE && !rep;     // field X, the even rasters: line 300 / 13 once more
+    wire       skip_now = il && fy && odd && ay == VVS - 9'd1;         // field Y, 6567R8 raster: past line 23
     always @(posedge clk) begin
         px_d <= px;
         if (px != px_d) begin
@@ -130,13 +141,14 @@ module av_out (
     end
     assign hc    = {ax, dc};
     assign v60_o = v60;
+    assign r56_o = r56a;
 
     // ---- stage 1: sync, picture, burst flags; the colour index. The sync block by half lines (h: the line's second half,
     //      from the second pulse on): kk counts half lines from line VBS - 1; the block is the 18 half lines from kk = 2
-    //      (field Y: 3 on the 6569 raster, 1 on the 6567R8), equalising, broad, equalising, six each
+    //      (field Y: 3 on the even rasters, 1 on the 6567R8), equalising, broad, equalising, six each
     wire       h     = ax >= EQ0;
     wire [9:0] kk    = {ay - VBS + 9'd1, h};
-    wire [9:0] kb    = (il && fy) ? (v60 ? 10'd1 : 10'd3) : 10'd2;
+    wire [9:0] kb    = (il && fy) ? (odd ? 10'd1 : 10'd3) : 10'd2;
     wire [9:0] kq    = kk - kb;
     wire       in_vs = kq < 10'd18;
     wire       eqh   = kq < 10'd6 || kq >= 10'd12;
@@ -145,11 +157,12 @@ module av_out (
     wire       hs    = !h && ax >= 10'd10 && ax < HSE;
     wire [9:0] BS    = HSE + 10'd4;
     wire [9:0] BE    = BS + (ntsc ? 10'd20 : 10'd18);
-    reg        cs1 = 1'b0, act1 = 1'b0, bst1 = 1'b0, par1 = 1'b0, blk1 = 1'b0;
+    reg        cs1 = 1'b0, act1 = 1'b0, bst1 = 1'b0, par1 = 1'b0, blk1 = 1'b0, wl1 = 1'b0;
     reg  [3:0] col1 = 4'd0;
     always @(posedge clk) begin
         cs1  <= in_vs ? (eqh ? eq : se) : hs;
         act1 <= ax >= 10'd90 && ax < HVE && !(ay >= VVE && ay <= VVS);
+        wl1  <= kflags[6] && ax == 10'd90;                // Kawari's white line: the first visible dot (with act1)
         bst1 <= !in_vs && ax >= BS && ax < BE;
         par1 <= ay[0] ^ pflip;
         blk1 <= blank_s[1];
@@ -158,7 +171,9 @@ module av_out (
 
     // the flags along the pipeline (index = the stage whose data they go with)
     reg [15:2] cs_p = 14'd0, act_p = 14'd0, bst_p = 14'd0, par_p = 14'd0;
+    reg [10:2] wl_p = 9'd0;
     always @(posedge clk) begin
+        wl_p  <= {wl_p[9:2], wl1};
         cs_p  <= {cs_p[14:2],  cs1};
         act_p <= {act_p[14:2], act1};
         bst_p <= {bst_p[14:2], bst1};
@@ -250,7 +265,8 @@ module av_out (
 
     // ---- the subcarrier: a 32-bit NCO per System Mode clock (mode_ctl.v's four), sin / cos from one ROM
     reg  [31:0] ph = 32'd0;
-    wire [31:0] inc = vmode == 2'd0 ? 32'h24000D49 :      // PAL      4.43361875 MHz of 31.527778 MHz
+    wire [31:0] inc = vmode == 2'd0 ? (ntsc ? 32'h1D10B615 :    // PAL + Kawari's NTSC-50 flag: 3.579545 MHz of 31.527778 MHz
+                                              32'h24000D49) :   // PAL      4.43361875 MHz of 31.527778 MHz
                       vmode == 2'd1 ? 32'h1C005886 :      // NTSC     3.579545 MHz of 32.725694 MHz
                       vmode == 2'd2 ? 32'h22A4021D :      // PAL-60   4.43361875 MHz of 32.765152 MHz
                                       32'h1D0345E9;       // NTSC-50  3.579545 MHz of 31.584821 MHz
@@ -320,9 +336,9 @@ module av_out (
         for (j = 3; j <= 10; j = j + 1) kw_q[j] <= kw_q[j - 1];
     end
     wire        k_blk = kw_q[10][18];
-    wire [5:0]  k_l   = kw_q[10][17:12];
-    wire [7:0]  k_p   = kw_q[10][11:4];
-    wire [3:0]  k_a   = kw_q[10][3:0];
+    wire [5:0]  k_l   = wl_p[10] ? 6'h3B : kw_q[10][17:12];       // the white line: comp_sync.v's WHITE_BURST, phase 0, amplitude 0
+    wire [7:0]  k_p   = wl_p[10] ? 8'd0  : kw_q[10][11:4];
+    wire [3:0]  k_a   = wl_p[10] ? 4'd0  : kw_q[10][3:0];
     wire [5:0]  k_bl  = luma[27:22];    // quasi-static registers
     wire [3:0]  k_ba  = luma[21:18];
     function [6:0] mamp(input [3:0] a);  // round(0.36157 (40 + 15 (a - 1))), 0 for a = 0

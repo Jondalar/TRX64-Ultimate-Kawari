@@ -1,0 +1,257 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: trx64uk <dkl@trx64.org>
+Date: Tue, 1 Dec 2026 12:00:00 +0100
+Subject: [PATCH 28/28] trx64uk 10: CAP_LO in the utility's bit order, the
+ host's display flags, lumacode on the host's encoder
+
+K1.8 (all of Kawari's scope, K1 D23):
+
+- registers_ram.vi: CAP_LO in the bit order of common.vh's CAP_*_BIT
+  defines, the masks Kawari's utility tests (disks/util/include/kawari.h:
+  CAP_RGB_BIT 1, CAP_DVI_BIT 2, CAP_COMP_BIT 4, ...); upstream's list put
+  RGB at bit 7 and HIRES at bit 0, so the utility read HIRES as RGB and
+  PERSIST as DVI and never saw the composite bit.
+- common.vh: HAS_CONFIG_LUMA_CAP also with CONFIGURABLE_LUMAS (the define
+  builds set; upstream tests CONFIGURABLE_LUMA) and the composite registers;
+  HAS_RGB_CAP / HAS_DVI_CAP also with HOST_RGB / HOST_DVI (the host shows
+  Kawari's picture on its analogue RGB and on HDMI).
+- registers (HOST_FLAGS): host_flags, the display flags as registers for
+  the host (DISPLAY_FLAGS b5:0 and b7, DISPLAY_FLAGS2 b0 and b2): written,
+  read back, persisted and restored by the chip pass as upstream's own
+  (whose registers exist only with NEED_RGB / GEN_LUMA_CHROMA: without them
+  a persisted DISPLAY_FLAGS stored 0 for every bit). The persisted byte
+  keeps the bits where they were written (upstream's swaps b4 and b5).
+- registers_common.vi: with HOST_FLAGS and LUMACODE, lumacode and
+  lumacode_ff for the luma lookup's symbols without GEN_LUMA_CHROMA.
+- vicii.v: flags_o, the host's flags out.
+---
+diff --git a/hdl/common.vh b/hdl/common.vh
+--- a/hdl/common.vh
++++ b/hdl/common.vh
+@@ -476,14 +476,22 @@
+ // High byte
+ `define CAP_COPROC_BIT 0
+ 
++// trx64uk 10: HOST_RGB / HOST_DVI, the host shows Kawari's picture on an
++// analogue RGB output (its A/V port) and a digital one (HDMI), from Kawari's
++// palette and pixel stream: the capabilities are reported as with GEN_RGB /
++// WITH_DVI.
+ `ifdef GEN_RGB
+ `define HAS_RGB_CAP 1'b1
++`elsif HOST_RGB
++`define HAS_RGB_CAP 1'b1
+ `else
+ `define HAS_RGB_CAP 1'b0
+ `endif
+ 
+ `ifdef WITH_DVI
+ `define HAS_DVI_CAP 1'b1
++`elsif HOST_DVI
++`define HAS_DVI_CAP 1'b1
+ `else
+ `define HAS_DVI_CAP 1'b0
+ `endif
+@@ -521,6 +529,15 @@
+ `ifndef GEN_LUMA_CHROMA
+ `define GEN_LUMA_CHROMA 1'b1
+ `endif
++`elsif CONFIGURABLE_LUMAS
++// trx64uk 10: the luma registers are CONFIGURABLE_LUMAS (the define every
++// build sets; CONFIGURABLE_LUMA above is never set): with the composite
++// registers (LUMA_CHROMA_REGS) the luma configuration exists.
++`ifdef LUMA_CHROMA_REGS
++`define HAS_CONFIG_LUMA_CAP 1'b1
++`else
++`define HAS_CONFIG_LUMA_CAP 1'b0
++`endif
+ `else
+ `define HAS_CONFIG_LUMA_CAP 1'b0
+ `endif
+diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
+--- a/hdl/registers_common.vi
++++ b/hdl/registers_common.vi
+@@ -213,6 +213,12 @@ module registers
+            input [7:0] hw_a,
+            input [7:0] hw_d,
+            output reg hw_ack = 1'b0,
++`ifdef HOST_FLAGS
++           // trx64uk 10: the display flags for the host's outputs (DISPLAY_FLAGS
++           // b5:0 at 5:0, b7 white line at 6; DISPLAY_FLAGS2 b0 NTSC-50 at 7,
++           // b2 lumacode at 8); written, read and persisted as upstream's own
++           output reg [8:0] host_flags = 9'h040,
++`endif
+ `ifdef LUMA_CHROMA_REGS
+ `ifdef CONFIGURABLE_LUMAS
+            output reg [5:0] blanking_level,
+@@ -675,6 +681,18 @@ COLOR_REGS color_regs(clk_dot4x,
+ `endif
+ `endif
+ 
++`ifdef HOST_FLAGS
++`ifdef LUMACODE
++`ifndef GEN_LUMA_CHROMA
++// trx64uk 10: lumacode with the host's encoder (HOST_LUMA_CHROMA): the luma
++// lookup below takes the two symbols, as with GEN_LUMA_CHROMA's lumacode_ff
++wire lumacode = host_flags[8];
++reg [1:0] lumacode_ff = 2'd3; // important for alignment
++always @(posedge clk_dot4x) lumacode_ff <= lumacode_ff + 2'd1;
++`endif
++`endif
++`endif
++
+ // Lumacode : pixel_color3 is an index from 0-15
+ //            4 valid luma values are placed in luma registers 0-3
+ //            low phase of pixel : luma_value = luma_reg[pixel_color3[1:0]]
+diff --git a/hdl/registers_eeprom.vi b/hdl/registers_eeprom.vi
+--- a/hdl/registers_eeprom.vi
++++ b/hdl/registers_eeprom.vi
+@@ -358,6 +358,9 @@ end
+                                         last_hpolarity <= data[`HPOLARITY_BIT];
+                                         last_vpolarity <= data[`VPOLARITY_BIT];
+ `endif // NEED_RGB
++`ifdef HOST_FLAGS
++                                        host_flags[6:0] <= {data[`WHITE_LINE_BIT], data[5:0]};
++`endif
+ 
+                                       end
+                                       else if (addr_lo == `EXT_REG_DISPLAY_FLAGS2) begin
+@@ -367,6 +370,9 @@ end
+ `endif
+                                         ntsc_50 <= data[`NTSC_50_BIT];
+                                         //pal_60 <= data[`PAL_60_BIT];
++`endif
++`ifdef HOST_FLAGS
++                                        host_flags[8:7] <= {data[`LUMACODE_BIT], data[`NTSC_50_BIT]};
+ `endif
+                                       end
+                                     end else begin
+diff --git a/hdl/registers_ram.vi b/hdl/registers_ram.vi
+--- a/hdl/registers_ram.vi
++++ b/hdl/registers_ram.vi
+@@ -109,6 +109,9 @@ task read_ram(
+                         dbo <= {6'b0, eeprom_bank};
+ `endif
+                     `EXT_REG_DISPLAY_FLAGS:
++`ifdef HOST_FLAGS
++                        dbo <= {host_flags[6], ~standard_sw, host_flags[5:0]};
++`else
+                         dbo <= {
+ `ifdef GEN_LUMA_CHROMA
+                               white_line,
+@@ -125,9 +128,13 @@ task read_ram(
+                               last_raster_lines
+ `else
+                               6'b0
+-`endif                              
++`endif
+                               };
++`endif
+                     `EXT_REG_DISPLAY_FLAGS2:
++`ifdef HOST_FLAGS
++                        dbo <= {5'b0, host_flags[8], 1'b0, host_flags[7]};
++`else
+                         dbo <= {
+                               5'b0, // reserved
+ `ifdef GEN_LUMA_CHROMA
+@@ -142,6 +149,7 @@ task read_ram(
+                               3'b0
+ `endif
+                               };
++`endif
+ `ifdef HIRES_MODES
+                     `EXT_REG_CURSOR_LO:
+                         dbo <= hires_cursor_lo;
+@@ -186,17 +194,20 @@ task read_ram(
+ `endif
+ `endif
+                     // Advertise some capability bits
++                    // trx64uk 10: bit n is CAP_*_BIT n of common.vh, the
++                    // masks the utility tests (kawari.h CAP_RGB_BIT 1 ...);
++                    // upstream's list put RGB at bit 7 and HIRES at bit 0.
+                     `EXT_REG_CAP_LO:
+                     begin
+                         dbo <= {
+-                           `HAS_RGB_CAP,
+-                           `HAS_DVI_CAP,
+-                           `HAS_COMP_CAP,
+-                           `HAS_CONFIG_RGB_CAP,
+-                           `HAS_CONFIG_LUMA_CAP,
+-                           1'b0, // unused
+-                           `HAS_PERSIST_CAP,
+-                           `HAS_HIRES_CAP
++                           `HAS_HIRES_CAP,       // 7 CAP_HIRES_BIT
++                           `HAS_PERSIST_CAP,     // 6 CAP_PERSIST_BIT
++                           1'b0,                 // 5 CAP_CONFIG_TIMING_BIT
++                           `HAS_CONFIG_LUMA_CAP, // 4 CAP_CONFIG_LUMA_BIT
++                           `HAS_CONFIG_RGB_CAP,  // 3 CAP_CONFIG_RGB_BIT
++                           `HAS_COMP_CAP,        // 2 CAP_COMP_BIT
++                           `HAS_DVI_CAP,         // 1 CAP_DVI_BIT
++                           `HAS_RGB_CAP          // 0 CAP_RGB_BIT
+                         };
+                     end
+                     `EXT_REG_CAP_HI:
+@@ -392,6 +403,13 @@ task write_ram(
+                         last_hpolarity <= data[`HPOLARITY_BIT];
+                         last_vpolarity <= data[`VPOLARITY_BIT];
+ `endif // NEED_RGB
++`ifdef HOST_FLAGS
++                        // trx64uk 10: the host's flags, persisted bit for
++                        // bit as written (bit 6, the switch, as 0)
++                        host_flags[6:0] <= {data[`WHITE_LINE_BIT], data[5:0]};
++                        persist_eeprom(do_persist, `EXT_REG_DISPLAY_FLAGS,
++                                       {data[`WHITE_LINE_BIT], 1'b0, data[5:0]});
++`else
+                         persist_eeprom(do_persist, `EXT_REG_DISPLAY_FLAGS,
+                                        {
+ `ifdef GEN_LUMA_CHROMA
+@@ -411,9 +429,13 @@ task write_ram(
+                                         6'b0
+ `endif
+                                        });
++`endif
+                     end
+                     `EXT_REG_DISPLAY_FLAGS2:
+                     begin
++`ifdef HOST_FLAGS
++                        host_flags[8:7] <= {data[`LUMACODE_BIT], data[`NTSC_50_BIT]};
++`endif
+ `ifdef GEN_LUMA_CHROMA
+ `ifdef LUMACODE
+                         lumacode <= data[`LUMACODE_BIT];
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -145,6 +145,8 @@ module vicii
+            // trx64uk (HOST_LUMA_CHROMA): {black level, burst amplitude, luma,
+            // phase, amplitude of pixel_color3 one clock later}, else 0
+            output [27:0] luma_o,
++           // trx64uk 10 (HOST_FLAGS): the display flags (registers host_flags), else 0
++           output [8:0] flags_o,
+            // trx64uk: $D000-$D02F as a read returns them, without side effects
+            // (c64_turbo.v vic_regs)
+            output [383:0] sb_regs
+@@ -984,6 +986,12 @@ assign luma_o = {blanking_level, burst_amplitude, luma_b};
+ `else
+ assign luma_o = 28'd0;
+ `endif
++`ifdef HOST_FLAGS
++wire [8:0] host_flags;
++assign flags_o = host_flags;
++`else
++assign flags_o = 9'd0;
++`endif
+ 
+ registers vic_registers(
+               .rst(rst),
+@@ -1128,6 +1136,9 @@ registers vic_registers(
+               .hw_a(hw_a),
+               .hw_d(hw_d),
+               .hw_ack(hw_ack),
++`ifdef HOST_FLAGS
++              .host_flags(host_flags),
++`endif
+ `ifdef LUMA_CHROMA_REGS
+ `ifdef CONFIGURABLE_LUMAS
+               .blanking_level(blanking_level),
+-- 
+2.56.0

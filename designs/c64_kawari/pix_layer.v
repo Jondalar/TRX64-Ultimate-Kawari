@@ -40,7 +40,9 @@
 // the same 240 rows but all of one VIC frame, so that it is complete at line
 // 262 and a stop on line 0 (the scrub's) does not lose it: lines 0-7 of the
 // frame (written first) are rows 232-239 (words 2,900-2,999), lines 31-262
-// rows 0-231 (words 0-2,899); 3,000 words = 48,000 bytes. The mode is taken
+// rows 0-231 (words 0-2,899); 3,000 words = 48,000 bytes. The 6567R56A's 64 x
+// 262 (r56, K1.8): the window runs from line 30 through 261 into 0-7, so the
+// rows and words are the same with lines 30-261 for 31-262. The mode is taken
 // when the capture starts and kept for the frame.
 // The pixels shift into a 128-bit register; the finished word goes into ONE
 // hand-off word to ui_clk (toggle + ack), which the DDR2 side must have taken
@@ -78,7 +80,8 @@
 // flip was done.
 //
 // The A/V port (U23, av_out.v): the same layer on the analogue picture, on av_out's raster in vclk (tv_hc: the clock of
-// the line, dot x 4 + the dot's clock; tv_tl: the line, 0 = the first after the vertical sync; tv_v60: the 6567R8 raster).
+// the line, dot x 4 + the dot's clock; tv_tl: the line, 0 = the first after the vertical sync; tv_v60: a 65-cycle raster, the 6567R8's
+// or with tv_r56 the 6567R56A's, whose visible dots 90-501 centre the layer 16 clocks further left).
 // PX_CTRL's enable and format, PX_SIZE, PX_STRIDE, PX_GALPHA, PX_KEY, PX_FRONT and PX_BACK hold for it as for HDMI; the
 // scale and PX_POS are HDMI's. The layer is halved (Alex 2026-11-26: the 576p / 480p canvas shown at half; T265 D10 "A":
 // two lines averaged): L = H / 2 lines (at most 288 on the 6569 raster, 240 on the 6567R8), centred on line 157 / 132;
@@ -123,9 +126,11 @@ module pix_layer #(
     input  wire [9:0]   px,
     input  wire [8:0]   py,
     input  wire         v60,            // 65 x 263 VIC (any clock; as vic_scaler's)
+    input  wire         r56,            // with v60: the 6567R56A's 64 x 262 (any clock, K1.8)
     input  wire [11:0]  tv_hc,          // U23: av_out's raster (vclk)
     input  wire [8:0]   tv_tl,
     input  wire         tv_v60,
+    input  wire         tv_r56,         // K1.8: av_out's raster is the 6567R56A's (vclk)
 input  wire         tv_il,          // av_out: interlaced field (taken at tv_tl 0)
 input  wire         tv_fo,          //   the field shows the odd layer lines
     output reg  [15:0]  tv_fg = 16'd0,
@@ -583,14 +588,15 @@ input  wire         tv_fo,          //   the field shows the odd layer lines
     reg [11:0] widx = 12'd0;
     reg        sd_tgl = 1'b0, sd_slot = 1'b0, sd_60 = 1'b0;
     assign st_done_tgl = sd_tgl; assign st_done_slot = sd_slot; assign st_done_60 = sd_60;
-    (* ASYNC_REG = "TRUE" *) reg [1:0] v60_vs = 2'b00;
-    reg        m60 = 1'b0;                  // the mode of the frame being captured
+    (* ASYNC_REG = "TRUE" *) reg [1:0] v60_vs = 2'b00, r56_vs = 2'b00;
+    reg        m60 = 1'b0, m56 = 1'b0;      // the mode of the frame being captured
     wire       v60_v = v60_vs[1];
     wire       f60   = cap ? m60 : v60_v;
+    wire       f56   = cap ? m56 : r56_vs[1];
     wire       st_free = st_tgl == v_ack[1];
     wire       emit = px != px_d;       // the pixel at px_d is final
     wire       in_x = px_d >= X0S && px_d < X0S + 10'd400;
-    wire       in_y = f60 ? (py_d < 9'd8 || py_d >= 9'd31)
+    wire       in_y = f60 ? (py_d < 9'd8 || py_d >= (f56 ? 9'd30 : 9'd31))
                             : (py_d >= Y0S && py_d < Y0S + 9'd270);
     wire       start = px_d == X0S && py_d == (v60_v ? 9'd0 : Y0S);
     wire       cap_n = start ? sv_en : cap;
@@ -602,6 +608,7 @@ input  wire         tv_fo,          //   the field shows the odd layer lines
         if (v_cfg[2] != v_cfg[1]) begin sv_en <= r_still_en; sv_base <= r_still_base; end
         pix_d <= pix; px_d <= px; py_d <= py;
         v60_vs <= {v60_vs[0], v60};
+        r56_vs <= {r56_vs[0], v60 && r56};
 
         if (emit && in_x && (in_y || start)) begin
             if (start) begin
@@ -609,6 +616,7 @@ input  wire         tv_fo,          //   the field shows the odd layer lines
                 base <= sv_base + {15'd0, ~last_slot, 16'd0};
                 widx <= v60_v ? 12'd2900 : 12'd0; k <= 5'd0;
                 m60  <= v60_v;
+                m56  <= r56_vs[1];
             end
             if (cap_n) begin
                 k <= kk + 5'd1;
@@ -649,7 +657,7 @@ input  wire         tv_fo,          //   the field shows the odd layer lines
     // TCEN; 2 clocks a source pixel (at most THMAX clocks in all), centred on clock TXC
     wire [8:0]  TMAX = tv_v60 ? 9'd240 : 9'd288;
     wire [8:0]  TCEN = tv_v60 ? 9'd132 : 9'd157;
-    wire [11:0] TXC  = tv_v60 ? 12'd1200 : 12'd1168;
+    wire [11:0] TXC  = tv_r56 ? 12'd1184 : tv_v60 ? 12'd1200 : 12'd1168;
     localparam [11:0] THMAX = 12'd1440;
     wire [9:0]  w_c  = (t_w > 16'd960) ? 10'd960 : t_w[9:0];
     wire [10:0] h_c  = (t_h > 16'd1080) ? 11'd1080 : t_h[10:0];

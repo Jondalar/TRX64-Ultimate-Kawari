@@ -3,22 +3,24 @@
 // addresses 0x4Fxx; overlay.v decodes nothing there). Ported from TRX64U-MultiCore's host/mode_req.v (T164 WP7 there); this design is a
 // C64-type core (c64_type = 1, a constant here) and adds the scale (U16 D3).
 //   write 0x4F00  request = family * 6 + hdmi (hdmi_modes.vh). A value with bits 7:4 set or above 11 is refused; otherwise its family
-//                 part is replaced by fam_v60 (mode_ctl cdce_v60, the System Mode) and the row so named must be locked (hm_locked: the
-//                 seven rows of U16 D2), else it is refused. Refused: nothing changes, the CDCE is not touched.
+//                 part is replaced by the raster's family (fam_v60: mode_ctl cdce_v60, the System Mode; with it fam_r56, Kawari runs the
+//                 6567R56A: family 2, rows 12-15, K1.8) and the row so named must be locked (hm_locked: the eleven rows of U16 D2 and
+//                 K1.8), else it is refused. Refused: nothing changes, the CDCE is not touched.
 //   write 0x4F01  scale: 0 Integer, 1 Fit, 2 Fill (U16 D3). Any other value is refused and nothing changes (it touches neither the
 //                 counters nor the refused bit, which belong to 0x4F00). Taken into clk_pix and handed to the picture (scale_pix) at
 //                 the next frame start (fstart): no restart of the synthesizer, the transmitters or mmcm_pix. Power-up 1 (Fit).
 //   read  0x4F04  magic 0x48
 //         0x4F05  version 1
 //         0x4F06  {last request refused, 0, 0, c64_type = 1, row in use is locked, running, pix_locked, gt_ready}
-//         0x4F07  the mode hdmi_timing runs (mode_q), 0..11
+//         0x4F07  the mode hdmi_timing runs (mode_q), 0..15
 //         0x4F08  requests written to 0x4F00 (clk_sys count)
 //         0x4F09  requests processed (clk50 count, crossed as 8 bits, so one read may be torn; equal to 0x4F08 = the refused bit is current)
 //         0x4F0A  the scale in use (scale_pix), 0..2
-// A System Mode switch (fam_v60) moves the row to the other family; where the request's row does not exist there (800 x 600, hdmi 3,
-// has no 50 Hz row) the family's first row, 576p, is taken, as the application maps it (U16 D5), so the synthesizer and the timing
-// never get a row that is not in the table (MultiCore's mode_req.v has only the two 1080p rows locked and needs no such fallback).
-// An accepted request (and any change of the effective row, e.g. the family bit of a System Mode switch) holds vm_rst for 8 clk50
+// A System Mode switch (fam_v60) or a chip change of Kawari's into or out of the 6567R56A (fam_r56) moves the row to the other family;
+// where the request's row does not exist there (800 x 600, hdmi 3, has no 50 Hz row) the family's first row, 576p, is taken, as the
+// application maps it (U16 D5), so the synthesizer and the timing never get a row that is not in the table (MultiCore's mode_req.v has
+// only the two 1080p rows locked and needs no such fallback).
+// An accepted request (and any change of the effective row, e.g. the family of a System Mode switch) holds vm_rst for 8 clk50
 // clocks: cdce_mode starts its two writes again, the transmitters follow (top.v gt_rst), the pixel clock moves, mmcm_pix relocks and
 // hdmi_timing takes mode_pix while its reset is high. The connections to the overlay window are the write decode here and the read mux
 // (rhit / rdata over overlay.v's rdata, one clk_sys after addr like overlay.v).
@@ -31,6 +33,7 @@ module mode_req (
     output reg         rhit = 1'b0,        // rdata is this module's (addr one clock before was 0x4F04..0x4F0A)
     input  wire        clk50,
     input  wire        fam_v60,            // clk50: the System Mode's family (mode_ctl cdce_v60)
+    input  wire        fam_r56,            // clk50: Kawari runs the 6567R56A (64 x 262; family 2 with fam_v60)
     output reg  [3:0]  vm_mode = 4'd2,     // clk50: the row the synthesizer is written for (to cdce_mode)
     output wire        vm_rst,             // clk50: restart cdce_mode
     input  wire        clk_pix,
@@ -61,14 +64,15 @@ module mode_req (
     reg  [7:0] ack_cnt = 8'd0;
     reg        refused = 1'b0;
     assign vm_rst = hold != 4'd0;
-    wire [3:0] fam_off = fam_v60 ? 4'd6 : 4'd0;
-    wire [3:0] c_row   = ((req_val[3:0] >= 4'd6) ? req_val[3:0] - 4'd6 : req_val[3:0]) + fam_off;
+    // the row of hdmi index h (0..5) in the raster's family: 5 bits, family 2's h 4 and 5 (no row) would wrap past 15
+    wire [3:0] fam_off = fam_v60 ? (fam_r56 ? 4'd12 : 4'd6) : 4'd0;
+    wire [4:0] c_row   = {1'b0, (req_val[3:0] >= 4'd6) ? req_val[3:0] - 4'd6 : req_val[3:0]} + {1'b0, fam_off};
     wire       in_rng  = req_val[7:4] == 4'd0 && req_val[3:0] < 4'd12;
-    wire       ok      = in_rng && hm_locked(c_row);
+    wire       ok      = in_rng && !c_row[4] && hm_locked(c_row[3:0]);
     wire       take    = tgl_s[2] != tgl_s[1];
     wire [3:0] req_n   = (take && ok) ? req_val[3:0] : req_m;
-    wire [3:0] eff_c   = ((req_n >= 4'd6) ? req_n - 4'd6 : req_n) + fam_off;
-    wire [3:0] eff_n   = hm_locked(eff_c) ? eff_c : fam_off;
+    wire [4:0] eff_c   = {1'b0, (req_n >= 4'd6) ? req_n - 4'd6 : req_n} + {1'b0, fam_off};
+    wire [3:0] eff_n   = (!eff_c[4] && hm_locked(eff_c[3:0])) ? eff_c[3:0] : fam_off;
     always @(posedge clk50) begin
         tgl_s <= {tgl_s[1:0], req_tgl};
         if (hold != 4'd0) hold <= hold - 4'd1;

@@ -9,7 +9,7 @@
 // 4K x 4); an address holds its last written value. The 800 columns are the window's 400 dots twice from hx 193 = 2 X0 + 1: the read
 // takes the pairs (2 x + 1, 2 x + 2), which in a legacy mode (the colour changes once a dot, on Kawari's dot_rising[3], a clock before
 // raster x moves on) both hold the colour raster x kept last: the legacy picture is the one-pixel-a-dot picture of before. The row is the
-// raster line counted from the window's first line (line - Y0, modulo the frame's 312 / 263 lines) modulo 56, so the ring's slot
+// raster line counted from the window's first line (line - Y0, modulo the frame's 312 / 263 / 262 lines) modulo 56, so the ring's slot
 // sequence breaks only between the frame's last row and the window's first line, outside the window; 56 rows leave at least 6.28 lines
 // of margin in every row and scale (tools/hdmi_modes.py RING; 52 would not). The read takes the window row, vln, modulo 56.
 //
@@ -18,14 +18,16 @@
 // counters leave four pixels (four ce) after they came in.
 //
 // The window: 400 x 270 VIC pixels from raster (X0, Y0) at 50 Hz; 400 x 240 from (X0, Y0_60) at 60 Hz (T40, 65 x 263: the window runs
-// from line 31 through 262 into 0-7 of the next frame). X0, Y0 and Y0_60 are the ones
-// tools/hdmi_modes.py computes the geometry and the align lines with. hm_geom(mode, scale) (hdmi_modes.vh) gives the steps, hn / hd VIC
-// pixels per output pixel and vn / vd VIC lines per output line (each <= 1), and the window's first output pixel / line (xw0, yw0)
-// relative to the active origin. One accumulator per axis: the horizontal one is held at 0 for every pixel left of the window (and in
-// the blanking), the vertical one for every line above it; inside, each output pixel (line) adds hn (vn) and moves on one VIC pixel
-// (line) whenever the sum reaches hd (vd), so output pixel x is at VIC pixel hpx + hacc / hd = (x - xw0) hn / hd and shows the half
-// pixel floor(2 (x - xw0) hn / hd) = 2 hpx + (2 hacc >= hd) of the window's 800. Each saturates at the window's end (400 pixels,
-// 270 / 240 lines): the window ends there. The family (50 / 60 Hz) is the mode's (mode >= 6).
+// from line 31 through 262 into 0-7 of the next frame) and from (X0, Y0_56) on the 6567R56A's raster (K1.8, 64 x 262: line 30 through
+// 261 into 0-7). X0, Y0, Y0_60 and Y0_56 are the ones tools/hdmi_modes.py computes the geometry and the align lines with.
+// hm_geom(mode, scale) (hdmi_modes.vh) gives the steps, hn / hd VIC pixels per output pixel and vn / vd VIC lines per output line (each
+// <= 1), the window's first output pixel / line (xw0, yw0) relative to the active origin, and hx0, the window's VIC pixel at xw0 (K1.8:
+// 576p / 480p show one output pixel per half pixel and crop the window to the active width; 0 elsewhere). One accumulator per axis: the
+// horizontal one is held at hx0 for every pixel left of the window (and in the blanking), the vertical one at 0 for every line above
+// it; inside, each output pixel (line) adds hn (vn) and moves on one VIC pixel (line) whenever the sum reaches hd (vd), so output pixel
+// x is at VIC pixel hpx + hacc / hd = hx0 + (x - xw0) hn / hd and shows the half pixel 2 hpx + (2 hacc >= hd) of the window's 800.
+// Each saturates at the window's end (400 pixels, 270 / 240 lines): the window ends there (or at the active area's end). The family
+// is the mode's: 50 Hz below 6, 60 Hz 6-11, the 6567R56A 12-15.
 //
 // Lock: the VIC side toggles when the VIC reaches raster line hm_align(mode, scale) (one per row and scale, mode and scale synced into
 // vclk) and hands the line over with the toggle. When the toggle arrives with the line this side wants, `align` goes high and stays high
@@ -60,7 +62,7 @@ module vic_scaler #(
     input  wire [11:0] hact,
     input  wire [10:0] vact,
     input  wire [11:0] htot_m1,
-    output reg  [81:0] geom = 82'd0,    // clk: hm_geom(mode, scale), registered; also for c64_text.v
+    output reg  [87:0] geom = 88'd0,    // clk: hm_geom(mode, scale), registered; also for c64_text.v
     output reg         align = 1'b0,    // to hdmi_timing: restart the frame at the active origin (held until a ce)
     output reg  [23:0] rgb,
     output reg         de, hs, vs,
@@ -75,6 +77,7 @@ module vic_scaler #(
     localparam [9:0] X0    = 10'd96;      // tools/hdmi_modes.py X0
     localparam [8:0] Y0    = 9'd16;       // tools/hdmi_modes.py Y0[0]
     localparam [8:0] Y0_60 = 9'd31;       // tools/hdmi_modes.py Y0[1]
+    localparam [8:0] Y0_56 = 9'd30;       // tools/hdmi_modes.py Y0[2]
     (* ASYNC_REG = "TRUE" *) reg [5:0] ms_v1 = 6'd0, ms_v2 = 6'd0;     // {mode, scale} in vclk
 
     (* ASYNC_REG = "TRUE" *) reg [1:0] scan_s = 2'b00;
@@ -102,9 +105,10 @@ module vic_scaler #(
         end
     endfunction
     function [15:0] x800(input [5:0] v); x800 = {1'b0, v, 9'd0} + {2'b0, v, 8'd0} + {5'b0, v, 5'd0}; endfunction
-    wire       v60_v = ms_v2[5:2] >= 4'd6;            // the mode's family, in vclk (below)
-    wire [8:0] y0_v  = v60_v ? Y0_60 : Y0;
-    wire [8:0] wrow  = (py >= y0_v) ? py - y0_v : py + (v60_v ? 9'd263 : 9'd312) - y0_v;
+    wire       v60_v = ms_v2[5:2] >= 4'd6;            // the mode's family, in vclk (below): 60 Hz or the 6567R56A
+    wire       r56_v = ms_v2[5:2] >= 4'd12;           //   the 6567R56A (K1.8)
+    wire [8:0] y0_v  = r56_v ? Y0_56 : v60_v ? Y0_60 : Y0;
+    wire [8:0] wrow  = (py >= y0_v) ? py - y0_v : py + (r56_v ? 9'd262 : v60_v ? 9'd263 : 9'd312) - y0_v;
     reg  [10:0] wa_hx = 11'd0;
     reg  [5:0]  wa_slot = 6'd0;
     reg  [3:0]  wa_pix = 4'd0, wb_pix = 4'd0;
@@ -181,6 +185,7 @@ module vic_scaler #(
             if (ce) post <= align;
         end
     end
+    wire [5:0]  hx0 = geom[87:82];
     wire [5:0]  hn  = geom[81:76], hd = geom[75:70], vn = geom[69:64], vd = geom[63:58];
     wire [11:0] xw0 = geom[45:34];
     wire [10:0] yw0 = geom[33:23];
@@ -201,7 +206,7 @@ module vic_scaler #(
     wire        v_in = y_act && y >= yw0;
     always @(posedge clk) if (ce) begin
         if (post || !h_in) begin
-            hpx <= 9'd0; hacc <= 6'd0;
+            hpx <= {3'd0, hx0}; hacc <= 6'd0;
         end else if (hpx != 9'd400) begin
             if (hsum >= {1'b0, hd}) begin hacc <= hsum[5:0] - hd; hpx <= hpx + 9'd1; end
             else hacc <= hsum[5:0];

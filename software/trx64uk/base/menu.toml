@@ -1059,8 +1059,8 @@ default = ""
 maxlen = 60
 apply = "kawari.fx_bank"
 
-[[core_setting]]                 # K1.6: Kawari's DISPLAY_FLAGS and DISPLAY_FLAGS2 (the image's bytes 0x04, 0x06; Kawari reads them at its restart), kept for
-group = "hidden"                 # its utility's round trip; the defaults are kw_image.py's
+[[core_setting]]                 # K1.6: Kawari's DISPLAY_FLAGS and DISPLAY_FLAGS2 (the image's bytes 0x04, 0x06; Kawari reads them at its restart), set by
+group = "hidden"                 # its utility; K1.8: HDMI and the A/V port follow them (raster lines, white line, NTSC-50, lumacode); defaults kw_image.py's
 key = "Kawari Display Flags"
 range = [0, 255]
 default = 128
@@ -1075,7 +1075,7 @@ apply = "kawari.fx_flags"
 
 [[core_setting]]                 # K1.6 (D14, D17): the page Kawari. The chip model (the image's byte 0x1F); its bit 0 is the line format: a chip of the
 group = "Chip"                   # other format moves System Mode (PAL <-> PAL-60, NTSC <-> NTSC-50), and a System Mode of the other format gives the chip
-key = "Kawari Chip"              # the format's default (6569R3, 6567R8). The 6567R56A runs 64 x 262 on the host's NTSC timing (65 x 263): K1 D17, open.
+key = "Kawari Chip"              # the format's default (6569R3, 6567R8). The 6567R56A runs 64 x 262: the host follows it (K1.8, HDMI at ~61 Hz).
 label = "Chip model"
 list = "kw_chips"
 default = 1
