@@ -36,6 +36,10 @@
 // origin. A different align line (a scale change, U16 D3) drops `locked` and the frame is aligned again at the next VIC frame: the
 // window is black until then. tools/hdmi_modes.py check proves for every row and scale that a VIC line is complete at least 3 lines
 // before its first output pixel and read for the last time at least 3 lines before the ring comes round to it again.
+// The lock is checked at every VIC frame (K1 D26): one output frame lasts one VIC frame, so the align line comes back while the output
+// is on the line the lock restarted it at (yact0; one line either side is allowed for the toggle's crossing). Anywhere else the VIC's
+// timing restarted under a running output (Kawari's RELOAD: a chip, the display flags, the factory settings, Restart core): the
+// frame is aligned again at once, with that toggle (`relock`).
 //
 // While blank is set (the machine pause stops the VIC) the window is black: the ring holds only the last 56 lines. c64_core resumes
 // the VIC after whole frames, so the lock still holds afterwards.
@@ -173,6 +177,8 @@ module vic_scaler #(
     // the geometry and the align line of the mode and scale (both static while a frame runs)
     reg  [8:0] al_want = 9'd0, al_pend = 9'd0, al_have = 9'd0;
     reg        post = 1'b0;             // the ce after the one that took the align: the next pixel is the active origin
+    // K1 D26: the align line came while the output is not on (or next to) the line the lock put there: the VIC restarted
+    wire       relock = locked && !align && frame_seen && frame_line == al_have && (t_cy + 11'd1 < yact0 || t_cy > yact0 + 11'd1);
     always @(posedge clk) begin
         geom    <= hm_geom(mode, scale);
         al_want <= hm_align(mode, scale);
@@ -180,7 +186,8 @@ module vic_scaler #(
             locked <= 1'b0; align <= 1'b0; post <= 1'b0;
         end else begin
             if (locked && al_want != al_have) locked <= 1'b0;
-            if (!locked && !align && frame_seen && frame_line == al_want) begin align <= 1'b1; al_pend <= frame_line; end
+            if (relock) locked <= 1'b0;
+            if ((!locked || relock) && !align && frame_seen && frame_line == al_want) begin align <= 1'b1; al_pend <= frame_line; end
             if (align && ce) begin align <= 1'b0; locked <= 1'b1; al_have <= al_pend; end
             if (ce) post <= align;
         end

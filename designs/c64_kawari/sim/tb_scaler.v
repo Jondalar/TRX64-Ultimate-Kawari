@@ -21,13 +21,16 @@
 // lock is dropped and taken again within two VIC frames, else it holds; then NF frames are checked with S.
 // +extra (T59, K1 D15, T62 G09): then Kawari writes its colour registers (pal_w) during a vertical blanking and one frame must show
 // the new colours; then scan = 1 and one frame must show the last output line of every VIC line at 25 % (each channel >> 2).
+// +jump (K1 D26): then the VIC's timing restarts as Kawari's RELOAD restarts it, its raster from line 100 dot 200 back to (0, 0) under
+// the running output: the scaler must align again within two VIC frames, then NF frames are checked.
 // +mut=N, the negative controls (each run must FAIL): 1 the align line 10 lines early (a pixel read before the VIC wrote it), 2 the
-// align line 70 lines late (the ring overtaken), 3 the horizontal step hd one larger (wrong pixels, window size).
+// align line 70 lines late (the ring overtaken), 3 the horizontal step hd one larger (wrong pixels, window size), 4 (with +jump) the
+// lock's check held off (relock 0): the output stays on the old phase.
 `timescale 1ns/1fs
 module tb;
 `include "hdmi_modes.vh"
     localparam X0 = 96, Y0 = 16, Y0_60 = 31, Y0_56 = 30;      // vic_scaler.v, tools/hdmi_modes.py
-    integer m, sc, sc2, extra, NF, mut, hires;
+    integer m, sc, sc2, extra, NF, mut, hires, jump;
     integer fam, XMAX, YMAX, N, M, g, ha, va, htot, vtot, xa0, ya0, wln, VL, Y0F;
     real    dot4x, ft, hv, hp;
     reg vclk = 0, clk = 0;
@@ -37,6 +40,7 @@ module tb;
         if (!$value$plusargs("sc2=%d", sc2)) sc2 = -1;
         extra = $test$plusargs("extra");
         hires = $test$plusargs("hires");
+        jump = $test$plusargs("jump");
         if (!$value$plusargs("nf=%d", NF)) NF = 2;
         if (!$value$plusargs("mut=%d", mut)) mut = 0;
         fam = m >= 12 ? 2 : m >= 6 ? 1 : 0;
@@ -61,9 +65,11 @@ module tb;
 
     // VIC: one dot per 4 vclk, Kawari's timing (above)
     reg [1:0] ph = 0; reg [9:0] x = 0; reg [8:0] y = 0;
+    reg vjump = 0;                                   // +jump: the VIC restarts (Kawari's RELOAD), its raster at (0, 0)
     always @(posedge vclk) begin
         ph <= ph + 1;
-        if (ph == 3) begin
+        if (vjump) begin ph <= 0; x <= 0; y <= 0; end
+        else if (ph == 3) begin
             if (x == XMAX) begin x <= 0; y <= (y == YMAX) ? 0 : y + 1; end
             else x <= x + 1;
         end
@@ -232,6 +238,7 @@ module tb;
             al = (al + VL) % VL;
             force dut.al_v = al; force dut.al_want = al;
         end
+        if (mut == 4) force dut.relock = 1'b0;
         if (mut == 3) begin : ctl3
             reg [87:0] gm;
             gm = hm_geom(m, sc); gm[75:70] = gm[75:70] + 6'd1;
@@ -280,8 +287,21 @@ module tb;
             scan_chk = 0;
             $display("Kawari palette write (K1 D15) and scan lines (T62 G09): 1 frame each checked");
         end
-        if (fails == 0) $display("PASS scaler mode %0d scale %0d%0s%0s%0s", m, sc, sc2 >= 0 ? " +change" : "", extra ? " +palette +scan" : "",
-                                 hires ? " +hires" : "");
+        if (jump) begin
+            // K1 D26: the VIC restarts under the running output (line 100, dot 200 -> 0, 0: 100 lines and 200 dots off the lock)
+            @(posedge vclk); while (!(y == 9'd100 && x == 10'd200)) @(posedge vclk);
+            vjump <= 1; @(posedge vclk); vjump <= 0;
+            t = 0; a1 = 0;
+            while (t < 2 * g * htot * vtot && !(a1 && locked)) begin @(posedge clk); t = t + 1; if (align) a1 = 1; end
+            if (!a1) fail("no align within 2 VIC frames after the VIC restarted", 0, 1);
+            else if (!locked) fail("no lock again within 2 VIC frames after the VIC restarted", 0, 1);
+            if (fails == 0) begin
+                check_frames(NF);
+                $display("VIC restart (line 100 dot 200 -> 0, 0): aligned again after %0d clocks, %0d frames checked", t, NF);
+            end
+        end
+        if (fails == 0) $display("PASS scaler mode %0d scale %0d%0s%0s%0s%0s", m, sc, sc2 >= 0 ? " +change" : "", extra ? " +palette +scan" : "",
+                                 hires ? " +hires" : "", jump ? " +jump" : "");
         else $display("FAIL scaler mode %0d scale %0d: %0d checks", m, sc, fails);
         $finish;
     end

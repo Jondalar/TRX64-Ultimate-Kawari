@@ -1,6 +1,6 @@
 # K1 — trx64uk: the TRX64 Kawari core, a second C64 core for the C64 Ultimate with VIC-II Kawari v1.20 and its extensions
 
-**Status:** BUILDING, 2026-12-01. Decided: D1-D25 (§2). Open: Q1-Q11 (§3) as far as §2 has not decided them, one at a time with Alex. Built: the repository (D1-D3), K1.1 the
+**Status:** BUILDING, 2026-12-02. Decided: D1-D26 (§2). Open: Q1-Q11 (§3) as far as §2 has not decided them, one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`), K1.3's application part and its gateware cut (D7/D8; the build's numbers not
 yet); K1.4 Kawari v1.20 with its extensions (board test open); K1.5 Kawari's picture (benches and synthesis, not on the board); D20 the UDP streams out (benches and synthesis; Q10, Q11 open); K1.6
 the settings: the gateware (bench) and the app (local compile; not yet built by the CI, not on the board); K1.8 all of Kawari's scope
@@ -111,6 +111,15 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
   du irre ? soll ich arm werden ?" (without it a server whose keeper died is billed until someone deletes it); it runs hourly again.
 - **D24 (Alex, 2026-12-01: "1581 gleich mit. Nicht so viele Vivado Läufe. Die kosten Zeit (und Geld)"):** the 1581 (D10) is built in
   the same step as K1.8, so one Vivado run covers both (§4 K1.8).
+- **D26 (Alex, 2026-12-02, after the board showed the picture shifted down with the window's bottom on top after a chip change and
+  F8 "Restart core": "Lieber wäre mir aber, wenn ein "restart core" einen echten "cold boot" macht vom Verhalten her. Und ja bau das und
+  dann build"):** (1) the scaler checks its frame lock at every VIC frame and aligns the HDMI frame again when the VIC's timing restarted
+  under it (Kawari's RELOAD: a chip, the display flags, the factory settings; it moved the raster and the lock, taken once, stayed:
+  `vic_scaler.v` `relock`); a chip change stays live, the monitor sees one irregular frame. (2) F8 "Restart core" is a cold boot: the
+  library's `cold_start` hook (`c64core.cc`) takes Kawari's pending writes into the settings, then Kawari starts again from the settings
+  as at power-on (`kwcfg.cc` `kw_cold_start`: the whole image, Kawari restarted, a chip Kawari's utility saved taken now) and drive A is
+  reset whatever "Resets when C64 resets" says; the base's reload clears the 64 KiB, writes the ROMs and every setting as before. Kawari's
+  video RAM and the REU keep their contents (no path clears them; on a power-on the video RAM is 0).
 
 ## 3. Questions (Alex, one at a time)
 
@@ -537,3 +546,11 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   38 DSP, WNS +0.216 ns; `trx64uk.cor` pre-released as `uk-main-3715e989`. Not yet on the board.
 - 2026-12-01: D25: the schedules of the nightly and the Hetzner sweep removed (both workflows disabled at once, then by hand only).
 - 2026-12-01: the sweep's schedule back (hourly at minute 17, re-enabled): D25 is the nightly only (Alex: "soll ich arm werden ?").
+- 2026-12-02: board (Alex, `uk-main-6cfebfc8`): after the chip 6569R3 -> 6569R1 (picture fine) and F8 "Restart core" the HDMI picture
+  was shifted down, the window's bottom lines on top; the page then showed 6569R3 again. Cause read in the code: the scaler locks the HDMI
+  frame once, Kawari's RELOAD restarts its raster at a random point, the 56-line ring is then read at the wrong rows. D26 decided and
+  written: the lock check (`vic_scaler.v`), `tb_scaler` +jump (six VIC restarts, control +mut=4), the cold start hook. Local
+  (iverilog): the six restarts (rows 0, 2, 7, 9, 13, 15) aligned again and checked, the control caught ("no align within 2 VIC
+  frames"), rows 0 and 8 (+change +palette +scan) without a false relock; lints pass; the app not compiled locally (no RISC-V
+  compiler here). Why the page showed 6569R3 after the restart is not found in the code (no path sets the chip back); to be watched
+  on the board.

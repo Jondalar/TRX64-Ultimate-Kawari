@@ -811,12 +811,17 @@ int c64_hook_slot_eject(int slot, char *msg, int msglen)
 // kwcfg.h: the first call writes its image from the settings, a later one puts in a chip stored since), drive A reset with it when "Resets when C64
 // resets" is on, and what the reset ends: a program that was still waiting for READY, the program the machine had run (T228 R20 1/7).
 // The drive reset is cbm1541.reset, which makes no drive (-1: none there); its result is not the reset's (c64.cc ignored it), a failure is logged.
+// After cold_start (Restart core) the drive is reset whatever "Resets when C64 resets" says: a cold boot starts every part again.
+static bool g_cold_boot;
+
 int c64_hook_init(char *, int)
 {
     u64cfg_power_on_keys();
     c64_mode_reset(true);
     kw_init_hook();
-    if (setting_ix("Resets when C64 resets", 1)) {
+    bool cold = g_cold_boot;
+    g_cold_boot = false;
+    if (cold || setting_ix("Resets when C64 resets", 1)) {
         const Cbm1541Api *d = X_GET(X_DRIVE, Cbm1541Api, reset);
         char m[OP_MSG_MAX];
         m[0] = 0;
@@ -827,6 +832,16 @@ int c64_hook_init(char *, int)
     }
     g_st.job = J_NONE;
     forget_program();
+    return 0;
+}
+
+// cold_start (K1 D26, Alex: "Lieber wäre mir aber, wenn ein "restart core" einen echten "cold boot" macht vom Verhalten her"): F8 "Restart core"
+// runs it before the base's reload (init, the machine RAM cleared, the ROMs, every setting written, release: boot.cc boot_restart). Kawari starts
+// again from the settings as at power-on (kw_cold_start: at the init hook that follows), and the init hook resets drive A.
+int c64_hook_cold_start(char *, int)
+{
+    kw_cold_start();
+    g_cold_boot = true;
     return 0;
 }
 

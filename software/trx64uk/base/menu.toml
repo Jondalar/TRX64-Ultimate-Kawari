@@ -791,7 +791,7 @@ per_pad = true
 buttons = ["Up", "Down", "Left", "Right", "Fire"]
 default = ["up", "down", "left", "right", "face_bottom"]
 
-[restart]                          # T228 R17: F8 "Restart core" starts the C64 with its 64 KiB cleared, as Gideon's "Reboot (Clr Mem)" did; memory-only, so
+[restart]                          # T228 R17: F8 "Restart core" starts the C64 with its 64 KiB cleared, as Gideon's "Reboot (Clr Mem)" did (K1 D26: a cold boot, Kawari and drive A start again: lib_trx64u.cc cold_start); memory-only, so
 clear_ram = 65536                  # $D000-$DFFF is RAM and not the chips
 ram_only = true
 

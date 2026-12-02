@@ -5,7 +5,8 @@
 // DIRTY, RELOAD: Kawari restarts and reads the image; the C64 stands meanwhile and keeps its state). What this file does with it:
 //   - the settings hold the image (D13): "Kawari Chip", "Kawari Display Flags" and "... 2", and per chip model six texts of hex numbers, the bank of
 //     that chip (empty: the factory settings of Kawari's utility, kw_factory.h). The core starts with the image written from them and Kawari restarted
-//     (kw_init_hook); what Kawari writes into the image comes back into them once its writes stop (kw_service, kw_sync).
+//     (kw_init_hook), and so does F8 "Restart core", a cold boot (D26: kw_cold_start); what Kawari writes into the image comes back into them once its
+//     writes stop (kw_service, kw_sync).
 //   - the core menu's page Kawari (D14, menu.toml): the chip, the colour the rows show, and its red, green, blue, luma, phase and amplitude, then the
 //     black level and the burst amplitude, all of the running chip. A row the person changes goes into the settings, the image and at once into Kawari
 //     (the live path); the rows themselves are stored too, as the values they show (rows_show), so that every run of all settings (the start, Load
@@ -589,6 +590,18 @@ void kw_init_hook(void)
     if (c != g_chip) {
         chip_take(c);
     }
+}
+
+// K1 D26: a cold boot. Kawari's writes still waiting for their quiet time go into the settings now (its EEPROM keeps them at once), then kw_ready
+// starts again (kw_start: the image from the settings, Kawari restarted with DIRTY cleared). The restart moves Kawari's raster under the running
+// HDMI frame: vic_scaler.v aligns the frame again.
+void kw_cold_start(void)
+{
+    if (g_api->io && g_ready && (HW_RD(kawari_eeprom_status) & DRV_kawari_eeprom_status_dirty_MASK)) {
+        kw_sync();
+    }
+    g_ready = false;
+    lib_logf("[kawari] Restart core: Kawari starts again from the settings");
 }
 
 void kw_service(void)

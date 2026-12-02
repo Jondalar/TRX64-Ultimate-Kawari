@@ -21,6 +21,9 @@ const char *kw_state_dirty(CoreCtx *c);                     // kawari.dirty: "ye
 // The init hook (c64core.cc), at the start and at every reset: the first call writes the image from the settings and restarts Kawari; a later one puts
 // in a chip the settings got without it (Kawari's utility saved one: as on the board, it takes effect at the next reset).
 void kw_init_hook(void);
+// F8 "Restart core" (K1 D26: a cold boot): what Kawari wrote and the settings have not taken yet goes into them first, then the next init hook starts
+// from the settings as at power-on (the whole image, Kawari restarted, a chip Kawari's utility saved taken now).
+void kw_cold_start(void);
 // The core's service poll (c64.service, every 20 ms while the machine runs): Kawari's state, and its writes into the settings once they stop.
 void kw_service(void);
 // u64.fx_video, before the System Mode reaches the machine: a chip of the other line format gives way to the format's default chip (K1 D17).

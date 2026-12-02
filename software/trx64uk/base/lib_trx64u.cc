@@ -101,11 +101,13 @@ static int hook_start(char *msg, int msglen)
     return 0;
 }
 
-// init, release, media_flush, media_pending and the mount slots: the C64 descriptor's (c64core.cc, from MultiCore's c64.cc, whose descriptor had no
-// warm_reset and no cold_start). menu_closed and menu_video are null (core_hooks.h allows it: the base resumes the machine itself, and menu_video
+// init, release, cold_start, media_flush, media_pending and the mount slots: the C64 descriptor's (c64core.cc, from MultiCore's c64.cc, whose
+// descriptor had no warm_reset and no cold_start; cold_start is trx64uk's, K1 D26: F8 "Restart core" a cold boot, Kawari restarted from the settings
+// and drive A reset). warm_reset stays null (a warm reset is a cold one). menu_closed and menu_video are null (core_hooks.h allows it: the base resumes the machine itself, and menu_video
 // served only the Timewarp page, which trx64uk does not have, K1 D7). base_setting_changed is null: the core follows none of the base's settings. It names no "kbd_joystick" cap, so the base
 // has no "Joystick Input" for it, and the bitstream has no paddle swap register (designs/c64_kawari/ultimate_sys.vhd decodes no 0x1A in the C64 I/O page).
-static const CoreHooks core_hooks = { sizeof(CoreHooks), c64_hook_init, c64_hook_release, 0, 0, c64_hook_media_flush, c64_hook_media_pending, hook_start,
+static const CoreHooks core_hooks = { sizeof(CoreHooks), c64_hook_init, c64_hook_release, 0, c64_hook_cold_start, c64_hook_media_flush,
+                                      c64_hook_media_pending, hook_start,
                                       0, 0, c64_hook_slot_spec, c64_hook_slot_mount, c64_hook_slot_eject, 0 };
 
 // The library's named exports (LibRecord::export_list); the TOML B's `exports` of [[library]] trx64u lists the same names and majors, and the base
