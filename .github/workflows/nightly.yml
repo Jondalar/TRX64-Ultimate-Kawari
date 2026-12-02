@@ -36,7 +36,9 @@ jobs:
             echo "CI_HANDOFF=$RUNNER_TEMP/handoff"
             echo "CI_SIMS_OK=$RUNNER_TEMP/ci-cache/sims-ok"
             echo "ROMS_STORE=$RUNNER_TEMP/ci-cache/roms"
-            echo "CI_SIMS_JOBS=$(nproc)"
+            # ci/sims.sh (K3): the hosted job has the runner to itself, so the whole runner is the core budget (MultiCore's default, half, would
+            # halve the parallel benches against TRX64-Ultimate's four at a time)
+            echo "CI_SIMS_CORES=$(nproc)"
           } >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/handoff" "$RUNNER_TEMP/ci-cache/sims-ok" "$RUNNER_TEMP/ci-cache/roms"
       - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684   # v4.2.3

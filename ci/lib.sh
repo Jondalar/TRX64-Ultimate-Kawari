@@ -59,33 +59,35 @@ tree_key() {
 # pathspecs, plus the commit of any gitlink among them. Returns 1, printing
 # nothing, when a plain pathspec matches no tracked file: a typo in a dependency
 # list must never turn into "depends on nothing". A pathspec that starts with
-# ':(exclude)' only narrows the others. (The form <submodule>//<pathspec>, the
-# content of files inside a submodule, went with the app submodule, U20 A5; the
-# key of every other spec list is what it was.)
+# ':(exclude)' only narrows the others.
+# K3 (MultiCore T215's form): the content is the NORMALISED one (ci/code_hash.py: comments cut out, tree-sitter), and documentation
+# (is_doc: FROM, *.md, README*, PROVENANCE*, LICENSE*, COPYING*) never enters a key; every stage fails the key, never a key from fewer lines.
+# CODE_HASH=raw CODE_HASH_DOCS=keep gives the key of the raw bytes. Only the bench keys use it (ci/sims.sh, ci/bootstate.sh); tree_key above,
+# the gateware key, stays on the raw index as TRX64-Ultimate has it.
 files_key() {
-  local spec list names outer=()
+  local spec list names
+  python3 -I "$CI_CODE/ci/code_hash.py" check >&2 || { echo "files_key: ci/code_hash.py check failed, no key" >&2; return 1; }
   for spec in "$@"; do
-    case "$spec" in
-      ':(exclude)'*) outer+=("$spec"); continue ;;
-    esac
+    case "$spec" in ':(exclude)'*) continue ;; esac
     if [ -z "$(git -C "$ROOT" ls-files -- "$spec" | head -1)" ]; then
       echo "files_key: '$spec' matches no tracked file" >&2
       return 1
     fi
-    outer+=("$spec")
   done
   list="$(mktemp)"; names="$(mktemp)"
-  if [ ${#outer[@]} -gt 0 ]; then
-    git -C "$ROOT" ls-files -s -- "${outer[@]}" > "$list"
-  else
-    : > "$list"
-  fi
-  awk -F'\t' '{ split($1, a, " "); if (a[1] != "160000") print $2 }' "$list" > "$names"
-  {
-    awk -F'\t' '{ split($1, a, " "); if (a[1] == "160000") print "submodule", a[2], $2 }' "$list"
-    (cd "$ROOT" && git hash-object --stdin-paths < "$names") | paste -d' ' - "$names"
-  } | sha256sum | cut -c1-16
-  rm -f "$list" "$names"
+  git -C "$ROOT" ls-files -s -- "$@" > "$list" || { rm -f "$list" "$names"; echo "files_key: git ls-files failed, no key" >&2; return 1; }
+  awk -F'\t' '{ split($1, a, " "); if (a[1] != "160000") print $2 }' "$list" | (cd "$ROOT" && python3 -I "$CI_CODE/ci/code_hash.py" keep) > "$names" || { rm -f "$list" "$names"; echo "files_key: code_hash.py keep failed, no key" >&2; return 1; }
+  local body; body="$(mktemp)"
+  (
+    set -eo pipefail
+    awk -F'\t' '{ split($1, a, " "); if (a[1] == "160000") print "submodule", a[2], $2 }' "$list" || exit 1
+    local hp; hp="$(mktemp)" || exit 1
+    (cd "$ROOT" && python3 -I "$CI_CODE/ci/code_hash.py" hash-paths < "$names") > "$hp" || { rm -f "$hp"; exit 1; }
+    paste -d' ' "$hp" "$names" || { rm -f "$hp"; exit 1; }
+    rm -f "$hp"
+  ) > "$body" || { rm -f "$list" "$names" "$body"; echo "files_key: a stage failed, no key" >&2; return 1; }
+  sha256sum < "$body" | cut -c1-16
+  rm -f "$list" "$names" "$body"
 }
 
 # tool_versions: the first version line of each simulator on PATH, on one line.

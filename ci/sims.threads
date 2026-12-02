@@ -1,0 +1,6 @@
+# Threads a bench keeps busy at once (MultiCore T174, K3): ci/sims.sh counts them against its core budget. One line per bench, "<bench>: <n>";
+# no line = 1. The number is what the bench's own command starts and keeps running (xargs -P / JOBS / background jobs + wait), read
+# from its script - not the short -j of a Verilator build that only the first minutes use. A bench wider than the whole budget runs alone.
+# scaler: JOBS=3 -> designs/c64_kawari/sim/scaler/run.sh xargs -P; text_geom: JOBS=3 -> designs/c64_kawari/sim/text/run.sh xargs -P
+scaler: 3
+text_geom: 3

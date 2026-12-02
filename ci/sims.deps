@@ -5,9 +5,12 @@
 #
 # A spec is a git pathspec from the repository root: a file, a directory (every
 # tracked file below it), a :(glob) or an :(exclude). Only tracked files count, so
-# build/ directories and generated files never do. The key also holds the
-# bench's line of ci/sims.txt, the versions of iverilog/ghdl/verilator and KEY_EPOCH of
-# ci/sims.sh. The runner's own content is NOT in it: a comment there used to throw away
+# build/ directories and generated files never do, and neither do comments and
+# documentation (ci/lib.sh files_key, ci/code_hash.py; K3). The key also holds the
+# bench's name and command in ci/sims.txt (not its timeout), the versions of
+# iverilog/ghdl/verilator and KEY_EPOCH of ci/sims.sh. A bench whose line is `@reads`
+# is keyed by its record in ci/sims.reads (ci/sims.sh, T174 D5); a bench with a record
+# in the runner's cache is keyed by that record whatever its line here says. The runner's own content is NOT in it: a comment there used to throw away
 # all 40 markers at once, and then the stage ran every bench.
 #
 # A bench without a line here keeps the key of the whole tree (designs cores vendor
