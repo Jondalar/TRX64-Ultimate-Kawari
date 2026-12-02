@@ -579,4 +579,5 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
 - 2026-12-02: D18 in CI, run 46944339525 (695cd23, `[sims]`): Vivado on Hetzner built and published `c64uk-228629fb3644b36d` (hz_vivado
   14 min 37 s). Its tier-2 sims job was still running at the next commit; `pixlayer`, red at every run since the import (entries above),
   makes that job red, and the bits lane (`matrix.yml:456`) with pack and pre-release is skipped: no `.cor` from that run. `pixlayer` red
-  had never been in the TODO; now in K1's row. The next push without `[sims]` finds the release and packs `uk-main-<sha>` without Vivado.
+  had never been in the TODO; now in K1's row. A documentation push starts no run (`pipeline.yml` paths-ignore), so the pipeline is
+  dispatched on main (extra none): it finds the release and packs `uk-main-<sha>` without Vivado.
