@@ -554,3 +554,8 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   frames"), rows 0 and 8 (+change +palette +scan) without a false relock; lints pass; the app not compiled locally (no RISC-V
   compiler here). Why the page showed 6569R3 after the restart is not found in the code (no path sets the chip back); to be watched
   on the board.
+- 2026-12-02: D26 built: run 46834842721 (20cb75e) green end to end on Hetzner, bitstream `c64uk-e4db7628036caf4f`: 28,751 LUT
+  (88.2 %; +35 against K1.8), 73 of 75 block RAM tiles, 38 DSP, WNS +0.117 ns; the app with the cold start hook compiled and packed,
+  the emulator test passed; `trx64uk.cor` pre-released as `uk-main-20cb75e7`. The benches did not run in CI (a push to main runs
+  them on demand only, `[sims]`); the whole scaler bench ran locally instead: PASS (11 rows x 3 scales, 5 scale changes, palette
+  writes and scan lines, 8 hires runs, 6 VIC restarts, 4 controls caught). Not yet on the board.
