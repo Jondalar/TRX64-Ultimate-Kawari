@@ -1,7 +1,7 @@
 # K3 — bench keys hash code only, a bench is keyed by what it reads (copy of MultiCore's and TRX64-Ultimate's bench algorithms)
 
 **Status:** 🔨 built 2026-12-02; the preload and the records are proven only by a CI run with `[sims]` (Linux), and none is kept while
-`pixlayer` is red (K1).
+`pixlayer`, `kw_eeprom` and `hdmi_timing` are red (K1).
 **Repo:** TRX64-Ultimate-Kawari: `ci/` (`lib.sh` files_key, `sims.sh`, `sims.txt`, `sims.deps`, `lint.sh`, new `code_hash.py`,
 `codehash-requirements.txt`, `install_codehash.sh`, `test_code_hash.py`, `test_key_failstop.sh`, `simreads.c`, `simreads.py`, `sims.reads`,
 `sims.threads`), `tools/check_sims_reads.py`, `.github/workflows/matrix.yml` and `nightly.yml`.
@@ -9,7 +9,7 @@
 **Sources (read only):** TRX64U-MultiCore `origin/main` 07729bd58 (T215, T174 D5, `ci/sims.threads`); TRX64-Ultimate (GitHub) 7ae6396 and
 fef6947 (2026-12-01).
 
-Open (one line, as in the TODO table): first [sims] run proves the preload; nothing kept while pixlayer is red (K1)
+Open (one line, as in the TODO table): first [sims] run proves the preload; nothing kept while K1's benches are red
 
 ## 1. Origin and scope
 
@@ -60,8 +60,9 @@ also moved the gateware key and asked ten design questions for the Hetzner path 
 
 ## 4. Known limits
 
-- `pixlayer` fails at every run since the import (K1 §5), so every `[sims]` job is red, `actions/cache` saves nothing, and every `[sims]` run
-  runs all benches: K3 saves runs only once `pixlayer` passes. Its fix is K1's.
+- `pixlayer`, `kw_eeprom` and `hdmi_timing` fail (K1 §5, run 46944339525), so every `[sims]` job is red, `actions/cache` saves nothing,
+  and every `[sims]` run runs all benches: K3 saves runs only once they pass. Their fixes are K1's. The three timeouts of that run
+  (`scaler`, `avout`, `text_geom`) are what K3's 150 % is for.
 - A record only grows (MultiCore's limit). A bench file whose parse has errors is hashed raw, so a comment there still moves that bench's
   key (seen: `vicii-kawari/hdl/sprites.v`, `vicii_kawari.vh`, `c64_redip_sid/sid_multi.sv`).
 - `BUILD.md:17-20` still describes the Gitea stages (found here, not K3's file).

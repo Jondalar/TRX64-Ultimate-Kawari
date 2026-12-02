@@ -577,7 +577,12 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   colour a frame. `ci/lint.sh bits:c64_kawari` ok; yosys parse of c64_core: no new implicit nets; `patch -p1` of 0029 reproduces
   `hdl/vicii.v`. Not yet built in CI, not on the board.
 - 2026-12-02: D18 in CI, run 46944339525 (695cd23, `[sims]`): Vivado on Hetzner built and published `c64uk-228629fb3644b36d` (hz_vivado
-  14 min 37 s). Its tier-2 sims job was still running at the next commit; `pixlayer`, red at every run since the import (entries above),
-  makes that job red, and the bits lane (`matrix.yml:456`) with pack and pre-release is skipped: no `.cor` from that run. `pixlayer` red
-  had never been in the TODO; now in K1's row. A documentation push starts no run (`pipeline.yml` paths-ignore), so the pipeline is
+  14 min 37 s). Its tier-2 sims job (3 h 57 min) ended red, so the bits lane (`matrix.yml:456`) with pack and pre-release was skipped:
+  no `.cor` from that run. 35 PASS (turbo 2726 s, slot, steal, reu, uci_core, ultsys, input, the DDR2 benches, ...), 6 red, not only
+  `pixlayer` as said at first: `pixlayer` FAIL (TRX64-Ultimate fixed it after our import base 7f1ceeb: e50aee6, 2026-11-30, the A/V pair
+  as two fetch jobs; HDMI loses up to 3 lines a frame, a gateware bug); `kw_eeprom` FAIL in 0 s (iverilog of the sim image refuses
+  `lumacode_p1/p2` used at `vicii.v:1099` and declared at `:1218`); `hdmi_timing` FAIL (modes 12-15 exist, the bench wants them absent:
+  K1.8's rows); `scaler` (3600 s), `avout` (1500 s), `text_geom` (1800 s) TIMEOUT on GitHub's runner, which TRX64-Ultimate gives 1.5 times
+  its timeouts (K3 takes that). TRX64-Ultimate's run 46559760817 passes all five of its own. None of the six was in the TODO; now in
+  K1's row. A documentation push starts no run (`pipeline.yml` paths-ignore), so the pipeline is
   dispatched on main (extra none): it finds the release and packs `uk-main-<sha>` without Vivado.
