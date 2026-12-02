@@ -576,3 +576,7 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   FAILED 7 of 16, in all four cases. `ball.prg` on the fixed tree (the scratch harness): 4500 port reads, 0 wrong, the rotation one
   colour a frame. `ci/lint.sh bits:c64_kawari` ok; yosys parse of c64_core: no new implicit nets; `patch -p1` of 0029 reproduces
   `hdl/vicii.v`. Not yet built in CI, not on the board.
+- 2026-12-02: D18 in CI, run 46944339525 (695cd23, `[sims]`): Vivado on Hetzner built and published `c64uk-228629fb3644b36d` (hz_vivado
+  14 min 37 s). Its tier-2 sims job was still running at the next commit; `pixlayer`, red at every run since the import (entries above),
+  makes that job red, and the bits lane (`matrix.yml:456`) with pack and pre-release is skipped: no `.cor` from that run. `pixlayer` red
+  had never been in the TODO; now in K1's row. The next push without `[sims]` finds the release and packs `uk-main-<sha>` without Vivado.
