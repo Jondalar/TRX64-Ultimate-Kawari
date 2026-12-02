@@ -132,6 +132,9 @@ module vicii_kawari #(
   // b5:0 at 5:0, b7 white line at 6, DISPLAY_FLAGS2 b0 NTSC-50 at 7, b2
   // lumacode at 8 (quasi-static)
   output [8:0] flags_o,
+  // K1 D18: Kawari's extensions are unlocked ("VIC2" into $D03F, until $D03F
+  // bit 7; no reset locks them, D19): $D02F-$D03F are Kawari's (c64_turbo.v)
+  output kw_ext_o,
   // $D000-$D02F as a read returns them, without side effects (c64_turbo.v vic_regs)
   output [383:0] sb_regs,
 
@@ -354,6 +357,7 @@ vicii vic_inst (
   .pal_w(pal_w),
   .luma_o(luma_o),
   .flags_o(flags_o),
+  .kw_ext_o(kw_ext_o),
   .sb_regs(sb_regs)
 );
 

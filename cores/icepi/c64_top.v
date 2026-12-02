@@ -394,6 +394,9 @@ wire  [5:0] vic_adi;
 wire [11:0] vic_ado;
 wire  [7:0] vic_dbi;
 wire  [7:0] vic_dbo;
+// K1 D18: Kawari's extensions are unlocked (vicii_kawari.v kw_ext_o; gclk, quasi-static): $D02F-$D03F are Kawari's, the turbo
+// registers stay silent (c64_turbo.v)
+wire        vic_kw_ext;
 wire  [3:0] vic_dbh;
 wire        vic_cen;
 wire        vic_we;
@@ -477,6 +480,7 @@ vicii_kawari #(
   .pal_w               (vic_pal_w),
   .luma_o              (vic_luma_o),
   .flags_o             (vic_flags_o),
+  .kw_ext_o            (vic_kw_ext),
   .spi_c               (vic_spi_c),
   .spi_d               (vic_spi_d),
   .eeprom_s            (vic_spi_s),
@@ -1612,7 +1616,8 @@ c64_turbo #(.HOLD(TURBO_HOLD)) turbo (
   .stat(turbo_stat), .st_w1(turbo_w1), .st_w2(turbo_w2), .st_pack(turbo_pack),
   .ld_en(turbo_ld), .ld_pack(turbo_ld_pack),
   .ran_clr(turbo_ran_clr),
-  .iec_lines(cia2_iec_lines)
+  .iec_lines(cia2_iec_lines),
+  .kw_ext(vic_kw_ext)
 );
 assign turbo_on = t_mode;
 

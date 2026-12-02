@@ -527,7 +527,43 @@ def test_openbus(t):
         if not turbo:
             check(all(v >> 4 in {x >> 4 for x in vic} for v in h), "colour RAM upper nibble = VIC byte")
 
-TESTS = {k[5:]: v for k, v in globals().items() if k.startswith("test_")}
+def kawari_run(t, flags):
+    """t/kawari.asm with $C0F0 = flags (bit 0 unlock first, bit 1 lock at the end): the ten result bytes"""
+    t.cmd("poke c0ff 0", "poke c0f0 %x" % flags, "load " + asm("kawari"), "sys c000")
+    r = t.cmd("until c0ff 1 400000")[0]; assert "ok" in r, r
+    t.cmd("run 3000")
+    return t.peek(0xC100, 10)
+
+def test_kawari(t):
+    """K1 D18: while Kawari's extensions are unlocked, $D02F-$D03F and the mirrors are Kawari's, at 1 MHz and in turbo (the
+    unlock itself in turbo too); the turbo registers answer only while Kawari is locked and their own switch is on, and take
+    a write only while it is locked. Kawari demo 1's ball.prg read $FF at $D03C before (its colour rotation's INC $D03C)."""
+    kw = [0x5A, 0x5B, 0x06, 0x1D, 0x78, 0xA5, 0x2A, 0x7C]
+    for name, en, prefer, turbo in (("1 MHz, switches off", 0x00, 0x80, 0), ("1 MHz, all switches on", 0x07, 0x80, 0),
+                                     ("turbo N=16 through $D031, all switches on", 0x07, 0x89, 1),
+                                     ("turbo N=16 manual, switches off", 0x00, 0x09, 1)):
+        tt = fresh()
+        tt.cmd("run 20000", "cfg %02x %02x" % (en, prefer), "run 2000")
+        menu = (0x00 if prefer & 0x80 else 0x80) | (prefer & 0x7F)
+        st0 = tt.stat()
+        r = kawari_run(tt, 3)                       # unlock, the checks, lock
+        st1 = tt.stat()
+        print("%s: unlocked %s, after the lock %02X %02X, stat %08X -> %08X" % (name, " ".join("%02X" % v for v in r[:8]),
+              r[8], r[9], st0[0], st1[0]))
+        check(r[:8] == kw, "%s: unlocked, Kawari answers (port 2, INC, math, video RAM, overlay, mirror)" % name)
+        check((st1[0] & 0x003F008F) == (st0[0] & 0x003F008F) and st1[1] == turbo,
+              "%s: unlocked, the writes to $D030/$D031 leave the turbo as it was (engine %d)" % (name, turbo))
+        check(r[8] == (0x01 if en & 2 else 0xFF) and r[9] == (menu if en & 1 else 0xFF),
+              "%s: locked again, the turbo registers answer as switched" % name)
+        r = kawari_run(tt, 0)                       # locked
+        print("%s: locked %s" % (name, " ".join("%02X" % v for v in r)))
+        scpu = 0x01 if en & 2 else 0xFF
+        check(r == [scpu, scpu, 0xFE if en & 4 else 0xFF, 0x00 if en & 1 else 0xFF, 0xFF, 0xFF, 0xFF, scpu, scpu,
+                    0x00 if en & 1 else 0xFF],
+              "%s: locked, the turbo registers answer as switched, Kawari's others read $FF" % name)
+        tt.close()
+
+TESTS ={k[5:]: v for k, v in globals().items() if k.startswith("test_")}
 if __name__ == "__main__":
     ensure_state()
     names = sys.argv[1:] or list(TESTS)

@@ -147,6 +147,9 @@ module vicii
            output [27:0] luma_o,
            // trx64uk 10 (HOST_FLAGS): the display flags (registers host_flags), else 0
            output [8:0] flags_o,
+           // trx64uk 11 (K1 D18): the extensions are unlocked (registers
+           // extra_regs_activated: "VIC2" into $D03F, until $D03F bit 7)
+           output kw_ext_o,
            // trx64uk: $D000-$D02F as a read returns them, without side effects
            // (c64_turbo.v vic_regs)
            output [383:0] sb_regs
@@ -326,6 +329,7 @@ wire [2:0] rc; // row counter
 
 `ifdef WITH_EXTENSIONS
 wire extra_regs_activated;
+assign kw_ext_o = extra_regs_activated;
 wire [127:0] extended_palettes;
 
 `ifdef HIRES_MODES
@@ -991,6 +995,9 @@ wire [8:0] host_flags;
 assign flags_o = host_flags;
 `else
 assign flags_o = 9'd0;
+`endif
+`ifndef WITH_EXTENSIONS
+assign kw_ext_o = 1'b0;
 `endif
 
 registers vic_registers(

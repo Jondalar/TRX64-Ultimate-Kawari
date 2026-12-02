@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: trx64uk <dkl@trx64.org>
+Date: Wed, 2 Dec 2026 12:00:00 +0100
+Subject: [PATCH 29/29] trx64uk 11: the extensions' unlock out (kw_ext_o)
+
+K1 D18: while Kawari's extensions are unlocked ("VIC2" into $D03F, until
+$D03F bit 7), $D02F-$D03F and every mirror are Kawari's. The host's turbo
+engine (c64_turbo.v) needs the state: its registers ($D030, $D031, $D0BC,
+$D07A/$D07B) answer only while Kawari is locked, and in turbo Kawari's
+registers become bus cycles while it is unlocked.
+
+- vicii.v: output kw_ext_o = extra_regs_activated (the registers' own
+  output, already a wire here); 0 without WITH_EXTENSIONS.
+---
+ hdl/vicii.v | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -147,6 +147,9 @@ module vicii
+            output [27:0] luma_o,
+            // trx64uk 10 (HOST_FLAGS): the display flags (registers host_flags), else 0
+            output [8:0] flags_o,
++           // trx64uk 11 (K1 D18): the extensions are unlocked (registers
++           // extra_regs_activated: "VIC2" into $D03F, until $D03F bit 7)
++           output kw_ext_o,
+            // trx64uk: $D000-$D02F as a read returns them, without side effects
+            // (c64_turbo.v vic_regs)
+            output [383:0] sb_regs
+@@ -326,6 +329,7 @@ wire [2:0] rc; // row counter
+ 
+ `ifdef WITH_EXTENSIONS
+ wire extra_regs_activated;
++assign kw_ext_o = extra_regs_activated;
+ wire [127:0] extended_palettes;
+ 
+ `ifdef HIRES_MODES
+@@ -992,6 +996,9 @@ assign flags_o = host_flags;
+ `else
+ assign flags_o = 9'd0;
+ `endif
++`ifndef WITH_EXTENSIONS
++assign kw_ext_o = 1'b0;
++`endif
+ 
+ registers vic_registers(
+               .rst(rst),
+-- 
+2.56.0
+

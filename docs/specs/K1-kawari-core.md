@@ -86,6 +86,7 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
 - **D18 (Alex, 2026-11-30: "Ja", on Q9, "gesperrt" = Kawari shows nothing beyond the VIC-II):** while Kawari's extensions are unlocked
   (`extra_regs_activated`, "VIC2" into $D03F), $D02F-$D03F and their mirrors belong to Kawari, in turbo too (then a slow access); the turbo
   registers ($D030, $D031, $D0BC, $D07A/$D07B; `c64_turbo.v`) answer only while Kawari is locked and their own switch is on.
+  Built 2026-12-02 (§5; it had no step and no TODO line until then).
 - **D19 (Alex, 2026-11-30: "wie echte hardware"):** no reset of ours locks Kawari again: the unlock lasts until a program writes $D03F with
   bit 7 or the core starts again (`registers_common.vi`: neither the VIC's nor the CPU's reset clears `extra_regs_activated`; a real VIC-II
   has no reset pin).
@@ -161,7 +162,8 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
     `builds` (refs `main` and `v*` tags, secret `BUILDS_TOKEN`); rulesets of `main` and the `v*` tags.
   - The images `ghcr.io/jondalar/trx64u-build`, `-sim`, `-emu` are pulled by digest; ghcr gives an anonymous pull token for all three
     (2026-11-29), so they are public and need no access grant.
-- Q9. The turbo and Kawari's extension registers (`cores/icepi/vicii-kawari/PORT.md`, open points 1 and 2): in turbo mode reads of
+- Q9. ~~The turbo and Kawari's extension registers~~: decided, D18 (built 2026-12-02, §5; the text below is the question as it was
+  asked). (`cores/icepi/vicii-kawari/PORT.md`, open points 1 and 2): in turbo mode reads of
   $D02F-$D03F return $FF and posted writes there reach nothing (`c64_turbo.v`), so unlock, ports, blitter and math are unusable while the
   turbo runs; and the turbo answers every read of $D030, $D031, $D03C at normal speed too (`c64_turbo.v`, `c64_bus_arbiter.v`), which
   hides Kawari's math result bytes and VIDEO_MEM_2_LO, while a Kawari write to $D030 toggles the turbo's C128 mode when that is on.
@@ -559,3 +561,18 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   the emulator test passed; `trx64uk.cor` pre-released as `uk-main-20cb75e7`. The benches did not run in CI (a push to main runs
   them on demand only, `[sims]`); the whole scaler bench ran locally instead: PASS (11 rows x 3 scales, 5 scale changes, palette
   writes and scan lines, 8 hires runs, 6 VIC restarts, 4 controls caught). Not yet on the board.
+- 2026-12-02: board (Alex, `uk-main-20cb75e7`): Kawari demo 1's `ball.prg` turns the ball red. Read with c64re: a 320x200x16 bitmap
+  in Kawari's video RAM, colours 1-8 red and 9-15 white, rotated by one each frame at raster $FF through the register overlay (port 1
+  writes, port 2 reads, `INC $D03C` moves port 2). Simulated (c64_core under Verilator, a scratch harness, 1.5 M cycles): every read of
+  $D03C returned $FF, 98 of 500 port reads wrong, every colour $3E1616 from the second frame. Cause: `c64_turbo.v` answered every
+  read of $D030, $D031, $D03C (6-bit decode: every mirror) and $D07A/$D07B at normal speed, its switch off too ($FF), ahead of the VIC
+  (`c64_bus_arbiter.v` `tr_oe`). D18 (decided 2026-11-30) had never been built: no step, no TODO line, Q9 still listed open.
+- 2026-12-02: D18 built. Kawari patch 29 (`kw_ext_o` = `extra_regs_activated`) through `vicii_kawari.v` and `c64_top.v` to
+  `c64_turbo.v`: the turbo registers answer a read only while Kawari is locked and their own switch is on, and take a write only while
+  it is locked; in turbo Kawari's $2F-$3F (every mirror in $D000-$D3FF) are bus cycles while it is unlocked, and a write to $3F is one
+  while it is locked (the unlock in turbo). Bench: `sim/turbo/run.py kawari` (new, `t/kawari.asm`; 1 MHz with the switches off and
+  on, turbo N=16 through $D031 and manual: unlocked port 2, `INC $D03C`, math, video RAM, overlay and a mirror answer from Kawari and
+  the turbo keeps its state; locked again the turbo registers answer as switched) and `regs` PASS; control (the module before D18)
+  FAILED 7 of 16, in all four cases. `ball.prg` on the fixed tree (the scratch harness): 4500 port reads, 0 wrong, the rotation one
+  colour a frame. `ci/lint.sh bits:c64_kawari` ok; yosys parse of c64_core: no new implicit nets; `patch -p1` of 0029 reproduces
+  `hdl/vicii.v`. Not yet built in CI, not on the board.

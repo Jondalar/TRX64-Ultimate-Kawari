@@ -9,10 +9,12 @@
 //   RAM, ROM        c64_mem's port B (clocked on the falling edge of clk2x,
 //                   half a CPU cycle after the address; data in the same cycle)
 //   $00/$01         inside cpu6510
-//   turbo registers here, no bus cycle
+//   turbo registers here, no bus cycle (only while Kawari's extensions are locked, K1 D18)
 //   $D011/$D012 R   the VIC's raster, no bus cycle
 //   VIC writes      posted into kawari's register file (fw_*)
 //   VIC reads       kawari's register vector through fr_q (not $D01E/$D01F)
+//   Kawari's $2F-$3F (K1 D18) a bus cycle while its extensions are unlocked; while they are locked a write to
+//                   $3F is one (the unlock sequence), the rest as above
 //   colour RAM      the block RAM's port A in the clocks the VIC leaves free (cq_*)
 //   SID             writes into the SID's op FIFO (ps_*), reads from its read-back registers (fr_q)
 //   CIA 1/2         reads from the CIA's register vector through fr_q; the access itself is posted: the
@@ -130,7 +132,11 @@ module c64_turbo #(
   input  wire        ld_en,          // sb_ldarm[0] on the load edge
   input  wire [31:0] ld_pack,
   input  wire        ran_clr,        // clk: clears turbo_ran (a clk-side pulse)
-  input  wire  [2:0] iec_lines       // the CIA 2's pulls on ATN, CLK, DATA (gclk side; a change opens the IEC window)
+  input  wire  [2:0] iec_lines,      // the CIA 2's pulls on ATN, CLK, DATA (gclk side; a change opens the IEC window)
+  // K1 D18: Kawari's extensions are unlocked ("VIC2" into $D03F; gclk side, changes only with a write to $D03F). Then
+  // $D02F-$D03F and every mirror are Kawari's: the turbo registers neither answer nor take writes, and in turbo those
+  // addresses are bus cycles
+  input  wire        kw_ext
 );
     reg        tmode = 1'b0;                 // the engine drives the core (adopted at a PHI2 fall)
     reg  [5:0] n_cur = 6'd1;                 // CPU cycles per PHI2 cycle in force
@@ -208,7 +214,7 @@ module c64_turbo #(
             prefer  <= cfg_s2[15:8];
             d031    <= {~cfg_s2[15], cfg_s2[14:8]};
             d030_b0 <= 1'b1;
-        end else if (tw_v && t_pg0) begin
+        end else if (tw_v && t_pg0 && !kw_ext) begin    // K1 D18: unlocked, the writes are Kawari's
             if (m_d031 && regs_en[0]) d031 <= tw_d;
             if (m_d030 && regs_en[2]) begin
                 if (tw_d[0] && !d030_b0) begin d030_b0 <= 1'b1; d031 <= menu; end
@@ -235,7 +241,9 @@ module c64_turbo #(
     // anything), the enable word, $D030 bit 0, $D031, the hold in units of 256 PHI2 cycles
     assign st_pack = {hold[22:8], d031, d030_b0, regs_en, prefer[7], prefer[3:0]};
 
-    // reads: {a turbo register answers a, the byte}, for the CPU (ta)
+    // reads: {a turbo register answers a, the byte}, for the CPU (ta). K1 D18: a register answers only while its own
+    // switch is on ($D031 en[0], $D0BC en[1], $D030 en[2], $D07A/$D07B either of en[0], en[2]) and Kawari's extensions
+    // are locked; else the VIC answers (a locked Kawari reads $FF there, as the turbo's switched-off registers did)
     function [8:0] treg(input [15:0] a, input [2:0] en, input [7:0] r031, input b030);
         reg [7:0] v;
         begin
@@ -243,13 +251,14 @@ module c64_turbo #(
             if (a[5:0] == 6'h31) v = en[0] ? r031 : 8'hFF;
             else if (a[5:0] == 6'h30) v = en[2] ? {7'h7F, b030} : 8'hFF;
             else if (a[5:0] == 6'h3C) v = en[1] ? 8'h01 : 8'hFF;
-            treg = {a[11:8] == 4'h0 && (a[5:0] == 6'h30 || a[5:0] == 6'h31 || a[5:0] == 6'h3C ||
-                                        (a[6] && (a[5:0] == 6'h3A || a[5:0] == 6'h3B))), v};
+            treg = {a[11:8] == 4'h0 && ((a[5:0] == 6'h30 && en[2]) || (a[5:0] == 6'h31 && en[0]) ||
+                                        (a[5:0] == 6'h3C && en[1]) ||
+                                        (a[6] && (a[5:0] == 6'h3A || a[5:0] == 6'h3B) && (en[0] || en[2]))), v};
         end
     endfunction
     wire [8:0] tr_cpu = treg(ta, regs_en, d031, d030_b0);
     wire [7:0] treg_rd = tr_cpu[7:0];
-    assign tr_oe   = tr_cpu[8] && !we_a && !tmode;
+    assign tr_oe   = tr_cpu[8] && !we_a && !tmode && !kw_ext;
     assign tr_dout = treg_rd;
 
     // ---- the speed in force (§12.1) ------------------------------------------------
@@ -332,19 +341,26 @@ module c64_turbo #(
     );
     wire a_pg0   = p_io && cpu_addr[11:8] == 4'h0;                 // $D0xx
     wire a_vic   = p_io && cpu_addr[11:10] == 2'b00;               // $D000-$D3FF
-    wire c_treg  = a_pg0 && ((cpu_addr[5:0] == 6'h30) || (cpu_addr[5:0] == 6'h31) ||
+    // K1 D18: Kawari's extension registers ($2F-$3F of the VIC's 64, every mirror). Unlocked, an access there is a bus
+    // cycle (the posted write and the register vector cover the standard registers only: ports, math, blitter take the
+    // access as at 1 MHz); locked, a write to $3F is one, so the unlock sequence reaches Kawari in turbo too. The turbo
+    // registers are taken here (no bus cycle) only while Kawari is locked; with their switch off they read $FF as a locked
+    // Kawari does and take no write, so the switch is not part of this decode (tr_oe's is, at normal speed)
+    wire c_kx    = a_vic && (cpu_addr[5:4] == 2'b11 || cpu_addr[5:0] == 6'h2F) &&
+                   (kw_ext || (cpu_we && cpu_addr[5:0] == 6'h3F));
+    wire c_treg  = a_pg0 && !kw_ext && ((cpu_addr[5:0] == 6'h30) || (cpu_addr[5:0] == 6'h31) ||
                              (cpu_addr[5:0] == 6'h3C) ||
                              (cpu_addr[6] && (cpu_addr[5:0] == 6'h3A || cpu_addr[5:0] == 6'h3B)));
     wire c_vras  = a_vic && !cpu_we && !c_treg &&
                    (cpu_addr[5:0] == 6'h11 || cpu_addr[5:0] == 6'h12);
-    wire c_vicw  = a_vic && cpu_we;
+    wire c_vicw  = a_vic && cpu_we && !c_kx;
     wire ff00w   = cpu_we && cpu_addr == 16'hFF00;                 // the REU's trigger needs the bus
     wire c_ram   = p_ram && !ff00w;
     wire c_rom   = p_basic || p_kernal || p_chr;
     // VIC registers other than $D011/$D012 (fast already) and the collision registers $D01E/$D01F, whose read clears
     // them: a read returns the register vector kawari makes its bus output of. Like every fast I/O read the byte is
     // taken one clk2x edge after the address (age_ok), so at 63 cycles per PHI2 it costs one CPU cycle more than RAM.
-    wire c_vicr  = a_vic && !cpu_we && !c_treg && !c_vras && cpu_addr[5:1] != 5'b01111;
+    wire c_vicr  = a_vic && !cpu_we && !c_treg && !c_vras && !c_kx && cpu_addr[5:1] != 5'b01111;
     // Colour RAM ($D800-$DBFF): a write is posted into the request register (one at a time), a read posts a request
     // once the address has been stable for an edge and takes the nibble when the block RAM has answered; the byte's
     // upper nibble reads 0. Gideon: 0.065 PHI2 per write, 0.082 per read at 63 cycles per PHI2.

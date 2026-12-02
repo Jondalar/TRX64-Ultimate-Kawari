@@ -12,7 +12,7 @@ Prepared and applied 2026-11-29 (K1.4: U25 A and B in one step, K1 D11).
 | Arlet Ottens' 6502 (inside upstream `cpu6502.v`) | github.com/Arlet/verilog-6502 | `e930327` (cpu.v, ALU.v; checked 2026-11-29) |
 
 Result: `hdl/` here (the files the build reads: `designs/c64_kawari/build.tcl`); the series as `git format-patch` on tag v1.20 in
-`patches-v1.20/` (0001-0018 m1nl's, 0019-0026 ours; 0024-0026 written as `diff -u` in format-patch form, K1.5, 2026-11-30).
+`patches-v1.20/` (0001-0018 m1nl's, 0019-0029 ours; 0024-0029 written as `diff -u` in format-patch form, K1.5 on).
 
 ## Patch series (on v1.20)
 
@@ -46,6 +46,7 @@ Result: `hdl/` here (the files the build reads: `designs/c64_kawari/build.tcl`);
 | 26 | trx64uk 08 | HOST_LUMA_CHROMA | ours (K1 D16): `common.vh` defines LUMA_CHROMA_REGS for GEN_LUMA_CHROMA or HOST_LUMA_CHROMA; the black level (0x80) and burst amplitude (0x81) registers, their resets (12, 12) and CAP_LO's composite bit follow it; `luma_b` = LUMA_REGS port B (pixel_color3's luma, phase, amplitude one clock later), `luma_o` = `{blanking_level, burst_amplitude, luma_b}`. White line, NTSC-50, lumacode stay GEN_LUMA_CHROMA's. |
 | 27 | trx64uk 09 | HAVE_EEPROM on `rst_req`, the host's write port | ours (K1.6). m1nl 05 hands `handle_persist` `rst_req` where v1.20 handed `rst`, which only the sequence lifts: with a request of a few clocks the chip pass never ran and `rst` never fell. A request now (re)starts the read (rst up, warm-up pass, chip pass in reset, rst down, registers pass), a write in progress is dropped; the passes test `rst`. The registers pass's `write_ram` takes positional arguments (named ones are not Verilog-2005; yosys refuses). `chip` starts as the 6569R3. `hw_tgl/hw_a/hw_d/hw_ack`: the host's write into the overlay registers (`write_ram`, from_cpu 0, no persist), one per toggle, in the VIC half at phase 8, not while the EEPROM read runs. The colour/luma read-modify-write sets `*_aw` (the port pointer's auto-increment) only for a CPU write (`*_wr_cpu`); upstream also incremented after the registers pass's writes. |
 | 28 | trx64uk 10 | CAP_LO's bit order, the host's display flags, lumacode | ours (K1.8, D23). `registers_ram.vi`: CAP_LO in the order of `common.vh`'s CAP_*_BIT (bit 0 RGB ... bit 7 HIRES), the masks Kawari's utility tests (`disks/util/include/kawari.h` CAP_RGB_BIT 1 ...); upstream's list puts RGB at bit 7 and HIRES at bit 0. `common.vh`: HAS_CONFIG_LUMA_CAP with CONFIGURABLE_LUMAS and the composite registers (upstream tests CONFIGURABLE_LUMA, which no build defines), HAS_RGB_CAP / HAS_DVI_CAP with HOST_RGB / HOST_DVI. HOST_FLAGS: `host_flags`, DISPLAY_FLAGS b5:0 and b7 and DISPLAY_FLAGS2 b0 and b2 as registers (written, read back, persisted bit for bit, restored by the chip pass and the registers pass), out on `flags_o`; without NEED_RGB / GEN_LUMA_CHROMA upstream persisted 0 for every DISPLAY_FLAGS bit (and swaps b4/b5 in the persisted byte). LUMACODE with HOST_FLAGS: `lumacode` / `lumacode_ff` for the luma lookup's symbols. |
+| 29 | trx64uk 11 | the extensions' unlock out | ours (K1 D18, 2026-12-02): `vicii.v` output `kw_ext_o` = `extra_regs_activated` (0 without WITH_EXTENSIONS), for c64_turbo.v: the turbo registers answer only while Kawari is locked, and in turbo Kawari's $2F-$3F are bus cycles while it is unlocked. |
 
 Parity check: the set of changed lines `v1.20..HEAD` in `registers_common.vi` equals m1nl's `dbdc3d9..0ca04f4` in `registers_scaled.v` (sorted line sets, whitespace aside); `vicii.v` and `addressgen.v` differ only in the resolutions above.
 
@@ -86,15 +87,17 @@ locks: `spi_lock` 0 (closed: no raw SPI from the C64, the utility's EEPROM edito
 (saves open).
 K1.8 (2026-12-01): output `flags_o` (patch 28) through c64_top.v (`vic_flags_o`) and c64_core.v (`kw_flags`, with `kw_chip_o`) to top.v:
 HDMI's raster lines (vic_scaler.v `scan`), av_out.v's white line and NTSC-50; the chip selects the 6567R56A's raster in top.v.
+K1 D18 (2026-12-02): output `kw_ext_o` (patch 29) through c64_top.v (`vic_kw_ext`) to c64_turbo.v (`kw_ext`).
 
 ## Open points
 
-1. Turbo vs. extension registers (outside hdl). In turbo mode reads of $D02F-$D03F return $FF (c64_turbo.v:395 `vi < 48`) and posted
-   writes there reach nothing (trx64uk 03 covers the standard registers only): unlock, ports, blitter, math are unusable in turbo.
-   Proposal: c64_turbo.v treats $D02F-$D03F (and mirrors) as slow when built with extensions. Alex's decision.
-2. Turbo registers collide with Kawari's: the turbo answers every read of $D030, $D031, $D03C (+ $D07A/$D07B) at normal speed
-   (c64_turbo.v:249-255, c64_bus_arbiter.v:408-409 `bus = tr_dout`), shadowing Kawari's math result bytes ($D030/$D031) and
-   VIDEO_MEM_2_LO ($D03C); a Kawari write to $D030 toggles the turbo's C128 mode when enabled. Alex's decision.
+1. Closed by K1 D18 (built 2026-12-02, patch 29): in turbo, while Kawari is unlocked, every access to $2F-$3F (every mirror in
+   $D000-$D3FF) is a bus cycle (c64_turbo.v `c_kx`); while it is locked a write to $3F is one, so the unlock reaches Kawari in turbo.
+   Before, reads there returned $FF (`vi < 48`) and posted writes reached nothing (trx64uk 03 covers the standard registers only).
+2. Closed by K1 D18 (built 2026-12-02): the turbo registers ($D030, $D031, $D0BC with the mirrors of its 6-bit decode, $D07A/$D07B)
+   answer a read only while Kawari is locked and their own switch is on (c64_turbo.v `treg`, `tr_oe`), and take a write only while
+   Kawari is locked. Before, they answered every read at normal speed, switch off too ($FF), and hid Kawari's math result bytes
+   ($D030/$D031) and VIDEO_MEM_2_LO ($D03C, Kawari demo 1's ball.prg: its colour rotation's `inc $D03C` read $FF).
 3. `stall` x 5152fbb: stall freezes `phi_phase_start` (not `dot_rising`) and is raised on [0] only; v1.20 puts cycle_type, vc/rc,
    sprite_mc++ and refc-- on [0] (char_buf_counter++ was there already). On trx64uk `vic_stall` cannot rise: c64_mem.v answers each
    read the next clock (`cmd_ready = 1`, `rdata_valid <= cmd_valid && !cmd_we`), so `mem_rdata_valid_combined` is never 0.
@@ -121,3 +124,6 @@ HDMI's raster lines (vic_scaler.v `scan`), av_out.v's white line and NTSC-50; th
   51 of the reDIP SID's generate blocks as before); `patch -p1` of 0027 on the tree before reproduces `hdl/` byte for byte;
   `designs/c64_kawari/sim/kw_eeprom` (iverilog) runs Kawari with HAVE_EEPROM against `kw_eeprom.v`: both reads, a persist write,
   the host's writes.
+- K1 D18 (patch 29): `ci/lint.sh bits:c64_kawari` ok; yosys parse of c64_core (build.tcl's sources): no new implicit nets;
+  `patch -p1` of 0029 on the tree before reproduces `hdl/vicii.v`; `designs/c64_kawari/sim/turbo/run.py kawari regs` PASS, the control
+  (c64_turbo.v before D18) FAILED 7.

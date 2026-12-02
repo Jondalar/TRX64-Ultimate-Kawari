@@ -33,6 +33,11 @@ raster registers. Every other access is a real C64 bus cycle at normal speed, wi
 BA/AEC rules. **Time stays real time:** PHI2, the VIC, the CIA timers and TOD, the SID and the
 drive run at their normal rates whatever the CPU does (§5.0). The app stays unchanged.
 
+trx64uk (this repository, K1 D18, built 2026-12-02): the turbo registers answer a read only while VIC-II Kawari's extensions are
+locked and their own switch is on, and take a write only while Kawari is locked; while it is unlocked ("VIC2" into `$D03F`)
+`$D02F-$D03F` and every mirror are Kawari's, in turbo as bus cycles (a write to `$D03F` is one while it is locked too, the unlock
+sequence). `c64_turbo.v` (`kw_ext`, `c_kx`, `treg`), bench `designs/c64_kawari/sim/turbo/run.py kawari`.
+
 At 1 MHz (Turbo Control "Off", or a speed index of 0) the machine is the machine of today,
 bit for bit: same CPU clock enable, same bus cycles, Lorenz 297/297.
 
@@ -300,7 +305,8 @@ A new block `c64_turbo.v` in `c64_top`, plus small changes in `cpu6510.v`, `c64_
 | RAM, any address the PLA maps to RAM (incl. under ROM/I/O when mapped out, writes under ROM) | fast, port B | internal |
 | BASIC, KERNAL, CHAR ROM | fast, port B ROM half | internal block RAM |
 | `$00`/`$01` | fast, inside `cpu6510` | the port is in the CPU; the RAM write underneath behaves as the 1 MHz path does (sim A/B, §8.1) |
-| `$D030/$D031/$D0BC`, `$D07A/B` | fast, `c64_turbo` | our own registers (§3.2); UPic's resync pair costs nothing only if both stores land in one PHI2 cycle |
+| `$D030/$D031/$D0BC`, `$D07A/B` | fast, `c64_turbo` | our own registers (§3.2); UPic's resync pair costs nothing only if both stores land in one PHI2 cycle. trx64uk: only while Kawari is locked (K1 D18) |
+| Kawari's `$D02F-$D03F` (trx64uk, K1 D18) | slow (bus) while Kawari is unlocked; a write to `$D03F` while it is locked | the posted write and the register vector cover the standard registers only |
 | VIC colour registers `$D020-$D02E`, **writes** | **fast**, side port into kawari (below) | Q2: drop-in for Gideon; UPic needs eight stores per PHI2 cycle (TRX64 868 §1) |
 | `$D011`, `$D012` **reads** | fast: raster from kawari's position (the T21 `POS` tap), other `$D011` bits from a write shadow | UPic's row sync polls `$D012` ~38 times per row on TRX64 (868 §9); as bus cycles each poll costs ~1 PHI2 and the row start moves by up to 8 pixels |
 | Other VIC registers (incl. `$D019`, collision `$D01E/F` reads, all non-colour writes), SID, CIA 1/2, colour RAM | **slow** (one PHI2 bus cycle) | sub-cycle access inside reDIP/CIA cores and the VIC's non-colour logic is a larger machine (TRX64 868 §7); Gideon's cost unknown (Q12) |
