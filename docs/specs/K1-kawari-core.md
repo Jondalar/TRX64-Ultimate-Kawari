@@ -585,4 +585,6 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   K1.8's rows); `scaler` (3600 s), `avout` (1500 s), `text_geom` (1800 s) TIMEOUT on GitHub's runner, which TRX64-Ultimate gives 1.5 times
   its timeouts (K3 takes that). TRX64-Ultimate's run 46559760817 passes all five of its own. None of the six was in the TODO; now in
   K1's row. A documentation push starts no run (`pipeline.yml` paths-ignore), so the pipeline is
-  dispatched on main (extra none): it finds the release and packs `uk-main-<sha>` without Vivado.
+  dispatched on main (extra none): run 46976807646 (e9fb908) green, no Vivado, the core lane packed `trx64uk.cor` with the D18 bitstream
+  (artifact `deliver-trx64uk`). A dispatched run makes no pre-release (`pipeline.yml` prerelease: push events only); `uk-main-<sha>` comes
+  with the next push to main that is neither docs-only nor `[sims]` while benches are red.
