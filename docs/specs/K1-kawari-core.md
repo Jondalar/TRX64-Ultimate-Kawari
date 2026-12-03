@@ -594,3 +594,5 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   stops the lane. Their fixes stay open in K1's row.
 - 2026-12-03: D18 pre-release: run 47050682127 (b0cab55, push without `[sims]`) green, no Vivado (`c64uk-228629fb3644b36d` restored),
   published `uk-main-b0cab555` in the builds repository (`trx64uk.cor`, `trex_crt.u2a`). Board test of D18 by Alex open.
+- 2026-12-03: board (Alex, `uk-main-78a7a177`, a video): Kawari demo 1's `ball.prg` shows the ball red and white, turning (the
+  video's frames read): D18 holds on the board. Alex: "Voila ! Gute Arbeit".
