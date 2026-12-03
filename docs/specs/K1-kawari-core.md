@@ -592,3 +592,5 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   `text_geom` (1337 s alone); red: `pixlayer`, `kw_eeprom`, `hdmi_timing` as before, `avout` TIMEOUT after 2250 s. Alex: "Nimm die benches
   aus der Pflicht Pfad", for the known red ones: these four are in `ci/sims.red` (K3 §2), reported, not fatal; a fifth red bench still
   stops the lane. Their fixes stay open in K1's row.
+- 2026-12-03: D18 pre-release: run 47050682127 (b0cab55, push without `[sims]`) green, no Vivado (`c64uk-228629fb3644b36d` restored),
+  published `uk-main-b0cab555` in the builds repository (`trx64uk.cor`, `trex_crt.u2a`). Board test of D18 by Alex open.
