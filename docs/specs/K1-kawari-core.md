@@ -604,4 +604,5 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   on 9bf25e0. Tag run 47155628904 green (39 benches from the cache, the three of `ci/sims.red` reported), pre-release
   `uk-v0.2.0-9bf25e0c`; `tools/release_trx64uk.sh` checked it and published its four files (Alex: all of them, not only the `.cor`).
   SHA-256 of `trx64uk.cor` 96cb495c3a86d4531d371abb9658506b082d35995ad646ab59444e0c84fd3c26. The script titles a release "TRX64
-  Ultimate <x.y.z>" (`tools/release_trx64uk.sh:127`): renamed to "TRX64 Kawari 0.2.0" by hand.
+  Ultimate <x.y.z>" (`tools/release_trx64uk.sh:127`): renamed to "TRX64 Kawari 0.2.0" by hand; the script says "TRX64 Kawari" since
+  (Alex: "Ja bitte").

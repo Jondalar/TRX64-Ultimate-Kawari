@@ -124,7 +124,7 @@ TAGSHA="$(gh api "repos/$MC_SRC_REPO/commits/v$REL" --jq .sha 2>/dev/null || tru
 [ "$TAGSHA" = "$COMMIT" ] || die "tag v$REL is $TAGSHA, the pre-release was built from $COMMIT: release stopped"
 echo "    tag v$REL names $COMMIT"
 echo ">>> release v$REL in $MC_SRC_REPO"
-gh release create "v$REL" --repo "$MC_SRC_REPO" --verify-tag --draft --title "TRX64 Ultimate $REL" --notes-file "$NOTES" "${assets[@]}"
+gh release create "v$REL" --repo "$MC_SRC_REPO" --verify-tag --draft --title "TRX64 Kawari $REL" --notes-file "$NOTES" "${assets[@]}"
 want="${#assets[@]}"
 have="$(gh release view "v$REL" --repo "$MC_SRC_REPO" --json assets --jq '.assets | length')"
 [ "$have" = "$want" ] || die "the draft holds $have assets, $want were attached: left as a draft"
