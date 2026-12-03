@@ -85,7 +85,8 @@ fi
 # others, one at a time, longest first.
 SOLO_TIMEOUT=2400
 # CI_SIMS_TMO_PCT: every timeout of ci/sims.txt in percent on this runner (default 100), the solo lane still chosen by the listed
-# value. GitHub's hosted runner (4 vCPU, its speed varies by a third: scaler alone 1368 s, then 1825 s) takes 150, matrix.yml.
+# value. GitHub's hosted runner (4 vCPU, its speed varies by a third: TRX64-Ultimate's scaler alone 1368 s, then 1825 s) takes 150,
+# matrix.yml.
 TMO_PCT="${CI_SIMS_TMO_PCT:-100}"
 case "$TMO_PCT" in ''|*[!0-9]*) echo "CI_SIMS_TMO_PCT=$TMO_PCT is no percentage" >&2; exit 2 ;; esac
 want=" $* "

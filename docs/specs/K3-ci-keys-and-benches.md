@@ -1,7 +1,8 @@
 # K3 — bench keys hash code only, a bench is keyed by what it reads (copy of MultiCore's and TRX64-Ultimate's bench algorithms)
 
-**Status:** 🔨 built 2026-12-02; run 46978737833 (`[sims]`) took the records (38 benches "PASS (record taken)"), its job was red, so
-the cache kept nothing; since 2026-12-03 the four red benches are in `ci/sims.red` (known red, not fatal).
+**Status:** 🔨 built 2026-12-02; run 46978737833 (`[sims]`) took the records (37 benches "PASS (record taken)"), its job was red, so
+the cache kept nothing; since 2026-12-03 the four red benches are in `ci/sims.red` (known red, not fatal). Run 47052454640 reported them
+so, but `scaler` ran past its timeout and the job was red again; `scaler` has `JOBS=4` and 4800 s since (§2).
 **Repo:** TRX64-Ultimate-Kawari: `ci/` (`lib.sh` files_key, `sims.sh`, `sims.txt`, `sims.deps`, `lint.sh`, new `code_hash.py`,
 `codehash-requirements.txt`, `install_codehash.sh`, `test_code_hash.py`, `test_key_failstop.sh`, `simreads.c`, `simreads.py`, `sims.reads`,
 `sims.threads`, `sims.red`), `tools/check_sims_reads.py`, `.github/workflows/matrix.yml` and `nightly.yml`.
@@ -40,8 +41,9 @@ also moved the gateware key and asked ten design questions for the Hetzner path 
   `--record`). Parallel benches on the core budget, longest first, a bench wider than the budget alone; then the long ones alone. Budget:
   `-j`, else `CI_SIMS_CORES`, else `CI_SIMS_JOBS` capped to half the cpus. `KEY_EPOCH` 2. Every bench runs under the preload; its first PASS
   writes the runner's record (`$CI_SIMS_OK/reads/<bench>`, inside the cached `ci-cache`) and the marker under the recorded key.
-- `ci/sims.threads`: `scaler` 3, `text_geom` 3 (`JOBS=3` -> `xargs -P` in their `run.sh`); every other bench 1 (no background job; the
-  `JOBS=3` of the Verilator benches reaches only `verilator --build -j`). `ci/sims.reads`: no committed record (records are taken on Linux).
+- `ci/sims.threads`: `scaler` 4 (`JOBS=4`, 2026-12-03, §5), `text_geom` 3 (`JOBS` -> `xargs -P` in their `run.sh`); every other
+  bench 1 (no background job; the `JOBS=3` of the Verilator benches reaches only `verilator --build -j`). `ci/sims.reads`: no committed
+  record (records are taken on Linux).
 - `matrix.yml` sims job: `CI_SIMS_TMO_PCT: "150"`; `matrix.yml` and `nightly.yml`: `CI_SIMS_CORES=$(nproc)` instead of `CI_SIMS_JOBS` (the
   hosted job has the runner alone; MultiCore's half would take the parallel benches from four to two, and the tier-2 job of run 46944339525
   ran over three hours at four, against `timeout-minutes: 350`).
@@ -65,12 +67,15 @@ also moved the gateware key and asked ten design questions for the Hetzner path 
 - `ci/sims.sh --key`, `--limit`, `CI_SIMS_TMO_PCT=1x5` refused; the scheduler in a scratch repository with four fake benches (one wider
   than the budget, one failing, one solo): order and timeouts as above, the second run cached PASS for the three that passed.
 - `ci/lint.sh tree` and `bits:c64_kawari`: every check ok, the new ones included.
-- Not provable here: the preload (`simreads.c` needs Linux: `O_TMPFILE`, `/proc`). Run 46978737833 shows it: 38 benches
+- Not provable here: the preload (`simreads.c` needs Linux: `O_TMPFILE`, `/proc`). Run 46978737833 shows it: 37 benches
   "PASS (record taken)"; four budget slots in parallel, seven alone; `scaler` 5010 s and `text_geom` 1337 s alone pass at 150 %.
 - `ci/sims.red` (2026-12-03, the builder's bash 5.2, a scratch repository, fake code hash): `ok`, `redfail` (listed, fails), `redpass`
   (listed, passes) -> rc 0, `redfail` under KNOWN RED, `redpass` "take it off"; plus `newfail` (not listed) -> rc 1, `FAILED: newfail`.
   `ci/lint.sh bits:c64_kawari` refuses a name that is no bench and a line without a reason. The Mac's bash 3.2 cannot run `ci/sims.sh`
   (an empty array under `set -u`).
+- Run 47052454640 (c4b94d8, dispatch `extra=sims`, sims job 5 h 0 min): `ci/sims.red` in CI: `avout` (TIMEOUT 2250 s), `kw_eeprom`,
+  `hdmi_timing`, `pixlayer` under "KNOWN RED (ci/sims.red, reported, not fatal)"; 36 PASS "(record taken)"; `FAILED: scaler` (TIMEOUT
+  after 5400 s alone, 5010 s in run 46978737833 with the same inputs).
 
 ## 4. Known limits
 
@@ -89,8 +94,14 @@ also moved the gateware key and asked ten design questions for the Hetzner path 
   Checked: TRX64-Ultimate's `main` (GitHub, fde82e2) has no code hash, MultiCore's `main` no Hetzner path. Q1-Q10 dropped with that
   design; Q6 (the core budget on GitHub's runner) answered by the copy (TRX64-Ultimate's four at a time).
 - 2026-12-02: built (§2), proven locally (§3). Not yet run in CI.
-- 2026-12-03: run 46978737833 (9513d1e, `[sims]`, sims job 4 h 32 min): 38 PASS "(record taken)", red `pixlayer`, `kw_eeprom`,
+- 2026-12-03: run 46978737833 (9513d1e, `[sims]`, sims job 4 h 32 min): 37 PASS "(record taken)", red `pixlayer`, `kw_eeprom`,
   `hdmi_timing`, `avout` (TIMEOUT 2250 s); the job red, so pack, pre-release and the cache were skipped. Alex: "Also was Tun? Nimm die
   benches aus der Pflicht Pfad", then chose "Nur die 6 roten" (of two options; the other: all benches); at the run's end four were
   red (`scaler`, `text_geom` passed), and those four went into `ci/sims.red` (§2, §3). Pushed without `[sims]`: the next `[sims]` run
   proves the green stage.
+- 2026-12-03: Alex: "lass mal mit benches laufen bitte im gh runner, damit das mal einmal durch ist". Run 47052454640 (c4b94d8,
+  dispatch `extra=sims`): the four of `ci/sims.red` reported, not fatal, as built; `scaler` (unchanged inputs) TIMEOUT after 5400 s alone
+  (5010 s the run before: 7 % room), so the job was red and the cache kept nothing again (§3). Alex chose `JOBS=4` and 4800 s for `scaler`
+  (of four: `JOBS=4` and 4800 s, 4800 s only, `JOBS=4` only, `ci/sims.red`): it runs alone, so the fourth cpu was idle; limit 7200 s at
+  150 %. `ci/sims.sh`'s comment on the runner's speed named TRX64-Ultimate's `scaler` times as if they were this tree's: fixed. Run
+  46978737833 had 37 PASS, not 38 as written here and in K1 §5 (41 benches, four red): corrected. Pushed with `[sims]`.

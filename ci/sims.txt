@@ -35,7 +35,9 @@
 2|input|1200|JOBS=3 sh designs/c64_kawari/sim/input/run.sh
 # U16: vic_scaler on hdmi_timing, every HDMI row at every scale (33 runs with K1.8's R56A rows, 8 hires runs (K1.5, K1.8), 6 VIC restarts (K1 D26) + 4 controls); the timing per row; the mode request path,
 # the synthesizer bytes and the scale register; the TMDS bit repeater; the freeze text's geometry per row and scale
-1|scaler|3600|JOBS=3 sh designs/c64_kawari/sim/scaler/run.sh
+# JOBS=4 and 4800 s (K3, 2026-12-03): it runs alone, so all four cpus of GitHub's runner; with JOBS=3 and 3600 s it took 5010 s in run
+# 46978737833, then ran past 5400 s (3600 s at 150 %) in run 47052454640 on the same code
+1|scaler|4800|JOBS=4 sh designs/c64_kawari/sim/scaler/run.sh
 # U23: av_out, the analogue picture on the A/V port, in each System Mode: sync widths and period, RGB and Y/C levels, burst, composite, halt,
 # hires at full resolution, a Kawari colour register write and Kawari's luma, phase and amplitude (K1.5); the 6567R56A's raster, the white line, NTSC-50 (K1.8)
 1|avout|1500|sh designs/c64_kawari/sim/avout/run.sh
