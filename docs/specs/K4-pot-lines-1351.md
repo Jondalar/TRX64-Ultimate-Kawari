@@ -1,7 +1,8 @@
 # K4 — the joystick ports' POT lines: paddles, a 1351, and the USB mouse as a 1351 (port of TRX64-Ultimate U29)
 
 **Status:** 🔨 built 2026-12-03 on `main`: RTL, registers, pins, descriptor and the bench `pot` ported from TRX64-Ultimate's U29 (cda5365 and
-D8 461db43); the local checks pass (§4). The bitstream comes with the push's pipeline (Vivado on Hetzner). Board tests open (§5).
+D8 461db43); the local checks pass (§4). Run 47054882318 built the bitstream (28,784 LUT, WNS +0.126 ns) and pre-released
+`uk-main-78a7a177`. Board tests open (§5).
 **Repo:** TRX64-Ultimate-Kawari: `cores/trx_sid/rtl/pot_port.v` (new), `trx_sid.v`, `c64_trx_sid.v`; `cores/icepi/c64_top.v`,
 `c64_redip_sid.v`; `designs/c64_kawari/top.v`, `c64_core.v`, `trx_io.v`, `pins.xdc`, `build.tcl`, `sim/pot/`;
 `software/trx64uk/gateware/c64_kawari.toml`, `software/trx64uk/base/desc.toml`; `ci/sims.txt`, `ci/sims.deps`; `PROVENANCE.md`.
@@ -9,7 +10,7 @@ D8 461db43); the local checks pass (§4). The bitstream comes with the push's pi
 **Source (read only):** TRX64-Ultimate (GitHub) `main` cda34b53 (PR #17): U29's commits cda5365 (the build) and 461db43 (D8); its spec
 `docs/specs/U29-pot-lines-1351.md` there holds the decisions D1-D8 and the design.
 
-Open (one line, as in the TODO table): bitstream run; board: USB mouse as 1351 (Alex), real 1351 / paddles and D8 (MultiCore's tester)
+Open (one line, as in the TODO table): board: USB mouse as 1351 (Alex), real 1351 / paddles and D8 (MultiCore's tester)
 
 ## 1. Origin and scope
 
@@ -48,7 +49,7 @@ As U29 §3: comparators through two flip-flops in `sys_clk` into `c64_core` `pot
 USB pad's buttons, the generator for port 1 while POT_MODE b0); `trx_sid` exports the discharge phase; `pot_pins` in `top.v` (`cpu_clk`)
 drives PADDLE_DIS / PADDLE_ADJ per phase from POT_PINS; registers `trx_io` page 0 0x050 POT_PINS, 0x051 POT_MODE, 0x052 POT_X1, 0x053 POT_Y1.
 
-## 4. Checks (2026-12-03, this Mac)
+## 4. Checks (2026-12-03)
 
 - Bench `sh designs/c64_kawari/sim/pot/run.sh` (iverilog): **56 checks PASS**; negative controls all caught: `strobe` 4 checks, `phase` 11,
   `ports` 7, `cross` 5, `pins` 11, `regs` 6 (the same counts as U29's).
@@ -57,12 +58,13 @@ drives PADDLE_DIS / PADDLE_ADJ per phase from POT_PINS; registers `trx_io` page 
 - yosys `read_verilog -sv -noautowire` of `c64_top.v`, `top.v`, `c64_core.v`, `trx_io.v`, `trx_sid.v`, `c64_trx_sid.v`, `pot_port.v`: no
   implicit net (a module with one undeclared net is refused the same way).
 - Record 6 compiled with SDK 0.6.3's `descrec.py` (TOML B sizes, `menu.toml` + `desc.toml`): 66,949 bytes (66,929 before); `pot.*` resolve.
-- Not checked here: Vivado (LUT, timing; c64_kawari had 28,751 LUT at K1 D26, U29 cost TRX64-Ultimate no measurable LUT and left WNS
-  +0.024 ns there), the `SID_REDIP` build (not built by CI), the board.
+- Vivado (run 47054882318, 78a7a17, on Hetzner, 16 min): bitstream `c64uk-44abd1519565f591`, 28,784 LUT (88.3 %; +33 against K1
+  D26's 28,751), WNS +0.126 ns (D26: +0.117), all timing constraints met; the core lane packed `trx64uk.cor`, the emulator tests passed,
+  pre-release `uk-main-78a7a177` (`trx64uk.cor`, `trex_crt.u2a`).
+- Not checked: the `SID_REDIP` build (not built by CI), the board.
 
 ## 5. Open
 
-- The bitstream: this push's pipeline (gateware key moves; Vivado on Hetzner).
 - Board, the USB mouse as a 1351 on port 1: Alex.
 - Board, a real 1351 and paddles in both ports, and D8 (port 1 crossed): TRX64-Ultimate's U29 §5 (MultiCore's tester); Alex has neither.
 
@@ -70,3 +72,5 @@ drives PADDLE_DIS / PADDLE_ADJ per phase from POT_PINS; registers `trx_io` page 
 
 - 2026-12-03: the TRX64-Ultimate session reports U29 merged (cda34b53) and the commits to take; Alex: "Ja" (K row). Ported and checked
   locally (§2, §4).
+- 2026-12-03: run 47054882318 (78a7a17) green end to end on Hetzner: 28,784 LUT, WNS +0.126 ns (§4); pre-release `uk-main-78a7a177`.
+  Not yet on the board.
