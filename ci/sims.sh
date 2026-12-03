@@ -18,7 +18,8 @@
 # starts when its cost fits into what is left, the longest first. A bench whose listed timeout is SOLO_TIMEOUT or more runs after the
 # others, alone. A bench passes when its command exits 0, its output has a PASS (or PASSED) line and no FAIL, FAILED or TIMEOUT line,
 # and it ends within its timeout (ci/sims.txt's, times CI_SIMS_TMO_PCT / 100). A failing bench does not stop the others: the summary
-# at the end lists all of them, and the stage fails if one did.
+# at the end lists all of them, and the stage fails if one did, unless ci/sims.red lists it as known red (Alex, 2026-12-03): then its
+# verdict is reported under KNOWN RED and the stage goes on. A bench without a result fails the stage even when listed there.
 #
 # Per-bench cache (T31): a bench has a key over the content (ci/lib.sh files_key: comments and documentation left out) of exactly the
 # files ci/sims.deps lists for it (no line there: the whole tree) or its record, its name and command in ci/sims.txt (not its
@@ -434,7 +435,10 @@ if [ ${#solo[@]} -gt 0 ]; then
   done < <(printf '%s\n' "${solo[@]}" | sort -rn)
 fi
 
+# the known red benches (ci/sims.red): their failure is reported, not fatal
+red_known=" $(awk -F'|' '!/^[ \t]*(#|$)/ { print $1 }' "$ROOT/ci/sims.red" 2>/dev/null | tr '\n' ' ') "
 failed=()
+soft=()
 summary=()
 for i in "${!names[@]}"; do
   name="${names[$i]}"
@@ -451,9 +455,10 @@ for i in "${!names[@]}"; do
   IFS='|' read -r verdict secs _ < "$logdir/$name.result"
   note=""
   case "$verdict" in
-    PASS*) ;;
+    PASS*) [[ "$red_known" != *" $name "* ]] || note="  (listed in ci/sims.red, passed: take it off)" ;;
     SKIPPED*) note="  (no ROM source reached: not red, not cached)" ;;
-    *) failed+=("$name") ;;
+    *) if [[ "$red_known" == *" $name "* ]]; then soft+=("$name"); note="  known red (ci/sims.red): reported, not fatal"
+       else failed+=("$name"); fi ;;
   esac
   summary+=("$(printf '%-16s %-22s %4ss%s' "$name" "$verdict" "$secs" "$note")")
 done
@@ -461,5 +466,6 @@ done
 echo
 echo "=== summary (tier $tier)"
 printf '%s\n' "${summary[@]}"
+if [ ${#soft[@]} -gt 0 ]; then echo "KNOWN RED (ci/sims.red, reported, not fatal): ${soft[*]}"; fi
 if [ ${#failed[@]} -gt 0 ]; then echo "FAILED: ${failed[*]}"; exit 1; fi
 echo "=== sims done in $(lap)"

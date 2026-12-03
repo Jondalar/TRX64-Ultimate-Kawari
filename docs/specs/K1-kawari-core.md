@@ -588,3 +588,7 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   dispatched on main (extra none): run 46976807646 (e9fb908) green, no Vivado, the core lane packed `trx64uk.cor` with the D18 bitstream
   (artifact `deliver-trx64uk`). A dispatched run makes no pre-release (`pipeline.yml` prerelease: push events only); `uk-main-<sha>` comes
   with the next push to main that is neither docs-only nor `[sims]` while benches are red.
+- 2026-12-03: K3's run 46978737833 (9513d1e, `[sims]`, 4 h 32 min) at 150 % timeouts: 38 PASS, among them `scaler` (5010 s alone) and
+  `text_geom` (1337 s alone); red: `pixlayer`, `kw_eeprom`, `hdmi_timing` as before, `avout` TIMEOUT after 2250 s. Alex: "Nimm die benches
+  aus der Pflicht Pfad", for the known red ones: these four are in `ci/sims.red` (K3 §2), reported, not fatal; a fifth red bench still
+  stops the lane. Their fixes stay open in K1's row.

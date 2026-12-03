@@ -20,7 +20,7 @@
 #  - the public tree (tools/check_public_tree.py, U20 A8): its selftest, the tree, its unit tests (ci/private.txt against ci/roms.txt, the hook)
 # bits:c64_kawari:
 #  - the RTL (designs/*/*.v): syntax only (yosys -defer), no elaboration; the VHDL and the benches are analysed by the benches of stage sims
-#  - ci/sims.txt: every bench's script exists
+#  - ci/sims.txt: every bench's script exists; ci/sims.red: every known red bench is in ci/sims.txt and has a reason
 # core:trx64uk:
 #  - software/trx64uk (U18): the pinned SDK's reverse lint (rtl_check.py lint-src) on our libraries' sources and uci/; the SDK from SDK_FETCH
 #    (fetch_sdk.sh: --release, the default, MultiCore's release in the builds repository; --download, our Gitea registry, for a pin with sdk_package)
@@ -111,7 +111,7 @@ check "verilog syntax" bash -c '
   for f in $(git ls-files | grep -E "^designs/[^/]+/[^/]+\.v$"); do
     yosys -q -p "read_verilog -sv -defer -I cores/icepi -I cores/icepi/vicii-kawari/hdl $f" >/tmp/lint.log 2>&1 || { echo "$f"; tail -5 /tmp/lint.log; rc=1; }
   done; exit $rc'
-check "sims.txt" python3 - <<'PY'
+check "sims.txt, sims.red" python3 - <<'PY'
 import os, re, sys
 ok = True
 names = set()
@@ -127,6 +127,18 @@ for n, line in enumerate(open("ci/sims.txt"), 1):
     for path in re.findall(r"designs/[\w./-]+", f[3]):
         if not os.path.exists(path):
             print(f"ci/sims.txt:{n}: {path} does not exist"); ok = False
+red = set()
+for n, line in enumerate(open("ci/sims.red"), 1):
+    if not line.strip() or line.lstrip().startswith("#"):
+        continue
+    f = line.rstrip("\n").split("|", 1)
+    if len(f) != 2 or not f[1].strip():
+        print(f"ci/sims.red:{n}: want bench|reason"); ok = False; continue
+    if f[0] not in names:
+        print(f"ci/sims.red:{n}: {f[0]} is no bench of ci/sims.txt"); ok = False
+    if f[0] in red:
+        print(f"ci/sims.red:{n}: {f[0]} twice"); ok = False
+    red.add(f[0])
 sys.exit(0 if ok else 1)
 PY
 fi

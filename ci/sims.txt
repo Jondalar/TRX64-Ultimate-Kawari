@@ -1,5 +1,7 @@
 # tier|name|timeout in seconds|command (bash, from the repository root)
-# Tier 1 (minutes) runs on every push, tier 2 on main, workflow_dispatch and [sims] (ci/select.sh).
+# No push runs a bench unless it asks: the matrix runs both tiers (-t 2) on [sims], the dispatch input extra=sims, integration,
+# integ-*, release/* and tags (ci/select.sh sims-demand); the Nightly (by hand only) runs them too. Tier 1 alone: ci/sims.sh by hand.
+# A bench in ci/sims.red is known red: its failure is reported and does not fail the stage.
 # A bench counts when its exit status or a PASS line decides (ci/sims.sh).
 #
 # Not listed, and why:
