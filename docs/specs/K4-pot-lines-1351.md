@@ -61,6 +61,7 @@ drives PADDLE_DIS / PADDLE_ADJ per phase from POT_PINS; registers `trx_io` page 
 - Vivado (run 47054882318, 78a7a17, on Hetzner, 16 min): bitstream `c64uk-44abd1519565f591`, 28,784 LUT (88.3 %; +33 against K1
   D26's 28,751), WNS +0.126 ns (D26: +0.117), all timing constraints met; the core lane packed `trx64uk.cor`, the emulator tests passed,
   pre-release `uk-main-78a7a177` (`trx64uk.cor`, `trex_crt.u2a`).
+- Bench `pot` in CI: run 47100057505 (68614b0, `[sims]`) "PASS (record taken)", 129 s.
 - Not checked: the `SID_REDIP` build (not built by CI), the board.
 
 ## 5. Open
@@ -74,3 +75,4 @@ drives PADDLE_DIS / PADDLE_ADJ per phase from POT_PINS; registers `trx_io` page 
   locally (§2, §4).
 - 2026-12-03: run 47054882318 (78a7a17) green end to end on Hetzner: 28,784 LUT, WNS +0.126 ns (§4); pre-release `uk-main-78a7a177`.
   Not yet on the board.
+- 2026-12-03: bench `pot` passed in CI (run 47100057505, §4).

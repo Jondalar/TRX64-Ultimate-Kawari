@@ -40,7 +40,9 @@
 1|scaler|4800|JOBS=4 sh designs/c64_kawari/sim/scaler/run.sh
 # U23: av_out, the analogue picture on the A/V port, in each System Mode: sync widths and period, RGB and Y/C levels, burst, composite, halt,
 # hires at full resolution, a Kawari colour register write and Kawari's luma, phase and amplitude (K1.5); the 6567R56A's raster, the white line, NTSC-50 (K1.8)
-1|avout|1500|sh designs/c64_kawari/sim/avout/run.sh
+# 2000 s (K3, 2026-12-03): at 1500 s (2250 s at 150 %) it timed out in runs 46944339525 and 46978737833 and passed in 2031 s in run
+# 47100057505, on the same code
+1|avout|2000|sh designs/c64_kawari/sim/avout/run.sh
 # K1.6: Kawari's settings EEPROM: the image the app writes reaches Kawari after RELOAD, Kawari's persist write lands in the image,
 # the live path changes Kawari's registers with no C64 bus cycle, the window answers while the machine's clock stands
 1|kw_eeprom|600|sh designs/c64_kawari/sim/kw_eeprom/run.sh

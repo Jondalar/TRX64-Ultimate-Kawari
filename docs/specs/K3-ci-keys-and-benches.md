@@ -1,8 +1,7 @@
 # K3 — bench keys hash code only, a bench is keyed by what it reads (copy of MultiCore's and TRX64-Ultimate's bench algorithms)
 
-**Status:** 🔨 built 2026-12-02; run 46978737833 (`[sims]`) took the records (37 benches "PASS (record taken)"), its job was red, so
-the cache kept nothing; since 2026-12-03 the four red benches are in `ci/sims.red` (known red, not fatal). Run 47052454640 reported them
-so, but `scaler` ran past its timeout and the job was red again; `scaler` has `JOBS=4` and 4800 s since (§2).
+**Status:** ✅ done 2026-12-03: run 47100057505 (68614b0, `[sims]`) green, 39 of 42 benches PASS, the three known red of `ci/sims.red`
+reported, not fatal; the job's cache was saved (§3). Built 2026-12-02; the runs before were red (§5).
 **Repo:** TRX64-Ultimate-Kawari: `ci/` (`lib.sh` files_key, `sims.sh`, `sims.txt`, `sims.deps`, `lint.sh`, new `code_hash.py`,
 `codehash-requirements.txt`, `install_codehash.sh`, `test_code_hash.py`, `test_key_failstop.sh`, `simreads.c`, `simreads.py`, `sims.reads`,
 `sims.threads`, `sims.red`), `tools/check_sims_reads.py`, `.github/workflows/matrix.yml` and `nightly.yml`.
@@ -10,7 +9,7 @@ so, but `scaler` ran past its timeout and the job was red again; `scaler` has `J
 **Sources (read only):** TRX64U-MultiCore `origin/main` 07729bd58 (T215, T174 D5, `ci/sims.threads`); TRX64-Ultimate (GitHub) 7ae6396 and
 fef6947 (2026-12-01).
 
-Open (one line, as in the TODO table): next [sims] run green with the four known red benches, its cache kept
+Open (one line, as in the TODO table): none
 
 ## 1. Origin and scope
 
@@ -76,12 +75,16 @@ also moved the gateware key and asked ten design questions for the Hetzner path 
 - Run 47052454640 (c4b94d8, dispatch `extra=sims`, sims job 5 h 0 min): `ci/sims.red` in CI: `avout` (TIMEOUT 2250 s), `kw_eeprom`,
   `hdmi_timing`, `pixlayer` under "KNOWN RED (ci/sims.red, reported, not fatal)"; 36 PASS "(record taken)"; `FAILED: scaler` (TIMEOUT
   after 5400 s alone, 5010 s in run 46978737833 with the same inputs).
+- Run 47100057505 (68614b0, push `[sims]`, sims job 3 h 58 min, benches 237 min): 42 of 42 run, 39 PASS "(record taken)" (`scaler`
+  4076 s alone with `JOBS=4`, `pot` 129 s, `avout` 2031 s), KNOWN RED `kw_eeprom`, `hdmi_timing`, `pixlayer`; `avout` noted "listed in
+  ci/sims.red, passed: take it off"; job green, "Cache saved with key: ci-cache-sims-c64_kawari-68614b02…"; pre-release
+  `uk-main-68614b02`.
 
 ## 4. Known limits
 
-- `pixlayer`, `kw_eeprom`, `hdmi_timing` and `avout` are red (K1 §5) and run at every `[sims]` run though known red (67 min of bench
-  time in run 46978737833: `avout` 2250 s till its timeout, `pixlayer` 1042 s alone, `hdmi_timing` 749 s): their fixes are K1's, each
-  takes its line out of `ci/sims.red`.
+- `pixlayer`, `kw_eeprom` and `hdmi_timing` are red (K1 §5) and run at every `[sims]` run though known red (no PASS marker; 26 min of
+  bench time in run 47100057505: `pixlayer` 924 s, `hdmi_timing` 613 s, `kw_eeprom` 0 s): their fixes are K1's, each takes its line out
+  of `ci/sims.red`.
 - A record only grows (MultiCore's limit). A bench file whose parse has errors is hashed raw, so a comment there still moves that bench's
   key (seen: `vicii-kawari/hdl/sprites.v`, `vicii_kawari.vh`, `c64_redip_sid/sid_multi.sv`).
 - `BUILD.md:17-20` still describes the Gitea stages (found here, not K3's file).
@@ -105,3 +108,7 @@ also moved the gateware key and asked ten design questions for the Hetzner path 
   (of four: `JOBS=4` and 4800 s, 4800 s only, `JOBS=4` only, `ci/sims.red`): it runs alone, so the fourth cpu was idle; limit 7200 s at
   150 %. `ci/sims.sh`'s comment on the runner's speed named TRX64-Ultimate's `scaler` times as if they were this tree's: fixed. Run
   46978737833 had 37 PASS, not 38 as written here and in K1 §5 (41 benches, four red): corrected. Pushed with `[sims]`.
+- 2026-12-03: run 47100057505 (68614b0, `[sims]`) green (§3): `scaler` 4076 s with `JOBS=4`, the cache saved; K3 done. `avout` passed
+  (2031 s of 2250 s, same code as its two timeouts); Alex chose "Raus + Timeout 2000" (of three: that, out only, keep it listed): out
+  of `ci/sims.red`, 2000 s in `ci/sims.txt` (3000 s at 150 %; below `SOLO_TIMEOUT`, so still in the parallel lane). The key of a bench
+  is its name and command, not its timeout (`ci/sims.sh` `bench_key`), so `avout`'s PASS marker stays valid.
