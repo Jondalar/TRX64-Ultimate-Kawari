@@ -30,7 +30,7 @@ block = "ident"
 
 # ---- trx_io.v (0x101A0000-0x101AFFFF, ultimate_sys.vhd:846 region r_cw, page = addr[15:12]) ------------------------------------------------------
 
-# page 0 0x000-0x00F: the standard block (trx_io.v:304-316): "TRX2", the capability bytes (constants of the bitstream: 0xF1, 0x42, caps3), BUILD
+# page 0 0x000-0x00F: the standard block (trx_io.v:362-372): "TRX2", the capability bytes (constants of the bitstream: 0xF1, 0x42, caps3), BUILD
 [[block]]
 name = "ident"
 module = "trx_io"
@@ -75,8 +75,8 @@ size = 0x10
   width = 32
   dir = "r"
 
-# page 0 0x040-0x04D: the reSID8 filter control of the two UltiSIDs' engines (trx_io.v:253-266 write, :327-340 read; rs8_cfg :172-173 goes to the SID
-# engine, top.v:716, :978). Per engine u = 0, 1: fcsel the cutoff source (c64_redip_sid/sid_multi.sv:105, reDIP-SID/gateware/sid_filter.sv:260: 0 the
+# page 0 0x040-0x04D: the reSID8 filter control of the two UltiSIDs' engines (trx_io.v:305-318 write, :383-396 read; rs8_cfg :201-202 goes to the SID
+# engine, top.v:729, :1019). Per engine u = 0, 1: fcsel the cutoff source (c64_redip_sid/sid_multi.sv:105, reDIP-SID/gateware/sid_filter.sv:260: 0 the
 # chip model's own, 1 the 6581 curve, 2 the 8580's), auto b0 the resonance and b1 the digis follow the chip model (sid_multi.sv:103-104), the 6581
 # curve's base (9 bits) and offset (11 bits) as 16-bit registers, low byte first, the two engines' pairs interleaved (stride 4), bypass b0 the filter
 # off. Written by u64cfg.cc (trx64u's SID settings); the names are those of the SDK's map `sid`.
@@ -151,6 +151,62 @@ size = 0xE
     name = "filter_off"
     shift = 0
     bits = 1
+
+# page 0 0x050-0x053, U29 (TRX64-Ultimate, K4): the joystick ports' POT lines (trx_io.v:319-322 write, :397-400 read; pot_pins goes to top.v's
+# pot_pins, the other three to c64_core and pot_port in c64_top; cores/trx_sid/rtl/pot_port.v). pot_pins: PADDLE_DIS and PADDLE_ADJ per phase of the
+# SID's POT counter, bits 0-3 in the discharge phase, bits 4-7 in the count phase, each as driven, level (reset 0: both released; the app writes 0x31
+# at every start, ../base/desc.toml reset_write). pot_mode b0: port 1's POT lines come from pot_x1 / pot_y1, not from its comparators: the USB mouse
+# as a 1351 (the base's mouse library writes all three, desc.toml [mouse]). The names are those of TRX64U-MultiCore's cores (block pot).
+[[block]]
+name = "pot"
+module = "trx_io"
+owner = "core"
+address = 0x101A0050
+size = 0x4
+  [[block.property]]
+  name = "pot_pins"
+  offset = 0x0
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "dis_drive"
+    shift = 0
+    bits = 1
+    [[block.property.field]]
+    name = "dis_level"
+    shift = 1
+    bits = 1
+    [[block.property.field]]
+    name = "adj_drive"
+    shift = 2
+    bits = 1
+    [[block.property.field]]
+    name = "adj_level"
+    shift = 3
+    bits = 1
+    [[block.property.field]]
+    name = "count_pins"
+    shift = 4
+    bits = 4
+  [[block.property]]
+  name = "pot_mode"
+  offset = 0x1
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "override"
+    shift = 0
+    bits = 1
+  [[block.property]]
+  name = "pot_x1"
+  offset = 0x2
+  width = 8
+  dir = "rw"
+  [[block.property]]
+  name = "pot_y1"
+  offset = 0x3
+  width = 8
+  dir = "rw"
 
 # page 0 0x100-0x103 (trx_sys.v, the C64's clock): the gate (trx_sys.v:101 read, :204 write); 0x104-0x13F read 0 since K1 D8
 [[block]]
@@ -246,7 +302,7 @@ size = 0x10
   width = 32
   dir = "r"
 
-# page 4: the cartridge (trx_io.v:269-295 write, :343-355 read), the cartridge library's map; the descriptor ends at 0x06A
+# page 4: the cartridge (trx_io.v:326-348 write, :404-415 read), the cartridge library's map; the descriptor ends at 0x06A
 [[block]]
 name = "c64cart"
 module = "trx_io"
@@ -255,7 +311,7 @@ address = 0x101A4000
 size = 0x6B
 map = "c64cart"
 
-# page 6 0x060-0x0A7: the pixel layer and the still capture (trx_io.v:201-202 hands page 6 over; top.v:1128-1130 pix_layer.v: bytes 0-2 stage, byte 3
+# page 6 0x060-0x0A7: the pixel layer and the still capture (trx_io.v:240-241 hands page 6 over; top.v:1173-1176 pix_layer.v: bytes 0-2 stage, byte 3
 # commits :181-202, byte 0 latches a read :204-210; the registers :160-166, :188-197). The base's: its video service (video.cc) takes the still
 # (still_en, still_base, still_status) and the menu's layer, by the offsets of its own video.h (PX_*, STILL_*), not through this table. No SDK map has the block, so it keeps its properties.
 [[block]]
@@ -377,7 +433,7 @@ size = 0x48
     shift = 16
     bits = 16
 
-# page 6 0x0C0-0x0C7: the freeze menu's text layer (top.v:1143-1145 c64_text.v:103-120: ctrl's b1:0 written at byte 3, b31:24 read the layer's version 2)
+# page 6 0x0C0-0x0C7: the freeze menu's text layer (top.v:1188-1190 c64_text.v:103-120: ctrl's b1:0 written at byte 3, b31:24 read the layer's version 2)
 [[block]]
 name = "trx_text"
 module = "c64_text"
@@ -456,7 +512,7 @@ size = 0x14
   width = 32
   dir = "r"
 
-# page 9: Kawari's settings EEPROM (K1.6; trx_io.v:223 kwp hands page 9 over with off[10:0], :272-284; cores/icepi/kw_eeprom.v: the image
+# page 9: Kawari's settings EEPROM (K1.6; trx_io.v:237 kwp hands page 9 over with off[10:0], :286-298; cores/icepi/kw_eeprom.v: the image
 # :100 write, :157-158 read; the registers :108, :159-166 read, :168-182 write). A byte access takes the toggle handshake; the window answers
 # while the machine is paused. Offsets 0x405-0x7FF read 0, 0x800-0xFFF are 0x000-0x7FF again (bit 11 not decoded).
 [[block]]
@@ -932,7 +988,7 @@ size = 0x10
   dir = "r"
 
 # 0x10060600: the ICAP loader (MultiCore T239.3 D37, a port of the host's loader; ultimate_sys.vhd:858-859 region r_icap, :1313-1342 write,
-# :1349-1358 read; top.v:551-560 the byte bit reversal and ICAPE2 X32 on cpu_clk), the base's map icap: the way back to the MultiCore host
+# :1349-1358 read; top.v:564-573 the byte bit reversal and ICAPE2 X32 on cpu_clk), the base's map icap: the way back to the MultiCore host
 # (IPROG with WBSTAR 0, the contract's section 7). c64_kawari has no partition and no port lock, so there is no block `partition` (+0x20, +0x21):
 # the base then does no partial load, no port release and no decouple write, and takes the board as the host's only with a valid hand-over page.
 [[block]]
@@ -1022,8 +1078,8 @@ size = 0x3
   dir = "r"
 
 # 0x10100500: the mixer's gains (ultimate_sys.vhd:1205-1222, a write decode of its own at address bits 23:8 = 0x1005 outside the regions; writes only,
-# no read). A right and a left byte per source: 0x00-0x03 the two UltiSIDs (sid_gains to the SID mixer, top.v:980), 0x04-0x07 the two SID sockets
-# (sock_gains, top.v:827), 0x08-0x0B the sampler's two channels (sid_gains2, top.v:981). Nothing decodes a byte from 0x0C up.
+# no read). A right and a left byte per source: 0x00-0x03 the two UltiSIDs (sid_gains to the SID mixer, top.v:1021), 0x04-0x07 the two SID sockets
+# (sock_gains, top.v:856), 0x08-0x0B the sampler's two channels (sid_gains2, top.v:1022). Nothing decodes a byte from 0x0C up.
 [[block]]
 name = "audio_mixer"
 module = "ultimate_sys"
@@ -1038,7 +1094,7 @@ size = 0xC
   dir = "w"
 
 # 0x10100540 and 0x10100544: the speaker's four gains spk_gain(0..3) (ultimate_sys.vhd:1223-1226, the same write decode; writes only), of which the
-# speaker plays the highest (mix_spk :1497-1500, top.v:1195). Two blocks: +0x02 and +0x03 between them decode nothing.
+# speaker plays the highest (mix_spk :1497-1500, top.v:1240). Two blocks: +0x02 and +0x03 between them decode nothing.
 [[block]]
 name = "speaker_mixer"
 module = "ultimate_sys"
