@@ -599,3 +599,9 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
 - 2026-12-03: K3's run 47100057505 (68614b0, `[sims]`) green: `avout` passed in 2031 s on the code of its two timeouts, so it was the
   runner's speed: out of `ci/sims.red`, timeout 2000 s (Alex, K3 §5). Red and in `ci/sims.red`: `pixlayer`, `kw_eeprom`,
   `hdmi_timing`. Pre-release `uk-main-68614b02` (the K4 bitstream `c64uk-44abd1519565f591`).
+- 2026-12-03: release v0.2.0 (Alex: "Der stand ist gut, mach einen 0.2.0 Release bitte"). The first tag (575b72e) came before the
+  README's status was updated; Alex chose to tag again: tag run 47154582583 cancelled, the tag deleted, README (9bf25e0), tag `v0.2.0`
+  on 9bf25e0. Tag run 47155628904 green (39 benches from the cache, the three of `ci/sims.red` reported), pre-release
+  `uk-v0.2.0-9bf25e0c`; `tools/release_trx64uk.sh` checked it and published its four files (Alex: all of them, not only the `.cor`).
+  SHA-256 of `trx64uk.cor` 96cb495c3a86d4531d371abb9658506b082d35995ad646ab59444e0c84fd3c26. The script titles a release "TRX64
+  Ultimate <x.y.z>" (`tools/release_trx64uk.sh:127`): renamed to "TRX64 Kawari 0.2.0" by hand.
