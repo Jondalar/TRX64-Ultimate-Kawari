@@ -27,15 +27,17 @@ Timewarp ring) to make that room, and TRX64 Ultimate stays as it is.
   program unlocks them.
 - **Kawari's settings in the core's own settings file** (`trx64uk.cfg`): the Kawari utility (its EEPROM, emulated) and the core menu's
   page Kawari (F5 Video) edit the same values. Four chip models (6567R8, 6569R3, 6567R56A, 6569R1); the chip sets the video standard.
-- **The rest of TRX64 Ultimate's C64**: drive, cartridge port, REU, UCI and the SID sockets. Left out: the monitor, the Timewarp ring and
-  the UDP video/audio streams.
+- **The joystick ports' POT lines**: paddles and a 1351 mouse in either port; a USB mouse acts as a 1351 in port 1.
+- **The rest of TRX64 Ultimate's C64**: drive (a 1541 or a 1581), cartridge port, REU, UCI, the SID sockets and the turbo (its registers
+  give way to Kawari's while a program has Kawari unlocked). Left out: the monitor, the Timewarp ring and the UDP video/audio streams.
 
 ## Status
 
-First release v0.1.0 (2026-11-30); on the board Elite in its Kawari version (25 fps) runs. Written, not yet built by the CI and not on
-the board (K1.8): the 6567R56A's own timing (HDMI at ~61 Hz), every hires pixel on 576p / 480p, Kawari's display flags and capability
-bits, and the 1581. Plan, decisions and open questions: [docs/specs/K1-kawari-core.md](docs/specs/K1-kawari-core.md);
-the list: [TODO.md](TODO.md).
+Release v0.2.0 (2026-12-03; the first, v0.1.0, 2026-11-30). On the board: Elite in its Kawari version (25 fps) runs, and Kawari demo 1's
+`ball.prg` shows its own colours with the turbo in the core. New in v0.2.0 and not yet tried on the board: the 6567R56A's own timing (HDMI
+at ~61 Hz), every hires pixel on 576p / 480p, Kawari's display flags and capability bits, the 1581, the HDMI picture aligned again after a
+chip change or "Restart core" (now a cold boot), and the POT lines. Three benches are known red (`pixlayer`, `kw_eeprom`, `hdmi_timing`).
+Plan, decisions and open questions: [docs/specs/K1-kawari-core.md](docs/specs/K1-kawari-core.md); the list: [TODO.md](TODO.md).
 
 `BUILD.md`, `INSTALL.md`, `docs/manual/` and the other inherited documents still describe TRX64 Ultimate; they get rewritten as this core
 takes shape.
