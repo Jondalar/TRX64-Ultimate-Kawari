@@ -606,3 +606,12 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   SHA-256 of `trx64uk.cor` 96cb495c3a86d4531d371abb9658506b082d35995ad646ab59444e0c84fd3c26. The script titles a release "TRX64
   Ultimate <x.y.z>" (`tools/release_trx64uk.sh:127`): renamed to "TRX64 Kawari 0.2.0" by hand; the script says "TRX64 Kawari" since
   (Alex: "Ja bitte").
+- 2026-12-04: HDMI audio, the IEC 60958 channel status block. The MultiCore session reported its T283 (issue #189 there: a strict TV,
+  Sony KDL-22S5700, played no sound): `packet_picker.sv` tested the frame counter's old value, so the counter reached 192, every block
+  was 196 frames and carried two B flags 4 frames apart. Ours had it too: `hdmi_enc/packet_picker.sv:111-113` (in the bitstream,
+  `build.tcl:125`) and `cores/icepi/hdmi/packet_picker.sv` (its instance in `vicii_kawari.v` is under `WITH_DVI`, not built). Alex:
+  "machen, bauen". Both files are MultiCore's 5175223b8 byte for byte (Mikey351AU's patch: wrap on the new value), `packet_picker.diff`
+  regenerated (only its hunk lines moved; equal to MultiCore's but the paths), PROVENANCE's HDMI row corrected (the fork, `WITH_DVI`).
+  Check (local, not in CI: this tree has no encoder bench): MultiCore's `host/sim/hdmi_enc/tb_hdmi_enc.v` at 5175223b8, which checks
+  that B flags are 192 frames apart, run on our `hdmi_enc/` in mode 0: PASS, 4 blocks checked; the old `packet_picker.sv` FAIL, 5 of 9
+  blocks 4 frames long. Board: HDMI sound still plays (Alex).
