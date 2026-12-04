@@ -33,7 +33,8 @@ Timewarp ring) to make that room, and TRX64 Ultimate stays as it is.
 
 ## Status
 
-Release v0.2.0 (2026-12-03; the first, v0.1.0, 2026-11-30). On the board: Elite in its Kawari version (25 fps) runs, and Kawari demo 1's
+Release v0.2.1 (2026-12-04; v0.2.0 2026-12-03; the first, v0.1.0, 2026-11-30). v0.2.1 fixes the HDMI audio for strict screens: each
+IEC 60958 channel status block is 192 frames with one block start (it was 196 with two, and a strict TV played no sound). On the board: Elite in its Kawari version (25 fps) runs, and Kawari demo 1's
 `ball.prg` shows its own colours with the turbo in the core. New in v0.2.0 and not yet tried on the board: the 6567R56A's own timing (HDMI
 at ~61 Hz), every hires pixel on 576p / 480p, Kawari's display flags and capability bits, the 1581, the HDMI picture aligned again after a
 chip change or "Restart core" (now a cold boot), and the POT lines. Three benches are known red (`pixlayer`, `kw_eeprom`, `hdmi_timing`).

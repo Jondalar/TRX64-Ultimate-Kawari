@@ -615,3 +615,5 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   Check (local, not in CI: this tree has no encoder bench): MultiCore's `host/sim/hdmi_enc/tb_hdmi_enc.v` at 5175223b8, which checks
   that B flags are 192 frames apart, run on our `hdmi_enc/` in mode 0: PASS, 4 blocks checked; the old `packet_picker.sv` FAIL, 5 of 9
   blocks 4 frames long. Board: HDMI sound still plays (Alex).
+- 2026-12-04: run 47311308695 (bb08ab5) green on Hetzner: bitstream `c64uk-749e092b4a1dac1e`, 28,752 LUT, WNS +0.018 ns, all timing
+  constraints met; pre-release `uk-main-bb08ab51`. Alex: release 0.2.1 with it; README's status names v0.2.1 before the tag.
