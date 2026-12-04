@@ -617,3 +617,7 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   blocks 4 frames long. Board: HDMI sound still plays (Alex).
 - 2026-12-04: run 47311308695 (bb08ab5) green on Hetzner: bitstream `c64uk-749e092b4a1dac1e`, 28,752 LUT, WNS +0.018 ns, all timing
   constraints met; pre-release `uk-main-bb08ab51`. Alex: release 0.2.1 with it; README's status names v0.2.1 before the tag.
+- 2026-12-04: release v0.2.1 (https://github.com/Jondalar/TRX64-Ultimate-Kawari/releases/tag/v0.2.1), tag on 137d86a. Tag run
+  47316060990 green: the bitstream from the cache (`c64uk-749e092b4a1dac1e`), 10 of 42 benches run, the three of `ci/sims.red`
+  reported, the cache saved; pre-release `uk-v0.2.1-137d86a0`, checked and published by `tools/release_trx64uk.sh` (four files).
+  SHA-256 of `trx64uk.cor` 3fd5158d085fdc4401a49b5d4b37c58acc88c88bea0ecdab319b8e4cc8261864.
