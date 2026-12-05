@@ -100,3 +100,5 @@ drives PADDLE_DIS / PADDLE_ADJ per phase from POT_PINS; registers `trx_io` page 
 - 2026-12-05: U29 D10, Mouse Sensitivity default 1 for every C64-based core (Alex, via MultiCore and confirmed here); TRX64-Ultimate
   2bbb954 (its run 47517815272 green) taken (§2, §4).
 - 2026-12-05: D9's run 47512074583 green (§4); not yet on the board.
+- 2026-12-05: D10's run 47520813346 (c14cec9) green, the bitstream from the cache; pre-release `uk-main-c14cec99` (`trx64uk.cor`
+  99a371eb..., 3,632,546 bytes), sent to MultiCore for its pin. Not yet on the board.
