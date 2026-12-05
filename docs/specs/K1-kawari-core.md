@@ -621,3 +621,6 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   47316060990 green: the bitstream from the cache (`c64uk-749e092b4a1dac1e`), 10 of 42 benches run, the three of `ci/sims.red`
   reported, the cache saved; pre-release `uk-v0.2.1-137d86a0`, checked and published by `tools/release_trx64uk.sh` (four files).
   SHA-256 of `trx64uk.cor` 3fd5158d085fdc4401a49b5d4b37c58acc88c88bea0ecdab319b8e4cc8261864.
+- 2026-12-05: board, v0.2.1 (uploaded by FTP, size checked): HDMI sound plays (Alex: "ton ist einwandfrei"). His screen is not a
+  strict one: the test shows the fix keeps the sound; a strict sink with it was MultiCore's (#189's reporter, their NES). The test of
+  2026-12-04 ~18:40 ran `uk-main-78a7a177` (v0.2.0's bitstream, without the fix).
