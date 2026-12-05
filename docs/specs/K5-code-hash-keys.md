@@ -1,7 +1,8 @@
 # K5 — every CI key hashes code only: a comment never starts a build, a bench or a boot (port of TRX64-Ultimate U31)
 
 **Status:** 🔨 built 2026-12-05 on `main`: TRX64-Ultimate's U31 (MultiCore's T215 normaliser on every key and on "changed") taken 1:1;
-local proofs green (§4). CI run pending.
+local proofs green (§4); CI run 47537179546 (f3c98d1) green, the new key built once on Hetzner (WNS +0.072 ns, as under the old key),
+pre-release `uk-main-f3c98d11`. Open: the builder's key code list (§5).
 **Repo:** TRX64-Ultimate-Kawari: `ci/code_hash.py`, `ci/test_code_hash.py`, `ci/install_codehash.sh` (TRX64-Ultimate's, replacing K3's
 MultiCore copies), `ci/ephemeral/codehash.sh` (new); `ci/lib.sh` (`tree_key`, `files_key`), `ci/lane.sh` (`differs`), `ci/dispatch.py`;
 `ci/ephemeral/vivado_build.sh`; `.github/workflows/matrix.yml` (`hz_publish`); `ci/lint.sh`, `ci/test_key_failstop.sh`; comments in
@@ -11,7 +12,7 @@ MultiCore copies), `ci/ephemeral/codehash.sh` (new); `ci/lib.sh` (`tree_key`, `f
 PR #23 to `integration`, its CI run 47523772526 green; its spec `docs/specs/U31-code-hash-keys.md` there. U31 is the port of TRX64U-MultiCore
 T215.
 
-Open (one line, as in the TODO table): CI run; builder key code list keycode-uk.txt (MultiCore's repo)
+Open (one line, as in the TODO table): builder key code list keycode-uk.txt (MultiCore's repo)
 
 ## 1. Origin
 
@@ -89,16 +90,24 @@ U31's D1-D8 hold here as they are written there; what differs is named.
    `designs/c64_kawari/build.tcl`, `hdmi_enc/packet_picker.sv`, `vicii-kawari/hdl/sprites.v`, `hdl/common.vh`, `cores/icepi/vicii_kawari.vh`,
    `c64_redip_sid/sid_multi.sv`, `reDIP-CIA` `cia_control.sv`: a comment there still moves the key (the safe side). As U31 measured: in
    Tcl/XDC a trailing `;# comment` added moves the key (the `;` is a token).
+5. **CI:** run 47537179546 (f3c98d1, no `[sims]`): every job green. The dispatcher (trx64u-build, Python 3.10) named the missing entry
+   `c64uk-f8938b90918a2be3`, the key of the Mac (Python 3.12, arm64). Lint tree (trx64u-sim): the self-test and the digest check green.
+   Hetzner: `codehash.sh` copied `/opt/codehash` of the trx64u-build image and checked it in vivado-env:2024.1; Vivado ran once for the new
+   key (16 min, pass 1 `ExtraTimingOpt`): c64_kawari **WNS +0.072 ns**, the WNS of the same RTL under the old key (K4, run 47512074583).
+   `hz_publish` installed the pins on the hosted runner and published `uk-bit-c64uk-f8938b90918a2be3`; the bitstream lane fetched it; the
+   core lane said "the gateware: no, its TOML A: no, the app: no" (the RTL did not change, only its key's hash: the switch itself); the
+   emulator test and the pre-release `uk-main-f3c98d11` green.
 
 ## 5. Open
 
-- The CI run of this commit: the dispatcher's key in trx64u-build, the Hetzner build of the new key (one Vivado run, D8), `hz_publish`
-  with its install.
 - The builder's key code (MultiCore's `trx64mc-builder`, row `kawari`): its list `keycode-uk.txt` names the files the builder takes the
   key from; with `ci/lib.sh` calling `ci/code_hash.py`, the list needs `ci/code_hash.py` and `ci/codehash-requirements.txt` too, or a
-  builder build (`VIVADO_HOST=builder`) fails its key. Today `VIVADO_HOST` is `hetzner`, which does not involve the builder.
+  builder build (`VIVADO_HOST=builder`) fails its key. Today `VIVADO_HOST` is `hetzner`, which does not involve the builder. MultiCore told
+  2026-12-05; its repository, its and Alex's call.
 
 ## 6. Status and history
 
 - 2026-12-05: TRX64-Ultimate's session: U31 green (run 47523772526, 0c96563), with its list of what it took from MultiCore and what not.
   Taken 1:1 here (§3), proven locally (§4).
+- 2026-12-05: pushed f3c98d1; run 47537179546 green (§4.5): the new key `c64uk-f8938b90918a2be3` built once on Hetzner, WNS +0.072 ns.
+  MultiCore told about `keycode-uk.txt` (§5).
