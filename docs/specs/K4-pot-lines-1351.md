@@ -2,15 +2,15 @@
 
 **Status:** 🔨 built 2026-12-03 on `main`: RTL, registers, pins, descriptor and the bench `pot` ported from TRX64-Ultimate's U29 (cda5365 and
 D8 461db43); the local checks pass (§4). Run 47054882318 built the bitstream (28,784 LUT, WNS +0.126 ns) and pre-released
-`uk-main-78a7a177`. Board tests open (§5).
+`uk-main-78a7a177`. U29 D9 taken 2026-12-05 (port 1's comparators not crossed, §2). Board tests open (§5).
 **Repo:** TRX64-Ultimate-Kawari: `cores/trx_sid/rtl/pot_port.v` (new), `trx_sid.v`, `c64_trx_sid.v`; `cores/icepi/c64_top.v`,
 `c64_redip_sid.v`; `designs/c64_kawari/top.v`, `c64_core.v`, `trx_io.v`, `pins.xdc`, `build.tcl`, `sim/pot/`;
 `software/trx64uk/gateware/c64_kawari.toml`, `software/trx64uk/base/desc.toml`; `ci/sims.txt`, `ci/sims.deps`; `PROVENANCE.md`.
 **Number:** K4 (registry: the TODO table in `TODO.md`).
-**Source (read only):** TRX64-Ultimate (GitHub) `main` cda34b53 (PR #17): U29's commits cda5365 (the build) and 461db43 (D8); its spec
-`docs/specs/U29-pot-lines-1351.md` there holds the decisions D1-D8 and the design.
+**Source (read only):** TRX64-Ultimate (GitHub) `main` cda34b53 (PR #17): U29's commits cda5365 (the build), 461db43 (D8) and 5a95974 (D9,
+branch `u29-d9`, PR #19); its spec `docs/specs/U29-pot-lines-1351.md` there holds the decisions D1-D9 and the design.
 
-Open (one line, as in the TODO table): board: USB mouse as 1351 (Alex), real 1351 / paddles and D8 (MultiCore's tester)
+Open (one line, as in the TODO table): board: USB mouse as 1351 (Alex), real 1351 / paddles (MultiCore's tester)
 
 ## 1. Origin and scope
 
@@ -18,9 +18,11 @@ The TRX64-Ultimate session, 2026-12-03: U29 merged, "Commits to take, in order: 
 only)". Alex: "Ja" to porting it as a K row. Until K4 trx64uk had no PADDLE pins: the SID's POT inputs came only from the USB pad's buttons,
 so a paddle or a 1351 in a port read 0xFF, and `desc.toml`'s `[mouse]` named no register.
 
-What U29 decided holds here unchanged (its D1-D8): MultiCore's `pot_port.v` (ours from TRX64-Ultimate, byte for byte, D3/D8), the SID's POT
+What U29 decided holds here unchanged (its D1-D9): MultiCore's `pot_port.v` (ours from TRX64-Ultimate, byte for byte, D3/D9), the SID's POT
 counter one clock after `phi2_n` (D5), the registers at `trx_io` page 0 0x050-0x053 (D6), POT_PINS = 0x31 at every start by the descriptor's
-`[[reset_write]]` (D7), port 1's comparators crossed on the board (D8: `PADDLE_CMP[3:0]` = Y1 X1 X2 Y2, medium confidence).
+`[[reset_write]]` (D7), the comparators not crossed (D9, 2026-12-05: `PADDLE_CMP[3:0]` = X1 Y1 X2 Y2; D8's cross was a misreading of
+board readings taken while MultiCore's SID wrapper returned POT X for a $D41A read; MultiCore's tester read a real 1351 in both ports with
+this order in its c128 and c64scpu, its T269 §5).
 
 ## 2. What changed against TRX64-Ultimate's commits
 
@@ -42,6 +44,10 @@ on this tree's context and were put in by hand, with the same lines:
 - Comments: the U29 spec path is `docs/specs/K4-pot-lines-1351.md` here; `trx64u.cor` -> `trx64uk.cor`; the U26 protopad sentence of
   `c64_top.v` left out (no U26 here).
 - Not taken: TRX64-Ultimate's `TODO.md`, its U29 spec, d7bb3b0 and 71bf4e9 (docs only).
+- U29 D9 (TRX64-Ultimate 5a95974, 2026-12-05): `pot_port.v` byte-identical to it again; the comment lines of `c64_core.v`, `top.v`,
+  `pins.xdc`, and the bench (`tb_pot.v`'s board model, `run.sh`'s control `cross`, which now swaps to the crossed order) applied with the
+  paths changed; `c64_top.v`'s hunk did not apply on this tree's context and was put in by hand (the same line). Not taken: its `TODO.md`,
+  U29 spec and PROVENANCE row (ours changed to the same effect).
 
 ## 3. Design
 
@@ -63,11 +69,13 @@ drives PADDLE_DIS / PADDLE_ADJ per phase from POT_PINS; registers `trx_io` page 
   pre-release `uk-main-78a7a177` (`trx64uk.cor`, `trex_crt.u2a`).
 - Bench `pot` in CI: run 47100057505 (68614b0, `[sims]`) "PASS (record taken)", 129 s.
 - Not checked: the `SID_REDIP` build (not built by CI), the board.
+- D9 (2026-12-05): bench `pot` (local) 56 checks PASS, the six controls caught (`cross` 5 checks, `ports` 7), as TRX64-Ultimate's.
 
 ## 5. Open
 
 - Board, the USB mouse as a 1351 on port 1: Alex.
-- Board, a real 1351 and paddles in both ports, and D8 (port 1 crossed): TRX64-Ultimate's U29 §5 (MultiCore's tester); Alex has neither.
+- Board, a real 1351 and paddles in both ports: MultiCore's tester passed a real 1351 in both ports with D9's order (c128, c64scpu,
+  2026-12-05); not tried with this core; Alex has neither.
 
 ## 6. Status and history
 
@@ -76,3 +84,5 @@ drives PADDLE_DIS / PADDLE_ADJ per phase from POT_PINS; registers `trx_io` page 
 - 2026-12-03: run 47054882318 (78a7a17) green end to end on Hetzner: 28,784 LUT, WNS +0.126 ns (§4); pre-release `uk-main-78a7a177`.
   Not yet on the board.
 - 2026-12-03: bench `pot` passed in CI (run 47100057505, §4).
+- 2026-12-05: MultiCore reported D8 wrong (its T269 §5); TRX64-Ultimate reversed it as U29 D9 (5a95974, its run 47503219197 green) and asked
+  us to take its commit rather than fix it apart. Taken (§2, §4); Alex: the sessions settle such timing among themselves.
