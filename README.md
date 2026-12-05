@@ -33,11 +33,13 @@ Timewarp ring) to make that room, and TRX64 Ultimate stays as it is.
 
 ## Status
 
-Release v0.2.1 (2026-12-04; v0.2.0 2026-12-03; the first, v0.1.0, 2026-11-30). v0.2.1 fixes the HDMI audio for strict screens: each
-IEC 60958 channel status block is 192 frames with one block start (it was 196 with two, and a strict TV played no sound). On the board: Elite in its Kawari version (25 fps) runs, and Kawari demo 1's
-`ball.prg` shows its own colours with the turbo in the core. New in v0.2.0 and not yet tried on the board: the 6567R56A's own timing (HDMI
-at ~61 Hz), every hires pixel on 576p / 480p, Kawari's display flags and capability bits, the 1581, the HDMI picture aligned again after a
-chip change or "Restart core" (now a cold boot), and the POT lines. Three benches are known red (`pixlayer`, `kw_eeprom`, `hdmi_timing`).
+Release v0.2.2 (2026-12-05; v0.2.1 2026-12-04, v0.2.0 2026-12-03, the first, v0.1.0, 2026-11-30). v0.2.2: paddles or a real 1351 in
+port 1 read X and Y the right way round (v0.2.0 and v0.2.1 had them swapped), and the USB mouse's "Mouse sensitivity" starts at 1 (it was
+8). v0.2.1 fixed the HDMI audio for strict screens (each IEC 60958 channel status block is 192 frames with one block start). On the board:
+Elite in its Kawari version (25 fps) runs, Kawari demo 1's `ball.prg` shows its own colours with the turbo in the core, and the HDMI sound
+plays with v0.2.1's fix. New in v0.2.0 and not yet tried on the board: the 6567R56A's own timing (HDMI at ~61 Hz), every hires pixel on
+576p / 480p, Kawari's display flags and capability bits, the 1581, the HDMI picture aligned again after a chip change or "Restart core" (now
+a cold boot), and the POT lines. Three benches are known red (`pixlayer`, `kw_eeprom`, `hdmi_timing`).
 Plan, decisions and open questions: [docs/specs/K1-kawari-core.md](docs/specs/K1-kawari-core.md); the list: [TODO.md](TODO.md).
 
 `BUILD.md`, `INSTALL.md`, `docs/manual/` and the other inherited documents still describe TRX64 Ultimate; they get rewritten as this core

@@ -624,3 +624,6 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
 - 2026-12-05: board, v0.2.1 (uploaded by FTP, size checked): HDMI sound plays (Alex: "ton ist einwandfrei"). His screen is not a
   strict one: the test shows the fix keeps the sound; a strict sink with it was MultiCore's (#189's reporter, their NES). The test of
   2026-12-04 ~18:40 ran `uk-main-78a7a177` (v0.2.0's bitstream, without the fix).
+- 2026-12-05: Alex: release 0.2.2 ("Mach 0.2.2 ja"; to MultiCore: "1, saubere Version 0.2.2", the build MultiCore 0.3.0 RC3 pins),
+  the content of `uk-main-c14cec99`: K4's U29 D9 (port 1's POT comparators not crossed) and D10 (Mouse Sensitivity default 1).
+  README's status names v0.2.2 before the tag.
