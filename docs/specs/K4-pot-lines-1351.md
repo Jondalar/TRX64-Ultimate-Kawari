@@ -2,13 +2,15 @@
 
 **Status:** 🔨 built 2026-12-03 on `main`: RTL, registers, pins, descriptor and the bench `pot` ported from TRX64-Ultimate's U29 (cda5365 and
 D8 461db43); the local checks pass (§4). Run 47054882318 built the bitstream (28,784 LUT, WNS +0.126 ns) and pre-released
-`uk-main-78a7a177`. U29 D9 taken 2026-12-05 (port 1's comparators not crossed, §2). Board tests open (§5).
+`uk-main-78a7a177`. U29 D9 taken 2026-12-05 (port 1's comparators not crossed, §2), and D10 (the USB mouse's Mouse Sensitivity defaults to 1, §2).
+Board tests open (§5).
 **Repo:** TRX64-Ultimate-Kawari: `cores/trx_sid/rtl/pot_port.v` (new), `trx_sid.v`, `c64_trx_sid.v`; `cores/icepi/c64_top.v`,
 `c64_redip_sid.v`; `designs/c64_kawari/top.v`, `c64_core.v`, `trx_io.v`, `pins.xdc`, `build.tcl`, `sim/pot/`;
 `software/trx64uk/gateware/c64_kawari.toml`, `software/trx64uk/base/desc.toml`; `ci/sims.txt`, `ci/sims.deps`; `PROVENANCE.md`.
 **Number:** K4 (registry: the TODO table in `TODO.md`).
-**Source (read only):** TRX64-Ultimate (GitHub) `main` cda34b53 (PR #17): U29's commits cda5365 (the build), 461db43 (D8) and 5a95974 (D9,
-branch `u29-d9`, PR #19); its spec `docs/specs/U29-pot-lines-1351.md` there holds the decisions D1-D9 and the design.
+**Source (read only):** TRX64-Ultimate (GitHub) `main` cda34b53 (PR #17): U29's commits cda5365 (the build), 461db43 (D8), 5a95974 (D9,
+branch `u29-d9`, PR #19) and 2bbb954 (D10, branch `mouse-sens`, PR #20); its spec `docs/specs/U29-pot-lines-1351.md` there holds the
+decisions D1-D10 and the design.
 
 Open (one line, as in the TODO table): board: USB mouse as 1351 (Alex), real 1351 / paddles (MultiCore's tester)
 
@@ -48,6 +50,10 @@ on this tree's context and were put in by hand, with the same lines:
   `pins.xdc`, and the bench (`tb_pot.v`'s board model, `run.sh`'s control `cross`, which now swaps to the crossed order) applied with the
   paths changed; `c64_top.v`'s hunk did not apply on this tree's context and was put in by hand (the same line). Not taken: its `TODO.md`,
   U29 spec and PROVENANCE row (ours changed to the same effect).
+- U29 D10 (TRX64-Ultimate 2bbb954, 2026-12-05; Alex: "wird für alle C64 basierenden Cores auf 1 gesetzt als default", from MultiCore
+  #146's tester: "1 is the ideal"): `software/trx64uk/base/menu.toml` declares "Mouse Sensitivity" itself (group input, 1 ... 16,
+  default 1, `mouse.sens`), the same key and values as the base row, so a stored value is kept and the base adds no row of it. The
+  same added and removed lines as 2bbb954; its header hunk did not apply on this file's context and was put in by hand. App only.
 
 ## 3. Design
 
@@ -70,6 +76,11 @@ drives PADDLE_DIS / PADDLE_ADJ per phase from POT_PINS; registers `trx_io` page 
 - Bench `pot` in CI: run 47100057505 (68614b0, `[sims]`) "PASS (record taken)", 129 s.
 - Not checked: the `SID_REDIP` build (not built by CI), the board.
 - D9 (2026-12-05): bench `pot` (local) 56 checks PASS, the six controls caught (`cross` 5 checks, `ports` 7), as TRX64-Ultimate's.
+- D10 (2026-12-05): SDK 0.6.3's menusim (`bin/menusim`, menu.toml and desc.toml as one description, keys F5, 6): F5 Input shows USB
+  controller as joystick, Mouse sensitivity 1, Mouse acceleration, Map buttons; with the menu.toml before D10 the same rows with 8.
+  `ci/lint.sh core:trx64uk` ok.
+- D9 in CI: run 47512074583 (bd40711, `[sims]`) green on Hetzner: bitstream `c64uk-653ba26b988e3fe8`, 28,761 LUT, WNS +0.072 ns, all
+  timing constraints met; bench `pot` PASS (130 s), the three of `ci/sims.red` reported; pre-release `uk-main-bd407119`.
 
 ## 5. Open
 
@@ -86,3 +97,6 @@ drives PADDLE_DIS / PADDLE_ADJ per phase from POT_PINS; registers `trx_io` page 
 - 2026-12-03: bench `pot` passed in CI (run 47100057505, §4).
 - 2026-12-05: MultiCore reported D8 wrong (its T269 §5); TRX64-Ultimate reversed it as U29 D9 (5a95974, its run 47503219197 green) and asked
   us to take its commit rather than fix it apart. Taken (§2, §4); Alex: the sessions settle such timing among themselves.
+- 2026-12-05: U29 D10, Mouse Sensitivity default 1 for every C64-based core (Alex, via MultiCore and confirmed here); TRX64-Ultimate
+  2bbb954 (its run 47517815272 green) taken (§2, §4).
+- 2026-12-05: D9's run 47512074583 green (§4); not yet on the board.
