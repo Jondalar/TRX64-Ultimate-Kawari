@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
-"""T215: the one normaliser behind every "did the code change" decision of the CI (Alex 2026-11-12: "The hash should only concern code.
-Always. It simply cannot be that a comment triggers everything."). ci/plan.py (changed or not) and ci/lib.sh (content keys of the cache)
-both call this file, so they cannot drift.
+# SPDX-License-Identifier: GPL-3.0-or-later
+# K5: TRX64-Ultimate's file (0c96563, its U31) byte for byte but these two lines; "U31", "here" and docs/specs/U31-code-hash-keys.md
+# below mean TRX64-Ultimate's, which this repository took as K5 (docs/specs/K5-code-hash-keys.md).
+# PROVENANCE: TRX64U-MultiCore ci/code_hash.py (main 701955634, T215; Alex Damhuis' code in both repositories), U31. Changed here: the
+# subcommand `changed` and the function of the same name (ci/lane.sh and ci/dispatch.py ask it; MultiCore's ci/plan.py asks the same question
+# through differs), this header and the callers the docstring names. The normaliser itself is MultiCore's, byte for byte: the two repositories
+# hash alike.
+"""U31 (MultiCore T215): the one normaliser behind every "did the code change" decision of the CI (Alex 2026-12-05: "Kommentare sollten GAR
+KEINE Builds, keine Simulationen UND keine Benches starten."; MultiCore's origin, Alex 2026-11-12: "The hash should only concern code. Always.
+It simply cannot be that a comment triggers everything."). ci/lib.sh (tree_key, files_key: the bitstream key, the bench and boot-state keys)
+and ci/lane.sh / ci/dispatch.py (changed or not, through `changed`) all call this file, so they cannot drift.
 
   ci/code_hash.py index                  stdin: `git ls-files -s` lines; stdout: the same lines with the blob hash of the normalised index content
   ci/code_hash.py hash-paths             stdin: paths (cwd = repo root); stdout: the hash of each normalised working-tree file, one per line
@@ -9,12 +17,15 @@ both call this file, so they cannot drift.
   ci/code_hash.py check                  exit 0 when the tree-sitter install and every grammar load, else 2 (no key is made from a missing install)
   ci/code_hash.py show <file>            the normalised text of a file (debugging)
   ci/code_hash.py keep                   stdin: paths; stdout: those that are not documentation (is_doc), for the callers that hash a path list
+  ci/code_hash.py changed BASE HEAD [--] [pathspec...]
+                                         (cwd = repo root) the paths under the pathspecs whose code differs between the two commits, one per
+                                         line; nothing = no code changed. A missing install (exit 2) or a failing git (exit 1) is never "unchanged"
 
-Documentation never enters a key (Alex 2026-11-15, after run 2007 rebuilt c64scpu for a text move in mono/host/FROM: "that is really a drama with
-this crap"): see is_doc. index and keep drop such a file, differs says "unchanged". CODE_HASH_DOCS=keep brings them back (the keys as they were
-before this rule, normalised; ci/key_alias.sh pairs those with the new keys).
+Documentation never enters a key (MultiCore, Alex 2026-11-15, after their run 2007 rebuilt a core for a text move in a FROM file): see is_doc.
+index and keep drop such a file, differs and changed say "unchanged". CODE_HASH_DOCS=keep brings them back.
 
-CODE_HASH=raw in the environment turns normalising off (comments stay in the key; documentation files still drop out, CODE_HASH_DOCS=keep brings them back; ci/key_alias.sh pairs those keys).
+CODE_HASH=raw in the environment turns normalising off (comments stay in the key; documentation files still drop out, CODE_HASH_DOCS=keep brings
+them back: with both, ci/lib.sh gives the keys as they were before U31).
 
 Normalising (T215 D2, Alex: tree-sitter): every comment node of the parse is cut out (tree-sitter + tree-sitter-language-pack, exact versions in
 ci/codehash-requirements.txt: they decide the hash), trailing whitespace and blank lines dropped (C-like and HDL; in python/bash/toml/tcl only on lines that carried a comment, a literal may span lines),
@@ -23,8 +34,11 @@ hashed as it is. A parse with error nodes (the Verilog grammar has them on much 
 checked: the text without comments must parse to the very same non-comment tokens, else the file is hashed raw and the line is logged."""
 import hashlib, os, re, subprocess, sys
 
-# a pinned install on the builder's cache, where an image does not carry it (ci/install_codehash.sh). One directory per Python minor version: the
-# tree-sitter wheel is a compiled module of that version (vivado-env and u64-build-env run 3.10, trx64-sim-env 3.12).
+# Where the pinned install comes from (ci/install_codehash.sh makes one): CODE_HASH_LIBS when set (the trx64u-build image: /opt/codehash; the
+# Hetzner Vivado build mounts that copy into vivado-env, ci/ephemeral/codehash.sh; a GitHub-hosted job without an image installs one into its
+# temp directory), else the builder's cache, one directory per Python minor version because the tree-sitter wheel is a compiled module of that
+# version: /cache/multicore/pylibs-cp310 is MultiCore's install there, which our builds on the builder (vivado-env, Python 3.10, /cache mounted)
+# read on loan. The trx64u-sim image (Python 3.12) has the pins installed system-wide and needs neither.
 _LIBS = os.environ.get("CODE_HASH_LIBS", "/cache/multicore/pylibs-cp%d%d" % sys.version_info[:2])
 if os.path.isdir(_LIBS):
     sys.path.insert(0, _LIBS)
@@ -245,6 +259,43 @@ def _index(lines):
     return out
 
 
+def _blobs(shas, cwd=None):
+    """{sha: bytes} of the git blobs, through one `git cat-file --batch`."""
+    out = {}
+    if shas:
+        p = subprocess.run(["git", "cat-file", "--batch"], input="".join(w + "\n" for w in shas).encode(), capture_output=True, check=True, cwd=cwd)
+        buf, pos = p.stdout, 0
+        for w in shas:
+            nl = buf.index(b"\n", pos)
+            head = buf[pos:nl].split()
+            if len(head) != 3 or head[1] != b"blob":
+                raise SystemExit("code_hash: %s is no blob (%s)" % (w, buf[pos:nl].decode("latin-1")))
+            size = int(head[2])
+            out[w] = buf[nl + 1:nl + 1 + size]
+            pos = nl + 1 + size + 1
+    return out
+
+
+def changed(base, head, specs=(), cwd=None):
+    """U31: the paths under the pathspecs (none: the whole tree) whose code differs between the commits base and head, in git's order. git names
+    the candidates (--no-renames: a renamed file is a deletion plus an addition); a documentation file never counts; an added or deleted file, a
+    mode change (the keys hash the mode too) and a moved submodule always count; a blob counts when differs says so (its normalised content)."""
+    r = subprocess.run(["git", "diff", "--raw", "-z", "--no-renames", "--no-abbrev", base, head, "--"] + list(specs), capture_output=True, cwd=cwd)
+    if r.returncode != 0:
+        raise SystemExit("code_hash: git diff %s %s failed: %s" % (base, head, r.stderr.decode("latin-1").strip()[-300:]))
+    f = r.stdout.split(b"\0")
+    rows, want = [], set()
+    for i in range(0, len(f) - 1, 2):
+        m1, m2, s1, s2 = f[i].decode().lstrip(":").split()[:4]
+        path = f[i + 1].decode("utf-8", "surrogateescape")
+        rows.append((path, m1, m2, s1, s2))
+        if m1 == m2 and m1 != "160000" and not is_doc(path):
+            want.update((s1, s2))
+    blobs = _blobs(sorted(want), cwd)
+    return [path for path, m1, m2, s1, s2 in rows
+            if not is_doc(path) and (m1 != m2 or m1 == "160000" or differs(blobs[s1], blobs[s2], path))]
+
+
 def main(argv):
     if len(argv) < 2:
         raise SystemExit(__doc__)
@@ -272,6 +323,16 @@ def main(argv):
                 _parser(lang)
     elif cmd == "show":
         sys.stdout.write(normalise(argv[2], open(argv[2], "rb").read()).decode("latin-1"))
+    elif cmd == "changed":   # the install is checked first, as for a key: a missing one is exit 2, never "nothing changed"
+        a = argv[2:]
+        if len(a) < 2:
+            raise SystemExit(__doc__)
+        if os.environ.get("CODE_HASH") != "raw":
+            for lang in sorted(set(PARSER_FOR.values())):
+                _parser(lang)
+        specs = a[3:] if a[2:3] == ["--"] else a[2:]
+        for p in changed(a[0], a[1], specs):
+            print(p)
     else:
         raise SystemExit(__doc__)
 

@@ -23,7 +23,8 @@ also moved the gateware key and asked ten design questions for the Hetzner path 
   `install_codehash.sh`, `test_code_hash.py`, `simreads.c`, `simreads.py`.
 - **From TRX64-Ultimate:** 7ae6396 (`CI_SIMS_TMO_PCT`, 150 in the matrix's sims job) and fef6947 (`text_geom` 2400 s, so it runs alone);
   its solo rule (a listed timeout of 2400 s or more runs after the others, alone; Alex 2026-11-01).
-- **Stays as TRX64-Ultimate has it:** the gateware key (`tree_key`, raw index), the Hetzner path (hz_vivado, hz_publish), the builder's
+- **Stays as TRX64-Ultimate has it:** the gateware key (`tree_key`, raw index; since K5, 2026-12-05, normalised too, as TRX64-Ultimate's
+  U31 does it), the Hetzner path (hz_vivado, hz_publish), the builder's
   side. TRX64-Ultimate has no code hash and MultiCore has no Hetzner path: the combination exists nowhere to copy.
 - **Alex's, not a copy (2026-12-03):** *"Nimm die benches aus der Pflicht Pfad"*, for the known red ones only (his choice of two):
   `ci/sims.red`. TRX64-Ultimate and MultiCore both stop the bitstream lane on a red sims job; MultiCore's nearest rule, its
@@ -34,7 +35,7 @@ also moved the gateware key and asked ten design questions for the Hetzner path 
 ## 2. What changed
 
 - `ci/lib.sh` `files_key`: MultiCore's form (`code_hash.py check`, `keep` drops documentation, `hash-paths` hashes the normalised content,
-  every stage fails the key with a message). `tree_key` and `gateware_key` unchanged. Used by `ci/sims.sh` and `ci/bootstate.sh` only, both
+  every stage fails the key with a message). `tree_key` and `gateware_key` unchanged (until K5). Used by `ci/sims.sh` and `ci/bootstate.sh` only, both
   in trx64u-sim, which carries the pinned tree-sitter (MultiCore's image).
 - `ci/sims.sh`: MultiCore's, minus the parts above, plus TRX64-Ultimate's solo rule and `CI_SIMS_TMO_PCT` (also in `--limit` and
   `--record`). Parallel benches on the core budget, longest first, a bench wider than the budget alone; then the long ones alone. Budget:
@@ -46,7 +47,7 @@ also moved the gateware key and asked ten design questions for the Hetzner path 
 - `matrix.yml` sims job: `CI_SIMS_TMO_PCT: "150"`; `matrix.yml` and `nightly.yml`: `CI_SIMS_CORES=$(nproc)` instead of `CI_SIMS_JOBS` (the
   hosted job has the runner alone; MultiCore's half would take the parallel benches from four to two, and the tier-2 job of run 46944339525
   ran over three hours at four, against `timeout-minutes: 350`).
-- `ci/lint.sh` tree: `test_code_hash.py`, `test_key_failstop.sh` (files_key's stages; `tree_key` needs no `code_hash.py`),
+- `ci/lint.sh` tree: `test_code_hash.py`, `test_key_failstop.sh` (files_key's stages; since K5 tree_key's too),
   `tools/check_sims_reads.py` and its selftest (MultiCore's, reading the bench names from `ci/sims.txt` instead of its `ci/plan.py`).
 - `ci/sims.red` (2026-12-03): the known red benches, `<bench>|<reason>`. `ci/sims.sh` runs them as before; a listed bench that fails
   is reported under `KNOWN RED` and does not fail the stage (a bench without a result still does), a listed bench that passes is
@@ -112,3 +113,5 @@ also moved the gateware key and asked ten design questions for the Hetzner path 
   (2031 s of 2250 s, same code as its two timeouts); Alex chose "Raus + Timeout 2000" (of three: that, out only, keep it listed): out
   of `ci/sims.red`, 2000 s in `ci/sims.txt` (3000 s at 150 %; below `SOLO_TIMEOUT`, so still in the parallel lane). The key of a bench
   is its name and command, not its timeout (`ci/sims.sh` `bench_key`), so `avout`'s PASS marker stays valid.
+- 2026-12-05: K5 (TRX64-Ultimate's U31) puts the gateware key and the "changed" decisions on the same code hash; the statements above
+  about `tree_key` are marked with it.

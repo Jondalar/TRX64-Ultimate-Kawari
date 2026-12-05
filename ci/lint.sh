@@ -15,8 +15,9 @@
 #  - ci/keys.sh against gateware_key of ci/lib.sh
 #  - the scripts that read and write the builds repository, against a fake API on 127.0.0.1 (ci/test_builds.py)
 #  - ci/roms.py: its unit test (no network) and the pins of ci/roms.txt
-#  - the bench keys (K3): ci/code_hash.py's self-check, files_key failing on a failing stage, ci/sims.reads against ci/sims.deps
-#    (tools/check_sims_reads.py and its selftest)
+#  - the keys (K3, K5): ci/code_hash.py's self-check (ci/test_code_hash.py), tree_key and files_key failing on a failing stage, one
+#    trx64u-build digest in the workflows and ci/ephemeral/codehash.sh (the Hetzner builds take their code-hash libraries from that image,
+#    so their keys come from the libraries of the dispatcher's), ci/sims.reads against ci/sims.deps (tools/check_sims_reads.py and its selftest)
 #  - the public tree (tools/check_public_tree.py, U20 A8): its selftest, the tree, its unit tests (ci/private.txt against ci/roms.txt, the hook)
 # bits:c64_kawari:
 #  - the RTL (designs/*/*.v): syntax only (yosys -defer), no elaboration; the VHDL and the benches are analysed by the benches of stage sims
@@ -96,8 +97,11 @@ check "workflow lint (.github, U20 B)" bash -c 'python3 tools/check_workflows.py
 check "keys (U20 A7)" keys_agree
 check "builds repository scripts (U20 B)" python3 -I ci/test_builds.py
 check "bench ROMs fetch test (U20 A6)" python3 -I ci/test_roms.py
-check "code_hash self-check (K3, MultiCore T215)" python3 -I ci/test_code_hash.py
-check "files_key: a failing stage gives no key (K3)" bash ci/test_key_failstop.sh
+check "code_hash self-check (K3, K5)" python3 -I ci/test_code_hash.py
+check "tree_key, files_key: a failing stage gives no key (K3, K5)" bash ci/test_key_failstop.sh
+check "code-hash image (K5)" bash -c '
+  d="$(grep -h -o -E "trx64u-build@sha256:[0-9a-f]{64}" .github/workflows/*.yml ci/ephemeral/codehash.sh | sort -u)"
+  [ "$(printf "%s\n" "$d" | wc -l)" -eq 1 ] && grep -q -F "$d" ci/ephemeral/codehash.sh || { printf "%s\n" "$d"; exit 1; }'
 check "sims reads: no coarse key beside a record (selftest)" python3 -I tools/check_sims_reads.py --selftest
 check "sims reads: records and sims.deps agree" python3 -I tools/check_sims_reads.py
 # The same check runs in .github/workflows/public-tree.yml on every push and in .githooks/pre-push before a push to GitHub (U20 A8)

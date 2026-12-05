@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
-"""T215 self-check of ci/code_hash.py (docs/specs/T215-ci-hash-code-only.md section 2). python3 ci/test_code_hash.py; exit 1 on any failure."""
-import os, re, sys
+# SPDX-License-Identifier: GPL-3.0-or-later
+# K5: TRX64-Ultimate's file (0c96563, its U31) byte for byte but these two lines; "U31", "here" and docs/specs/U31-code-hash-keys.md
+# below mean TRX64-Ultimate's, which this repository took as K5 (docs/specs/K5-code-hash-keys.md).
+# PROVENANCE: TRX64U-MultiCore ci/test_code_hash.py (main 701955634, T215; Alex Damhuis' code in both repositories), U31. Changed here: case g reads
+# our copy of T65_ALU.vhd (cores/icepi/T65, `-- pragma translate_off`) instead of MultiCore's cores/c264 one; case l (new) tests `changed`.
+"""U31 (MultiCore T215) self-check of ci/code_hash.py (docs/specs/U31-code-hash-keys.md, checks). python3 -I ci/test_code_hash.py; exit 1 on any
+failure. ci/lint.sh runs it in the tree group."""
+import os, re, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import code_hash as ch
 
@@ -89,11 +95,14 @@ check("g verilog: /* synthesis */ block", not same("t.v", "wire a /* synthesis k
 check("g verilog: case-insensitive", not same("t.v", "// SYNTHESIS translate_off\nwire a;\n", "wire a;\n"))
 check("g verilog: plain comment still cut", same("t.v", "wire a; // fanout\n", "wire a;\n"))
 check("g c: #pragma stays code, // pragma-comment kept", not same("m.c", "int x; // pragma foo\n", "int x;\n"))
-if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cores/c264/rtl/src/t65/T65_ALU.vhd")):
-    alu = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cores/c264/rtl/src/t65/T65_ALU.vhd"), "rb").read().decode("latin-1")
-    check("g T65_ALU.vhd: a translate_off line removed moves the hash", not same("T65_ALU.vhd", alu, re.sub(r"--synthesis translate_off\r?\n", "", alu, count=1)))
-    check("g T65_ALU.vhd: a translate_on line removed moves the hash", not same("T65_ALU.vhd", alu, re.sub(r"--synthesis translate_on\r?\n", "", alu, count=1)))
+_alu = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cores/icepi/T65/T65_ALU.vhd")
+if os.path.exists(_alu):
+    alu = open(_alu, "rb").read().decode("latin-1")
+    check("g T65_ALU.vhd: a translate_off line removed moves the hash", not same("T65_ALU.vhd", alu, re.sub(r"-- pragma translate_off\r?\n", "", alu, count=1)))
+    check("g T65_ALU.vhd: a translate_on line removed moves the hash", not same("T65_ALU.vhd", alu, re.sub(r"-- pragma translate_on\r?\n", "", alu, count=1)))
     check("g T65_ALU.vhd: a plain comment line added is the same", same("T65_ALU.vhd", alu, "-- a new remark\n" + alu))
+else:
+    print("skip g T65_ALU.vhd: no cores/icepi/T65/T65_ALU.vhd in this tree")
 # (h) whitespace inside multi-line literals is data
 check("h sh: blank line in a heredoc", not same("r.sh", "cat <<E\na\n\nb\nE\n", "cat <<E\na\nb\nE\n"))
 check("h sh: trailing blank in a heredoc", not same("r.sh", "cat <<E\na  \nE\n", "cat <<E\na\nE\n"))
@@ -140,5 +149,39 @@ _o = os.environ.get("CODE_HASH_DOCS"); os.environ["CODE_HASH_DOCS"] = "keep"
 check("k CODE_HASH_DOCS=keep brings docs back", not ch.is_doc("x/FROM") and ch.differs(b"a", b"b", "x/FROM"))
 if _o is None: del os.environ["CODE_HASH_DOCS"]
 else: os.environ["CODE_HASH_DOCS"] = _o
+# l U31: changed BASE HEAD [pathspec...] (ci/lane.sh differs, ci/dispatch.py): code only, docs never, add/delete/mode always
+with tempfile.TemporaryDirectory() as _t:
+    def g(*a):
+        return subprocess.run(["git", "-C", _t, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"] + list(a),
+                              capture_output=True, text=True, check=True).stdout.strip()
+    def w(path, text):
+        os.makedirs(os.path.dirname(os.path.join(_t, path)) or _t, exist_ok=True)
+        open(os.path.join(_t, path), "w").write(text)
+    def commit(msg):
+        g("add", "-A"); g("commit", "-q", "-m", msg); return g("rev-parse", "HEAD")
+    g("init", "-q")
+    w("rtl/top.v", V); w("rtl/a.vhd", "b <= a;\n"); w("rtl/pins.xdc", "set_property A B [get_ports x]\n"); w("rtl/README.md", "x\n"); w("sw/m.c", "int x;\n")
+    c0 = commit("base")
+    w("rtl/top.v", "// new header\n" + V); w("rtl/a.vhd", "-- note\nb <= a; -- t\n"); w("rtl/pins.xdc", "# pins\nset_property A B [get_ports x]\n")
+    w("rtl/README.md", "y\n")
+    c1 = commit("comments and docs only")
+    check("l changed: comments in .v/.vhd/.xdc and a README.md edit: nothing", ch.changed(c0, c1, cwd=_t) == [])
+    w("rtl/top.v", "// new header\n" + V.replace("assign b = a", "assign b = ~a"))
+    c2 = commit("one token")
+    check("l changed: one token in top.v", ch.changed(c1, c2, cwd=_t) == ["rtl/top.v"])
+    check("l changed: a pathspec narrows", ch.changed(c1, c2, ["sw"], cwd=_t) == [] and ch.changed(c0, c2, ["rtl"], cwd=_t) == ["rtl/top.v"])
+    w("rtl/new.v", "// only a comment\n"); os.remove(os.path.join(_t, "sw/m.c"))
+    c3 = commit("add and delete")
+    check("l changed: an added and a deleted file count", ch.changed(c2, c3, cwd=_t) == ["rtl/new.v", "sw/m.c"])
+    os.chmod(os.path.join(_t, "rtl/a.vhd"), 0o755)
+    c4 = commit("mode")
+    check("l changed: a mode change counts (the keys hash the mode)", ch.changed(c3, c4, cwd=_t) == ["rtl/a.vhd"])
+    w("rtl/a.vhd", "-- synthesis translate_off\n-- note\nb <= a; -- t\n")
+    c5 = commit("pragma")
+    check("l changed: a translate_off comment counts", ch.changed(c4, c5, cwd=_t) == ["rtl/a.vhd"])
+    try:
+        ch.changed("nosuch", c5, cwd=_t); check("l changed: a bad revision is an error, not 'nothing'", False)
+    except SystemExit:
+        check("l changed: a bad revision is an error, not 'nothing'", True)
 print("%d failed" % len(fails))
 sys.exit(1 if fails else 0)

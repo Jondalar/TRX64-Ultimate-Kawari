@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# K3 (MultiCore T215's test, files_key part): a failing stage inside files_key must fail the key (non-zero, a message, no key on stdout).
-# Runs ci/lib.sh in a scratch repo whose ci/code_hash.py is a fake that fails the stage named in FAKE_FAIL. bash ignores set -e inside a
-# subshell on the left of `||`, so each stage needs its own check. tree_key (the gateware key) hashes raw bytes here and calls no code_hash.py.
+# K3, K5 (MultiCore T215's test; its gideon sha256 stage is MultiCore's only): a failing stage inside tree_key or files_key must fail the key
+# (non-zero, a message, no key on stdout). Runs ci/lib.sh in a scratch repo whose ci/code_hash.py is a fake that fails the stage named in
+# FAKE_FAIL, with a message as the real one gives. bash ignores set -e inside a subshell on the left of `||`, so each stage needs its own check.
 set -u
 src="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
@@ -12,8 +12,9 @@ cat > "$T/ci/code_hash.py" <<'PY'
 import os, sys
 c = sys.argv[1]
 if os.environ.get("FAKE_FAIL") == c:
+    sys.stderr.write("fake code_hash: %s failed\n" % c)
     sys.exit(1)
-if c == "keep":
+if c in ("keep", "index"):
     sys.stdout.write(sys.stdin.read())
 elif c == "hash-paths":
     [print("0" * 40) for _ in sys.stdin.read().split("\n") if _]
@@ -34,5 +35,7 @@ t "files_key all stages fine gives a key" ok none files_key a/f
 t "files_key: code_hash check fails -> no key" fail check files_key a/f
 t "files_key: keep fails -> no key" fail keep files_key a/f
 t "files_key: hash-paths fails -> no key" fail hash-paths files_key a/f
-t "tree_key needs no code_hash.py" ok check tree_key a
+t "tree_key all stages fine gives a key" ok none tree_key a
+t "tree_key: code_hash check fails -> no key" fail check tree_key a
+t "tree_key: code_hash index fails -> no key" fail index tree_key a
 echo "$fails failed"; [ "$fails" = 0 ]

@@ -6,7 +6,8 @@ under which licence. Scope is what the build scripts hand to Vivado
 `vendor/gideon`), not everything that lies in the tree. Licences of the repository: `LICENSE` and `LICENSING.md`.
 CI scripts and workflows taken from another repository say so in a `PROVENANCE:` line of their header: TRX64U-MultiCore's (U20 B), and
 TRX64-Ultimate's Vivado-host files of K2 (`ci/ephemeral/`, `ci/publish_bits.py`, `.github/workflows/vivado-host.yml`, `vivado-sweep.yml`,
-from its branch `u27-hetzner` 45ee98e); both are Alex Damhuis' code in both repositories.
+from its branch `u27-hetzner` 45ee98e), and TRX64-Ultimate's code-hash files of K5 (`ci/code_hash.py`, `test_code_hash.py`,
+`install_codehash.sh`, `ci/ephemeral/codehash.sh`, from its branch `ci-codehash` 0c96563, U31); all are Alex Damhuis' code in every repository.
 
 Designs: **c64** = `designs/c64_kawari`, the only one (K1 D12 removed `designs/ddr2_test` and `designs/hdmi_test`).
 
