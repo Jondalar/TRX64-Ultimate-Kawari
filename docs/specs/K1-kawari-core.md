@@ -627,3 +627,8 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
 - 2026-12-05: Alex: release 0.2.2 ("Mach 0.2.2 ja"; to MultiCore: "1, saubere Version 0.2.2", the build MultiCore 0.3.0 RC3 pins),
   the content of `uk-main-c14cec99`: K4's U29 D9 (port 1's POT comparators not crossed) and D10 (Mouse Sensitivity default 1).
   README's status names v0.2.2 before the tag.
+- 2026-12-05: release v0.2.2 (https://github.com/Jondalar/TRX64-Ultimate-Kawari/releases/tag/v0.2.2), tag on edfc854 (the code of
+  c14cec9). Tag run 47521944600 green: the bitstream from the cache (`c64uk-653ba26b988e3fe8`), 3 of 42 benches run (the three of
+  `ci/sims.red`, reported), the cache saved; pre-release `uk-v0.2.2-edfc8548` checked and published by `tools/release_trx64uk.sh`
+  (four files). SHA-256 of `trx64uk.cor` d7b534e94cae82ef11e6a4886c90c6477ca935d08f2f8b88c6f95a7ca09fda7e, 3,632,538 bytes; sent to
+  MultiCore for its 0.3.0 RC3 pin.
