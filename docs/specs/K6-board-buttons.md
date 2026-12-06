@@ -1,7 +1,8 @@
 # K6 — the board's three buttons (UI_BUTTON[2:0]): left and middle open the menu, right resets (port of TRX64U-MultiCore T195)
 
-**Status:** 🔨 built 2026-12-06 on `main`: MultiCore's T195 host change taken 1:1 into `designs/c64_kawari`, bench `ui_buttons` green
-locally with seven mutants failing (§4); CI run and the Vivado build of the new key pending. Board test open (§5).
+**Status:** 🔨 built 2026-12-06 on `main`: MultiCore's T195 host change taken 1:1 into `designs/c64_kawari`; CI run 47684539183 (fae756c)
+green: bench `ui_buttons` PASS, the new key `c64uk-778beda1d4d81465` built on Hetzner (WNS +0.164 ns), pre-release `uk-main-fae756cd`.
+Board test open (§5). TRX64-Ultimate took it as its U33 (branch `u33-board-buttons`).
 **Repo:** TRX64-Ultimate-Kawari: `designs/c64_kawari/ui_buttons.v` (new), `top.v`, `ultimate_sys.vhd`, `pins.xdc`, `build.tcl`;
 bench `designs/c64_kawari/sim/tb_ui_buttons.v` and `sim/ui_buttons/run.sh` (new), `ci/sims.txt`, `ci/sims.deps`; `PROVENANCE.md`,
 `docs/gap-audit-gideon-app.md`.
@@ -10,7 +11,7 @@ bench `designs/c64_kawari/sim/tb_ui_buttons.v` and `sim/ui_buttons/run.sh` (new)
 `host/sim/tb_ui_buttons.v`, `host/sim/ui_buttons/run.sh`, and the T195 lines of `host/top.v`, `host/ultimate_sys.vhd`, `host/pins.xdc`,
 `host/build.tcl`. Its history is squashed (snapshot 2fd95fc63), so the files are the source, not commits.
 
-Open (one line, as in the TODO table): CI run and Vivado build; board: a button on the header (needs a cable)
+Open (one line, as in the TODO table): board: a button on the header (needs a cable)
 
 ## 1. Origin
 
@@ -78,12 +79,12 @@ into MultiCore's large cores, its `tools/check_large_copies.py`.
 | `iverilog -Wimplicit` on `top.v` | no implicit net from K6 (`ui_btn`, `ult_t1k` declared before use) |
 
 The mutants are not in CI (MultiCore's T195 has none either); the script that ran them is described here: each mutant on a fresh copy of
-the deps-only files, the bench run, the result read. The wiring half of the bench is grep on the files, as MultiCore's: it proves the text,
+the deps-only files, the bench run, the result read. Alex, 2026-12-06, after this: "Kein Mutation testing außer bei persistenz !!!"
+(translated: no mutation testing except for persistence), so later changes of this kind get the bench alone. The wiring half of the bench is grep on the files, as MultiCore's: it proves the text,
 not the routing. GHDL is not on this Mac: `ultimate_sys.vhd` is first compiled by CI's VHDL benches and by Vivado.
 
 ## 5. Open
 
-- CI run and the Vivado build of the new gateware key (Hetzner).
 - Board (S4 of T195): with a button on the header, right = reset to READY, left and middle = core menu (never a freezer), the rocker still
   works, right held at power-up = boot Lock. Needs a button cable (Alex has none, T195 S4); a tester with one.
 
@@ -91,3 +92,9 @@ not the routing. GHDL is not on this Mac: `ultimate_sys.vhd` is first compiled b
 
 - 2026-12-06: MultiCore issue 265; TRX64-Ultimate confirmed the same gap; Alex decided the order (Kawari first, TRX64-Ultimate takes it).
   Built and checked locally (§4).
+- 2026-12-06: run 47684539183 (fae756c, `[sims]`) green. Vivado on Hetzner: `c64uk-778beda1d4d81465` in 13m31s, WNS +0.164 ns (pass 1,
+  ExtraTimingOpt), bitstream written (every port has its LOC). Benches: 25 of 43 ran; `ui_buttons`, `ultsys`, `dma_bus`, `eth`, `input` and
+  the rest PASS, the three known red as before (`kw_eeprom`, `hdmi_timing`, `pixlayer`). Why 25: the new files in `designs/c64_kawari/` and
+  `designs/c64_kawari/sim/` change the listing of directories that the recorded benches list (iverilog `-y`; `ci/simreads.c` `@<dir>`), so
+  their keys moved without their code changing; `scaler`, `turbo`, `slot`, `text_geom` and `pixlayer` alone took about 2.7 hours.
+  Pre-release `uk-main-fae756cd`. TRX64-Ultimate took K6 as its U33 (branch `u33-board-buttons`, 4db2511).
