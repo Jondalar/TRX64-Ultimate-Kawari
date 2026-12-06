@@ -51,6 +51,8 @@ app_i2c: ci/sim_iv.sh designs/c64_kawari/sim/tb_app_i2c.v designs/c64_kawari/app
 bling: ci/sim_iv.sh designs/c64_kawari/sim/tb_bling.v designs/c64_kawari/bling_keyboard.v
 bling_io: ci/sim_iv.sh designs/c64_kawari/sim/tb_bling_io.v designs/c64_kawari/bling_io.v designs/c64_kawari/bling_keyboard.v
 case_leds: ci/sim_iv.sh designs/c64_kawari/sim/tb_case_leds.v designs/c64_kawari/case_leds.v
+ui_buttons: ci/sim_iv.sh designs/c64_kawari/sim/ui_buttons designs/c64_kawari/sim/tb_ui_buttons.v designs/c64_kawari/ui_buttons.v
+  designs/c64_kawari/top.v designs/c64_kawari/ultimate_sys.vhd designs/c64_kawari/pins.xdc
 mig_arb: ci/sim_iv.sh designs/c64_kawari/sim/tb_mig_arb.v @mig
 reu_map: ci/sim_iv.sh designs/c64_kawari/sim/tb_reu_map.v designs/c64_kawari/reu_ddr_map.v @mig
 scaler: designs/c64_kawari/sim/scaler/run.sh designs/c64_kawari/sim/tb_scaler.v designs/c64_kawari/vic_scaler.v designs/c64_kawari/kw_pal.v cores/icepi/vicii-kawari/hdl/colors.bin
