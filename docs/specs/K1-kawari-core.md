@@ -635,3 +635,7 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
 - 2026-12-07: Alex: both repositories release ("Beide repos machen einen RElease, semVer zählt"): K6 adds a feature (the board's buttons,
   TRX64U-MultiCore issue 265), so v0.3.0, the content of `uk-main-fae756cd` (K5, K6); TRX64-Ultimate releases its U33. README's status
   names v0.3.0 before the tag.
+- 2026-12-07: release v0.3.0 (https://github.com/Jondalar/TRX64-Ultimate-Kawari/releases/tag/v0.3.0), tag on 18f787f. Tag run
+  47916352605 green: the bitstream from the cache (`c64uk-778beda1d4d81465`, K6's), Vivado not started, the benches green; pre-release
+  `uk-v0.3.0-18f787fa` checked and published by `tools/release_trx64uk.sh` (four files). SHA-256 of `trx64uk.cor`
+  3bf4162e2d86bd209967269635a37cc30937a881bf82e4740bc24e625fd56a49, 3,668,602 bytes.

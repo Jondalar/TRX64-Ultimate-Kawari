@@ -2,7 +2,7 @@
 
 **Status:** 🔨 built 2026-12-06 on `main`: MultiCore's T195 host change taken 1:1 into `designs/c64_kawari`; CI run 47684539183 (fae756c)
 green: bench `ui_buttons` PASS, the new key `c64uk-778beda1d4d81465` built on Hetzner (WNS +0.164 ns), pre-release `uk-main-fae756cd`.
-Board test open (§5). TRX64-Ultimate took it as its U33 (branch `u33-board-buttons`).
+Released in v0.3.0 (2026-12-07). Board test open (§5). TRX64-Ultimate took it as its U33 (PR #24, in its integration).
 **Repo:** TRX64-Ultimate-Kawari: `designs/c64_kawari/ui_buttons.v` (new), `top.v`, `ultimate_sys.vhd`, `pins.xdc`, `build.tcl`;
 bench `designs/c64_kawari/sim/tb_ui_buttons.v` and `sim/ui_buttons/run.sh` (new), `ci/sims.txt`, `ci/sims.deps`; `PROVENANCE.md`,
 `docs/gap-audit-gideon-app.md`.
@@ -98,4 +98,5 @@ not the routing. GHDL is not on this Mac: `ultimate_sys.vhd` is first compiled b
   `designs/c64_kawari/sim/` change the listing of directories that the recorded benches list (iverilog `-y`; `ci/simreads.c` `@<dir>`), so
   their keys moved without their code changing; `scaler`, `turbo`, `slot`, `text_geom` and `pixlayer` alone took about 2.7 hours.
   Pre-release `uk-main-fae756cd`. TRX64-Ultimate took K6 as its U33 (branch `u33-board-buttons`, 4db2511).
-- 2026-12-07: Alex: release (semver, a feature): v0.3.0 carries K6; TRX64-Ultimate's U33 is in its integration (PR #24) and released there.
+- 2026-12-07: Alex: release (semver, a feature): v0.3.0 carries K6 (tag run 47916352605 green, the bitstream `c64uk-778beda1d4d81465`);
+  TRX64-Ultimate's U33 is in its integration (PR #24, merged) and released there.
