@@ -9,6 +9,8 @@
 #   ci/sims.sh --key name ...                print the key of each bench and what it is made of; runs nothing
 #   ci/sims.sh --record [--record-seconds N] name ...   run each bench in a clean copy of the tracked files with ci/simreads.c
 #                                            preloaded and write the files it read into ci/sims.reads (Linux only)
+#   ci/sims.sh -t TIER --shards N            print how the GitHub matrix spreads the benches
+#                                            of TIER over runners (K7, TRX64-Ultimate U34; runs nothing)
 #
 # K3: MultiCore's ci/sims.sh (origin/main 07729bd58: T174 D5 records, the core budget of ci/sims.threads) with TRX64-Ultimate's rules
 # (the long benches alone, the timeouts in percent). Not taken from MultiCore: its plan, lanes, experimental cores and red marks.
@@ -50,7 +52,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # 2 (K3): the key hashes normalised content and records (every bench runs once).
 KEY_EPOCH=2
 
-tier=1 force="" check="" jobs="" keyonly="" record="" record_secs="" limitonly=""
+tier=1 force="" check="" jobs="" keyonly="" record="" record_secs="" limitonly="" shards=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -t) tier="$2"; shift 2 ;;
@@ -61,6 +63,7 @@ while [ $# -gt 0 ]; do
     --record) record=1; force=1; shift ;;
     --limit) limitonly=1; shift ;;
     --record-seconds) record_secs="$2"; shift 2 ;;
+    --shards) shards="$2"; shift 2 ;;
     *) break ;;
   esac
 done
@@ -84,6 +87,20 @@ fi
 # and a timeout after 2400 s with three others beside it. The long ones run after the
 # others, one at a time, longest first.
 SOLO_TIMEOUT=2400
+# --shards N (K7: TRX64-Ultimate's U34, docs/specs/K7-sims-split.md): the runners of the GitHub matrix's sims job, one line each: its name,
+# then its benches. A long bench (the solo lane above) gets a runner of its own, named after it; the others go into N groups (group1 ..
+# groupN), the longest timeout first into the group whose timeouts add up to the least. No keys, no simulator: the dispatcher calls it.
+if [ -n "$shards" ]; then
+  case "$shards" in *[!0-9]*|0*) echo "--shards $shards is no count" >&2; exit 2 ;; esac
+  awk -F'|' -v tier="$tier" -v solo="$SOLO_TIMEOUT" '
+    $1 == "" || $1 ~ /^#/ { next }
+    $1 + 0 > tier + 0 { next }
+    { print $3 + 0, $2, ($3 + 0 >= solo + 0 ? "solo" : "group") }' "$ROOT/ci/sims.txt" | sort -k1,1nr -k2,2 | awk -v n="$shards" '
+    $3 == "solo" { print $2, $2; next }
+    { b = 1; for (i = 2; i <= n; i++) if (load[i] < load[b]) b = i; load[b] += $1; g[b] = g[b] " " $2 }
+    END { for (i = 1; i <= n; i++) if (g[i] != "") print "group" i g[i] }'
+  exit 0
+fi
 # CI_SIMS_TMO_PCT: every timeout of ci/sims.txt in percent on this runner (default 100), the solo lane still chosen by the listed
 # value. GitHub's hosted runner (4 vCPU, its speed varies by a third: TRX64-Ultimate's scaler alone 1368 s, then 1825 s) takes 150,
 # matrix.yml.

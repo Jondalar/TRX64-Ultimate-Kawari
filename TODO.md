@@ -17,3 +17,4 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 | K4 | 🔨 | POT lines: paddles, a 1351, the USB mouse as a 1351 (port of TRX64-Ultimate U29) | board: USB mouse as 1351 (Alex), real 1351 / paddles (MultiCore's tester) | [K4](docs/specs/K4-pot-lines-1351.md) |
 | K5 | 🔨 | Every CI key hashes code only: a comment starts no build, bench or boot (port of TRX64-Ultimate U31) | builder key code list keycode-uk.txt (MultiCore's repo) | [K5](docs/specs/K5-code-hash-keys.md) |
 | K6 | 🔨 | The board's buttons UI_BUTTON[2:0]: left and middle open the menu, right resets (port of MultiCore T195) | board: a button on the header (needs a cable) | [K6](docs/specs/K6-board-buttons.md) |
+| K7 | 🔨 | The benches beside Vivado, spread over runners (port of TRX64-Ultimate U34) | the first run with benches on the split | [K7](docs/specs/K7-sims-split.md) |
