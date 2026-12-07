@@ -1,12 +1,13 @@
 # K7 — The benches beside Vivado, spread over runners (port of TRX64-Ultimate U34)
 
-**Status:** 🔨 built 2026-12-07 on `main`; the split runs first on a run with benches (`[sims]`, the dispatch input or a tag).
+**Status:** ✅ done 2026-12-07 on `main` (d91be34): push run 47934471276 green (benches skipped, the bitstream job without waiting); run
+47935929252 (dispatched, `extra=sims`, tier 2) green on 10 runners in 11.5 minutes.
 **Repo:** TRX64-Ultimate-Kawari: `.github/workflows/matrix.yml` (jobs `dispatch`, `sims`, `bits`), `ci/dispatch.py`, `ci/sims.sh`
 (`--shards`); comments in `ci/select.sh`, `.github/workflows/pipeline.yml`, `docs/specs/U20-github-home.md`.
 **Number:** K7 (registry: the TODO table in `TODO.md`).
 **Source (read only):** TRX64-Ultimate PR #26 (merge 50284a3 on `integration`, parent bc2f43c), its spec `docs/specs/U34-sims-split.md`.
 
-Open (one line, as in the TODO table): the first run with benches on the split
+Open (one line, as in the TODO table): none
 
 ## 1. Origin
 
@@ -59,10 +60,15 @@ What the code did here, as there before U34:
 
 ## 5. Open
 
-- The first run with benches on the split (this repository's next `[sims]`, dispatch with sims, or tag).
+- Nothing.
 
 ## 6. Status and history
 
 - 2026-12-07: TRX64-Ultimate's U34 merged (PR #26). Alex: Kawari takes it as K7 once U34's first split run is green. Built and checked
   locally (§4). TRX64-Ultimate's run 47926598823 (`integration`, tier 2) green: 12 sims runners from 21:47, the bitstream, core and
   emulator test done by 21:53 without waiting, the last bench (`turbo`) at 22:27, the Result at 22:27: 41 minutes in all.
+- 2026-12-07: pushed (d91be34). Push run 47934471276 green: no `[sims]`, the sims matrix skipped, the bitstream job right after the
+  dispatcher, pre-release `uk-main-d91be34e`. To see the split run once, run 47935929252 dispatched on `main` with `extra=sims` (tier 2):
+  green, 10 sims runners from 22:37; every bench a cached PASS from the old single-runner entry but the known red (`pixlayer` on its own
+  runner, 10.5 min; `hdmi_timing` in group1, 8 min; `kw_eeprom`), reported KNOWN RED; the bitstream, core and emulator test done by
+  22:43 without waiting; the Result at 22:48, 11.5 minutes in all.
