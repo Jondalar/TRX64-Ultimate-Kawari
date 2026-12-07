@@ -33,7 +33,9 @@ Timewarp ring) to make that room, and TRX64 Ultimate stays as it is.
 
 ## Status
 
-Release v0.2.2 (2026-12-05; v0.2.1 2026-12-04, v0.2.0 2026-12-03, the first, v0.1.0, 2026-11-30). v0.2.2: paddles or a real 1351 in
+Release v0.3.0 (2026-12-07; v0.2.2 2026-12-05, v0.2.1 2026-12-04, v0.2.0 2026-12-03, the first, v0.1.0, 2026-11-30). v0.3.0: the
+board's three buttons (`UI_BUTTON`, K6, TRX64U-MultiCore issue 265): left and middle open the menu, right resets the C64; not yet tried on
+the board. v0.2.2: paddles or a real 1351 in
 port 1 read X and Y the right way round (v0.2.0 and v0.2.1 had them swapped), and the USB mouse's "Mouse sensitivity" starts at 1 (it was
 8). v0.2.1 fixed the HDMI audio for strict screens (each IEC 60958 channel status block is 192 frames with one block start). On the board:
 Elite in its Kawari version (25 fps) runs, Kawari demo 1's `ball.prg` shows its own colours with the turbo in the core, and the HDMI sound

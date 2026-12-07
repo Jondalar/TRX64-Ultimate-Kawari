@@ -98,3 +98,4 @@ not the routing. GHDL is not on this Mac: `ultimate_sys.vhd` is first compiled b
   `designs/c64_kawari/sim/` change the listing of directories that the recorded benches list (iverilog `-y`; `ci/simreads.c` `@<dir>`), so
   their keys moved without their code changing; `scaler`, `turbo`, `slot`, `text_geom` and `pixlayer` alone took about 2.7 hours.
   Pre-release `uk-main-fae756cd`. TRX64-Ultimate took K6 as its U33 (branch `u33-board-buttons`, 4db2511).
+- 2026-12-07: Alex: release (semver, a feature): v0.3.0 carries K6; TRX64-Ultimate's U33 is in its integration (PR #24) and released there.

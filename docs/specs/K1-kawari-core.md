@@ -632,3 +632,6 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   `ci/sims.red`, reported), the cache saved; pre-release `uk-v0.2.2-edfc8548` checked and published by `tools/release_trx64uk.sh`
   (four files). SHA-256 of `trx64uk.cor` d7b534e94cae82ef11e6a4886c90c6477ca935d08f2f8b88c6f95a7ca09fda7e, 3,632,538 bytes; sent to
   MultiCore for its 0.3.0 RC3 pin.
+- 2026-12-07: Alex: both repositories release ("Beide repos machen einen RElease, semVer zählt"): K6 adds a feature (the board's buttons,
+  TRX64U-MultiCore issue 265), so v0.3.0, the content of `uk-main-fae756cd` (K5, K6); TRX64-Ultimate releases its U33. README's status
+  names v0.3.0 before the tag.
