@@ -639,3 +639,6 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   47916352605 green: the bitstream from the cache (`c64uk-778beda1d4d81465`, K6's), Vivado not started, the benches green; pre-release
   `uk-v0.3.0-18f787fa` checked and published by `tools/release_trx64uk.sh` (four files). SHA-256 of `trx64uk.cor`
   3bf4162e2d86bd209967269635a37cc30937a881bf82e4740bc24e625fd56a49, 3,668,602 bytes.
+- 2026-12-09: K8 (`docs/specs/K8-kawari-upstream-sync.md`): Kawari on upstream's `main` b1ee5d7 (after v1.20), the 29 patches rebased
+  one by one; patch 23 declares `lumacode_p1/p2` before their use, so the bench `kw_eeprom` elaborates again: PASS in CI (run
+  48405069964) and out of `ci/sims.red`. Red and listed: `pixlayer`, `hdmi_timing`.

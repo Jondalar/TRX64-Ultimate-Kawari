@@ -11,11 +11,11 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 
 | ID | Status | Title | Open | Details |
 |---|---|---|---|---|
-| K1 | 🔨 | trx64uk: the Kawari core (v1.20 + extensions) on the C64U, without monitor and ring | red pixlayer, kw_eeprom, hdmi_timing; board tests K1.5, K1.6, K1.8, 1581, D26; Q10, Q11; 1x parts | [K1](docs/specs/K1-kawari-core.md) |
+| K1 | 🔨 | trx64uk: the Kawari core (v1.20 + extensions) on the C64U, without monitor and ring | red pixlayer, hdmi_timing; board tests K1.5, K1.6, K1.8, 1581, D26; Q10, Q11; 1x parts | [K1](docs/specs/K1-kawari-core.md) |
 | K2 | 🔨 | Vivado switchable: our builder or a rented Hetzner server (K1 D22, port of TRX64-Ultimate U27) | none | [K2](docs/specs/K2-vivado-hetzner-switch.md) |
 | K3 | ✅ | Bench keys hash code only, benches keyed by what they read (1:1 copy: MultiCore T215, T174 D5, sims.threads; TRX64-Ultimate's timeouts) | none | [K3](docs/specs/K3-ci-keys-and-benches.md) |
 | K4 | 🔨 | POT lines: paddles, a 1351, the USB mouse as a 1351 (port of TRX64-Ultimate U29) | board: USB mouse as 1351 (Alex), real 1351 / paddles (MultiCore's tester) | [K4](docs/specs/K4-pot-lines-1351.md) |
 | K5 | 🔨 | Every CI key hashes code only: a comment starts no build, bench or boot (port of TRX64-Ultimate U31) | builder key code list keycode-uk.txt (MultiCore's repo) | [K5](docs/specs/K5-code-hash-keys.md) |
 | K6 | 🔨 | The board's buttons UI_BUTTON[2:0]: left and middle open the menu, right resets (port of MultiCore T195) | board: a button on the header (needs a cable) | [K6](docs/specs/K6-board-buttons.md) |
 | K7 | ✅ | The benches beside Vivado, spread over runners (port of TRX64-Ultimate U34) | none | [K7](docs/specs/K7-sims-split.md) |
-| K8 | 🔨 | Kawari on upstream's main after v1.20 (b1ee5d7): our patches rebased one by one, enhanced sprites | CI run (bitstream, benches); board: enhanced sprites, port auto-increment (#45), unlock | [K8](docs/specs/K8-kawari-upstream-sync.md) |
+| K8 | 🔨 | Kawari on upstream's main after v1.20 (b1ee5d7): our patches rebased one by one, enhanced sprites | board: enhanced sprites, port auto-increment (#45), unlock | [K8](docs/specs/K8-kawari-upstream-sync.md) |
