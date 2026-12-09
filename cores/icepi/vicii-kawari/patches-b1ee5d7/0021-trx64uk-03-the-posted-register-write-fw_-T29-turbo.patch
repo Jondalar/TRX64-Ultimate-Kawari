@@ -1,7 +1,7 @@
-From 9eced0a9767afe080208b096552c24ce3f52e5ba Mon Sep 17 00:00:00 2001
+From 3ec6166335f2f2ec6914596d6170b1a60b818e0a Mon Sep 17 00:00:00 2001
 From: trx64uk <dkl@trx64.org>
 Date: Sun, 29 Nov 2026 22:50:07 +0100
-Subject: [PATCH 21/23] trx64uk 03: the posted register write fw_* (T29 turbo)
+Subject: [PATCH 21/29] trx64uk 03: the posted register write fw_* (T29 turbo)
 
 Our edit on ca8c43dc, carried: c64_turbo.v posts the turbo CPU's VIC
 register writes (fw_we/fw_a/fw_d). The standard register write case
@@ -17,7 +17,7 @@ write to $D02F-$D03F reaches nothing (see PORT.md, open points).
  2 files changed, 152 insertions(+), 134 deletions(-)
 
 diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
-index 88cee9f..be6b136 100644
+index 2b1d4ae..55c0e6c 100644
 --- a/hdl/registers_common.vi
 +++ b/hdl/registers_common.vi
 @@ -84,6 +84,10 @@ module registers
@@ -31,17 +31,17 @@ index 88cee9f..be6b136 100644
             input [8:0] raster_line,
             input irq,
             input ilp,
-@@ -244,6 +248,9 @@ reg res;
- 
+@@ -261,6 +265,9 @@ reg res;
  // Register Read/Write
  reg [5:0] addr_latched;
+ wire is_port_2 = (addr_latched[5:0] == `VIDEO_MEM_2_VAL);
 +// the register written: the bus's latched address and data, or the turbo CPU's posted write
 +wire [5:0] wa = fw_we ? fw_a : addr_latched;
 +wire [7:0] wd = fw_we ? fw_d : dbi;
  reg addr_latch_done;
  
  `ifdef WITH_EXTENSIONS
-@@ -1255,140 +1262,6 @@ begin
+@@ -1297,140 +1304,6 @@ begin
              end
              // WRITE to register
              else begin /* ~rw */
@@ -182,7 +182,7 @@ index 88cee9f..be6b136 100644
  `ifdef WITH_EXTENSIONS
                  // We have an extra condition to only do this write
                  // once for extended registers because we have counters
-@@ -1666,6 +1539,144 @@ begin
+@@ -1697,6 +1570,144 @@ begin
              end // rw or not
          end // ready to handle r/w
  
@@ -328,7 +328,7 @@ index 88cee9f..be6b136 100644
  
  `ifdef WITH_RAM
 diff --git a/hdl/vicii.v b/hdl/vicii.v
-index 4a98e08..365ff0c 100644
+index d22c0e7..12e8117 100644
 --- a/hdl/vicii.v
 +++ b/hdl/vicii.v
 @@ -86,6 +86,10 @@ module vicii
@@ -342,7 +342,7 @@ index 4a98e08..365ff0c 100644
             output [7:0] dbo,
             input [11:0] dbi,
             input ce,
-@@ -982,6 +986,9 @@ registers vic_registers(
+@@ -1046,6 +1050,9 @@ registers vic_registers(
                .ras(ras_registers),
                .adi(adi),
                .dbi(dbi[7:0]),
@@ -352,6 +352,3 @@ index 4a98e08..365ff0c 100644
                .raster_line(raster_line_d), // advertise the delayed version
                .irq(irq),
                .ilp(ilp),
--- 
-2.56.0
-

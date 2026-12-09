@@ -1,7 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 37c4d316c0abdb6804d56e1863cb272a7c3baccc Mon Sep 17 00:00:00 2001
 From: trx64uk <dkl@trx64.org>
 Date: Mon, 30 Nov 2026 18:00:00 +0100
-Subject: [PATCH 27/27] trx64uk 09: HAVE_EEPROM on rst_req, the host's write port
+Subject: [PATCH 27/29] trx64uk 09: HAVE_EEPROM on rst_req, the host's write
+ port
 
 K1.6 (Kawari's settings EEPROM, emulated outside Kawari, and the
 host's live path into the settings registers):
@@ -26,14 +27,15 @@ host's live path into the settings registers):
   host's write and the registers pass leave it alone.
 - vicii.v: the hw_* ports through to registers (WITH_EXTENSIONS).
 ---
- hdl/registers_common.vi | 32 ++++++++++++++++++++++++++++++--
+ hdl/registers_common.vi | 22 ++++++++++++++++++++++
  hdl/registers_eeprom.vh |  4 ++++
  hdl/registers_eeprom.vi | 35 +++++++++++++++++++++++++----------
- hdl/registers_ram.vi    |  4 ++++
+ hdl/registers_ram.vi    | 14 ++++++++++----
  hdl/vicii.v             |  9 +++++++++
- 5 files changed, 72 insertions(+), 12 deletions(-)
+ 5 files changed, 70 insertions(+), 14 deletions(-)
 
 diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
+index 36ffe91..1fec499 100644
 --- a/hdl/registers_common.vi
 +++ b/hdl/registers_common.vi
 @@ -207,6 +207,12 @@ module registers
@@ -49,23 +51,7 @@ diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
  `ifdef LUMA_CHROMA_REGS
  `ifdef CONFIGURABLE_LUMAS
             output reg [5:0] blanking_level,
-@@ -312,6 +318,7 @@ reg video_ram_aw; // auto increment after write is necessary
- reg color_regs_r; // also used to trigger auto inc after read
- reg color_regs_r2; // also used to trigger auto inc after read
- reg color_regs_aw; // auto increment after write is necessary
-+reg color_regs_wr_cpu = 1'b0; // trx64uk 09: the write in flight is the CPU's
- reg [1:0] color_regs_r_nibble;
- reg [1:0] color_regs_wr_nibble;
- `endif
-@@ -320,6 +327,7 @@ reg [1:0] color_regs_wr_nibble;
- reg luma_regs_r; // also used to trigger auto inc after read
- reg luma_regs_r2; // also used to trigger auto inc after read
- reg luma_regs_aw; // auto increment after write is necessary
-+reg luma_regs_wr_cpu = 1'b0; // trx64uk 09: the write in flight is the CPU's
- reg [1:0] luma_regs_r_nibble;
- reg [1:0] luma_regs_wr_nibble;
- `endif
-@@ -1012,6 +1020,22 @@ begin
+@@ -1064,6 +1070,22 @@ begin
              b0c <= `WHITE;
          end
  `endif
@@ -88,29 +74,8 @@ diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
  `endif // WITH_EXTENSIONS
  
  `ifdef WITH_RAM
-@@ -1742,7 +1766,9 @@ begin
-             // Now we can do the write
-             color_regs_pre_wr_a <= 1'b0;
-             color_regs_wr_a <= 1'b1;
--            color_regs_aw <= 1'b1;
-+            // trx64uk 09: only the CPU's port access increments its pointer
-+            if (color_regs_wr_cpu)
-+                color_regs_aw <= 1'b1;
-             case (color_regs_wr_nibble)
-                 2'b00:
-                     color_regs_data_in_a <= {color_regs_wr_value, color_regs_data_out_a[17:0]};
-@@ -1766,7 +1792,9 @@ begin
-             // Now we can do the write
-             luma_regs_pre_wr_a <= 1'b0;
-             luma_regs_wr_a <= 1'b1;
--            luma_regs_aw <= 1'b1;
-+            // trx64uk 09: only the CPU's port access increments its pointer
-+            if (luma_regs_wr_cpu)
-+                luma_regs_aw <= 1'b1;
-             // 18-bits : llllllppppppppaaaa
-             case (luma_regs_wr_nibble)
-                 2'b00: //luma
 diff --git a/hdl/registers_eeprom.vh b/hdl/registers_eeprom.vh
+index de894f1..95b05aa 100644
 --- a/hdl/registers_eeprom.vh
 +++ b/hdl/registers_eeprom.vh
 @@ -67,3 +67,7 @@ reg [9:0] eeprom_w_addr = 10'd0;
@@ -122,6 +87,7 @@ diff --git a/hdl/registers_eeprom.vh b/hdl/registers_eeprom.vh
 +// one that finds no magic (the pass keeps it then): the 6569R3.
 +initial chip = `CHIP6569R3;
 diff --git a/hdl/registers_eeprom.vi b/hdl/registers_eeprom.vi
+index dedd82b..3ec849c 100644
 --- a/hdl/registers_eeprom.vi
 +++ b/hdl/registers_eeprom.vi
 @@ -53,6 +53,18 @@ task handle_persist(input is_reset);
@@ -196,41 +162,53 @@ diff --git a/hdl/registers_eeprom.vi b/hdl/registers_eeprom.vi
                                      end
                                  end
 diff --git a/hdl/registers_ram.vi b/hdl/registers_ram.vi
+index 6d0e6e3..59d6433 100644
 --- a/hdl/registers_ram.vi
 +++ b/hdl/registers_ram.vi
-@@ -275,6 +275,7 @@ task write_ram(
+@@ -286,7 +286,10 @@ task write_ram(
+                 // stage lands on the same tick the auto inc block clears
+                 // it and the port never advances. Outside the eeprom_bank
+                 // check so a write skipped for another chip still advances.
+-                color_regs_aw <= 1'b1;
++                // trx64uk 09: only the CPU's port access increments its
++                // pointer (not the EEPROM's registers pass, not the host's).
++                if (from_cpu)
++                    color_regs_aw <= 1'b1;
+ `ifdef HAVE_EEPROM
                  if (eeprom_bank == chip) begin
  `endif
-                    color_regs_pre_wr2_a <= 1'b1;
-+                   color_regs_wr_cpu <= from_cpu;
-                    color_regs_wr_value <= data[5:0];
-                    color_regs_wr_nibble <= ram_lo[1:0];
-                    color_regs_addr_a <= ram_lo[5:2];
-@@ -291,6 +292,7 @@ task write_ram(
+@@ -303,7 +306,8 @@ task write_ram(
+ `ifdef CONFIGURABLE_LUMAS
+             /* verilator lint_off WIDTH */
+             else if (ram_lo >= `EXT_REG_LUMA0 && ram_lo <= `EXT_REG_LUMA15) begin
+-                luma_regs_aw <= 1'b1; // see color_regs_aw above
++                if (from_cpu)
++                    luma_regs_aw <= 1'b1; // see color_regs_aw above
+ `ifdef HAVE_EEPROM
                  if (eeprom_bank == chip) begin
  `endif
-                    luma_regs_pre_wr2_a <= 1'b1;
-+                   luma_regs_wr_cpu <= from_cpu;
-                    luma_regs_wr_value <= {2'b0, data[5:0]};
-                    luma_regs_wr_nibble <= 2'b00; // luma
-                    luma_regs_addr_a <= ram_lo[3:0];
-@@ -304,6 +306,7 @@ task write_ram(
+@@ -317,7 +321,8 @@ task write_ram(
+                 persist_eeprom(do_persist, ram_lo, {2'b0, data[5:0]});
+             end
+             else if (ram_lo >= `EXT_REG_PHASE0 && ram_lo <= `EXT_REG_PHASE15) begin
+-                luma_regs_aw <= 1'b1; // see color_regs_aw above
++                if (from_cpu)
++                    luma_regs_aw <= 1'b1; // see color_regs_aw above
+ `ifdef HAVE_EEPROM
                  if (eeprom_bank == chip) begin
  `endif
-                    luma_regs_pre_wr2_a <= 1'b1;
-+                   luma_regs_wr_cpu <= from_cpu;
-                    luma_regs_wr_value <= data[7:0];
-                    luma_regs_wr_nibble <= 2'b01; // phase
-                    luma_regs_addr_a <= ram_lo[3:0];
-@@ -317,6 +320,7 @@ task write_ram(
+@@ -331,7 +336,8 @@ task write_ram(
+                 persist_eeprom(do_persist, ram_lo, data[7:0]);
+             end
+             else if (ram_lo >= `EXT_REG_AMPL0 && ram_lo <= `EXT_REG_AMPL15) begin
+-                luma_regs_aw <= 1'b1; // see color_regs_aw above
++                if (from_cpu)
++                    luma_regs_aw <= 1'b1; // see color_regs_aw above
+ `ifdef HAVE_EEPROM
                  if (eeprom_bank == chip) begin
  `endif
-                    luma_regs_pre_wr2_a <= 1'b1;
-+                   luma_regs_wr_cpu <= from_cpu;
-                    luma_regs_wr_value <= {4'b0, data[3:0]};
-                    luma_regs_wr_nibble <= 2'b10; // amplitude
-                    luma_regs_addr_a <= ram_lo[3:0];
 diff --git a/hdl/vicii.v b/hdl/vicii.v
+index 6cad2a7..301ab0a 100644
 --- a/hdl/vicii.v
 +++ b/hdl/vicii.v
 @@ -119,6 +119,11 @@ module vicii
@@ -245,7 +223,7 @@ diff --git a/hdl/vicii.v b/hdl/vicii.v
  `ifdef WITH_SPI
             output spi_d,
             input  spi_q,
-@@ -1119,6 +1124,10 @@ registers vic_registers(
+@@ -1190,6 +1195,10 @@ registers vic_registers(
                .spi_lock(spi_lock),
                .extensions_lock(extensions_lock),
                .persistence_lock(persistence_lock),
@@ -256,6 +234,3 @@ diff --git a/hdl/vicii.v b/hdl/vicii.v
  `ifdef LUMA_CHROMA_REGS
  `ifdef CONFIGURABLE_LUMAS
                .blanking_level(blanking_level),
--- 
-2.56.0
-

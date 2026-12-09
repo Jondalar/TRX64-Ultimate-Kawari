@@ -12,7 +12,8 @@
 //   3 (b) the utility's way: unlock, VIDEO_MEM_FLAGS with the persist bit, a colour register through port 1: the byte lands in
 //     the image of the running chip's bank, DIRTY, WCOUNT and trx_io's IRQ cause b1 follow; CTRL b0 clears DIRTY
 //   4 (c) the live path: image bytes and a LIVE range: Kawari's colour and luma registers and the host's copy take them with no
-//     C64 bus cycle (no register write through the bus, no turbo write), and the CPU's port pointer stays where it was
+//     C64 bus cycle (no register write through the bus, no turbo write), and the CPU's port pointer stays where it was; a CPU
+//     write through port 1 then moves it (auto-increment, upstream #45)
 //   5 the window answers while the gated clock stands; the live push waits for it and completes when it runs again
 `timescale 1ns / 1ps
 module tb_kw_eeprom;
@@ -256,6 +257,11 @@ module tb_kw_eeprom;
         check(col(4'd1) == {6'h15, 6'h3F, 6'h3F}, "4 colour 1 as the image holds it (0x15, 0x3F, 0x3F)");
         check(bus_wr == 0, "4 (c) no register write through the C64 bus during the push");
         check(kaw.vic_inst.vic_registers.port_lo_1 == lo1, "4 the CPU's port 1 pointer did not move");
+        // K8 (upstream #45, 3f8381b): a CPU write through port 1 into a colour register moves the pointer; the value is the one
+        // colour 1's red already holds, so the later checks see the same palette
+        cpu_wr(6'h3B, 8'h15);                                   // VIDEO_MEM_1_VAL: colour 1, red
+        phi2_fall; phi2_fall;
+        check(kaw.vic_inst.vic_registers.port_lo_1 == lo1 + 8'd1, "4 a CPU write through port 1 moves its pointer (#45)");
 
         // ---- 5 the gated clock stands ---------------------------------------------------------------------------------
         @(posedge sys_clk) ce_next = 1'b0;

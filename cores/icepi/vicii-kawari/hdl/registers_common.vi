@@ -237,6 +237,22 @@ module registers
            output reg [7:0] hires_cursor_hi,
            output reg [7:0] hires_cursor_lo,
 `endif
+`ifdef ENHANCED_SPRITES
+           // The enhanced sprite registers (0xe0-0xef) are held in
+           // vicii.v rather than here. write_ram is elaborated once per
+           // call site so registers written directly from it get a copy
+           // of their write logic for each one. Instead, a write is
+           // handed off as a one tick strobe.
+           output reg sprite_enh_wr = 1'b0,
+           output reg [3:0] sprite_enh_wr_addr,
+           output reg [7:0] sprite_enh_wr_data,
+           // One tick strobe to clear all enhanced sprite registers
+           output reg sprite_enh_rst = 1'b0,
+           // For read back only
+           input [7:0] sprite_enh_en,
+           input [63:0] sprite_enh_base_lo,
+           input [7:0] sprite_enh_base_hi,
+`endif
 `ifdef WITH_SPI
            output reg    spi_d = 1'b1,
            input         spi_q,
@@ -295,6 +311,7 @@ assign sb_regs = {
 
 // Register Read/Write
 reg [5:0] addr_latched;
+wire is_port_2 = (addr_latched[5:0] == `VIDEO_MEM_2_VAL);
 // the register written: the bus's latched address and data, or the turbo CPU's posted write
 wire [5:0] wa = fw_we ? fw_a : addr_latched;
 wire [7:0] wd = fw_we ? fw_d : dbi;
@@ -324,7 +341,6 @@ reg video_ram_aw; // auto increment after write is necessary
 reg color_regs_r; // also used to trigger auto inc after read
 reg color_regs_r2; // also used to trigger auto inc after read
 reg color_regs_aw; // auto increment after write is necessary
-reg color_regs_wr_cpu = 1'b0; // trx64uk 09: the write in flight is the CPU's
 reg [1:0] color_regs_r_nibble;
 reg [1:0] color_regs_wr_nibble;
 `endif
@@ -333,7 +349,6 @@ reg [1:0] color_regs_wr_nibble;
 reg luma_regs_r; // also used to trigger auto inc after read
 reg luma_regs_r2; // also used to trigger auto inc after read
 reg luma_regs_aw; // auto increment after write is necessary
-reg luma_regs_wr_cpu = 1'b0; // trx64uk 09: the write in flight is the CPU's
 reg [1:0] luma_regs_r_nibble;
 reg [1:0] luma_regs_wr_nibble;
 `endif
@@ -479,12 +494,10 @@ reg [5:0] color_regs_wr_value;
 reg [23:0] color_regs_data_in_a;
 wire [23:0] color_regs_data_out_a;
 wire [23:0] color_regs_data_out_b;
-reg [17:0] prev_col;
 `else
 // When no configurable luma, we still populate this for
 // the scaler.
 reg [23:0] color_regs_data_out_b;
-reg [17:0] prev_col;
 `endif
 `else
 `ifdef CONFIGURABLE_RGB
@@ -588,37 +601,66 @@ VIDEO_RAM video_ram(clk_dot4x,
 reg active_buf;
 reg [10:0] scale_ctr_waddr;
 reg [10:0] scale_ctr_raddr;
-wire [35:0] linebuf_color1;
-wire [35:0] linebuf_color2;
+wire [17:0] lb1_even;
+wire [17:0] lb1_odd;
+wire [17:0] lb2_even;
+wire [17:0] lb2_odd;
 
-// These buffers store each pixel color RGB value
-// (and the previous one).  We use a double buffer so we
-// always read from one while writing to the other.
-// The buffer is filled with one complete line from
-// the dot4x clock while the clk_dvi scans twice
-// for each line. The buffer is being filled from the
-// RGB value lookup from pixel_color3 coming from the
-// sync module.
+// These buffers store each pixel color RGB value. We use a
+// double buffer so we always read from one while writing to
+// the other. The buffer is filled with one complete line from
+// the dot4x clock while the clk_dvi scans twice for each line.
+// The buffer is being filled from the RGB value lookup from
+// pixel_color3 coming from the sync module.
+//
+// The scaler needs the pixel at the read address and the one
+// before it.  Each buffer is split into an even address half
+// and an odd address half so that both come out of a single
+// read: for read address a, one half holds pixel a and the
+// other holds pixel a-1.  A 1024 deep half packs 5 bits per
+// block ram where the previous 2048 deep {cur,prev} layout
+// packed only 2.
+wire [10:0] scale_ctr_raddr_m1 = scale_ctr_raddr - 11'd1;
 
-rgb_RAM lbr1(
+rgb_RAM #(.addr_width(10), .data_width(18)) lbr1e(
     clk_dot4x,
-    {color_regs_data_out_b[23:6], prev_col},
-    scale_ctr_waddr,
-    scale_ctr_raddr,
-    active_buf,
+    color_regs_data_out_b[23:6],
+    scale_ctr_waddr[10:1],
+    scale_ctr_raddr[10:1],
+    active_buf & ~scale_ctr_waddr[0],
     clk_dvi,
-    linebuf_color1
-);   
+    lb1_even
+);
 
-rgb_RAM lbr2(
+rgb_RAM #(.addr_width(10), .data_width(18)) lbr1o(
     clk_dot4x,
-    {color_regs_data_out_b[23:6], prev_col},
-    scale_ctr_waddr,
-    scale_ctr_raddr,
-    ~active_buf,
+    color_regs_data_out_b[23:6],
+    scale_ctr_waddr[10:1],
+    scale_ctr_raddr_m1[10:1],
+    active_buf & scale_ctr_waddr[0],
     clk_dvi,
-    linebuf_color2
-);   
+    lb1_odd
+);
+
+rgb_RAM #(.addr_width(10), .data_width(18)) lbr2e(
+    clk_dot4x,
+    color_regs_data_out_b[23:6],
+    scale_ctr_waddr[10:1],
+    scale_ctr_raddr[10:1],
+    ~active_buf & ~scale_ctr_waddr[0],
+    clk_dvi,
+    lb2_even
+);
+
+rgb_RAM #(.addr_width(10), .data_width(18)) lbr2o(
+    clk_dot4x,
+    color_regs_data_out_b[23:6],
+    scale_ctr_waddr[10:1],
+    scale_ctr_raddr_m1[10:1],
+    ~active_buf & scale_ctr_waddr[0],
+    clk_dvi,
+    lb2_odd
+);
 
 `ifdef CONFIGURABLE_RGB
 COLOR_REGS color_regs(clk_dot4x,
@@ -796,6 +838,11 @@ end
 // Master process block for registers
 always @(posedge clk_dot4x)
 begin
+`ifdef ENHANCED_SPRITES
+    // One tick strobes. Set again below when needed.
+    sprite_enh_wr <= 1'b0;
+    sprite_enh_rst <= 1'b0;
+`endif
     handle_persist(rst_req);
 
     if (rst) begin
@@ -891,7 +938,7 @@ begin
 `ifdef SIMULATOR_BOARD
         extra_regs_activated <= 1'b1;
 `ifdef HIRES_MODES
-`ifdef HIRES_TEXT
+`ifdef HIRES_TEST_000
         // Test mode 0 : Text
         hires_enabled <= 1'b1;
         hires_allow_bad <= 1'b0;
@@ -906,7 +953,7 @@ begin
         hires_cursor_hi <= 8'h18;
         hires_cursor_lo <= 8'h00;
 `endif
-`ifdef HIRES_BITMAP1
+`ifdef HIRES_TEST_001
         hires_enabled <= 1'b1;
         hires_allow_bad <= 1'b0;
         hires_mode <= 3'b001;
@@ -916,7 +963,7 @@ begin
         // color table @8000(2K)
         hires_color_base <= 4'b1000;
 `endif
-`ifdef HIRES_BITMAP2
+`ifdef HIRES_TEST_010
         hires_enabled <= 1'b1;
         hires_allow_bad <= 1'b0;
         hires_mode <= 3'b010;
@@ -924,7 +971,7 @@ begin
         hires_matrix_base <= 4'b0000; // 32k bank
         hires_color_base <= 4'b0000; // ignored
 `endif
-`ifdef HIRES_BITMAP3
+`ifdef HIRES_TEST_011
         hires_enabled <= 1'b1;
         hires_allow_bad <= 1'b0;
         hires_mode <= 3'b011;
@@ -932,7 +979,7 @@ begin
         hires_matrix_base <= 4'b0000; // 32k bank
         hires_color_base <= 4'b0000; // 4 color bank
 `endif
-`ifdef HIRES_BITMAP4
+`ifdef HIRES_TEST_100
         hires_enabled <= 1'b1;
         hires_allow_bad <= 1'b0;
         hires_mode <= 3'b100;
@@ -1019,6 +1066,9 @@ begin
             hires_color_base <= 4'b0000;
             hires_cursor_hi <= 8'b0;
             hires_cursor_lo <= 8'b0;
+`ifdef ENHANCED_SPRITES
+            sprite_enh_rst <= 1'b1;
+`endif
             spi_reg_activated <= 1'b0;
 `ifdef HAVE_EEPROM
             state_ctr_reset_for_read <= 1;
@@ -1307,30 +1357,20 @@ begin
                             dbo[7:0] <= port_hi_1;
                         `VIDEO_MEM_1_LO:
                             dbo[7:0] <= port_lo_1;
-                        `VIDEO_MEM_1_VAL:
+                        `VIDEO_MEM_1_VAL, `VIDEO_MEM_2_VAL:
                         begin
                             // reg overlay or video mem
-                            port_selector <= 0;
+                            port_selector <= is_port_2;
                             read_ram(
                                 flag_regs_overlay,
-                                port_lo_1,
-                                port_hi_1,
-                                port_idx_1);
+                                is_port_2 ? port_lo_2 : port_lo_1,
+                                is_port_2 ? port_hi_2 : port_hi_1,
+                                is_port_2 ? port_idx_2 : port_idx_1);
                         end
                         `VIDEO_MEM_2_HI:
                             dbo[7:0] <= port_hi_2;
                         `VIDEO_MEM_2_LO:
                             dbo[7:0] <= port_lo_2;
-                        `VIDEO_MEM_2_VAL:
-                        begin
-                            // reg overlay or video mem
-                            port_selector <= 1;
-                            read_ram(
-                                flag_regs_overlay,
-                                port_lo_2,
-                                port_hi_2,
-                                port_idx_2);
-                        end
                         /* 0x3F */ `VIDEO_MEM_FLAGS:
                             dbo[7:0] <= { 1'b0,
                                           flag_persist,
@@ -1362,8 +1402,7 @@ begin
                             /* 0x3f */ `VIDEO_MEM_FLAGS:
                             case (dbi[7:0])
                                 /* "V" */ 8'd86:
-                                    if (extra_regs_activation_ctr == 2'd0)
-                                        extra_regs_activation_ctr <= extra_regs_activation_ctr + 2'b1;
+                                    extra_regs_activation_ctr <= 2'd1;
                                 /* "I" */ 8'd73:
                                     if (extra_regs_activation_ctr == 2'd1)
                                         extra_regs_activation_ctr <= extra_regs_activation_ctr + 2'b1;
@@ -1377,9 +1416,13 @@ begin
                                 /* "2" */ 8'd50:
                                     // extensions_lock must CLOSED
                                     if (extra_regs_activation_ctr == 2'd3
-                                            && ~extensions_lock)
+                                            && ~extensions_lock) begin
                                         extra_regs_activated <= 1'b1;
-                                    else
+                                        // Don't leave the counter at 3 or a
+                                        // lone "2" would unlock again after
+                                        // a deactivate.
+                                        extra_regs_activation_ctr <= 2'd0;
+                                    end else
                                         extra_regs_activation_ctr <= 2'd0;
                                 default:
                                     extra_regs_activation_ctr <= 2'd0;
@@ -1511,14 +1554,14 @@ begin
                                 port_hi_1 <= dbi[7:0];
                             `VIDEO_MEM_1_LO:
                                 port_lo_1 <= dbi[7:0];
-                            `VIDEO_MEM_1_VAL:
+                            `VIDEO_MEM_1_VAL, `VIDEO_MEM_2_VAL:
                             begin
                                 // NOTE: Prior to 1.16, this included !overlay
                                 // flag too but prevented us from dma copying
                                 // into overlay regs from vram.  So was removed
                                 // should matter much but is a subtle diff.
                                 if (flag_port_1_func == 2'b11 &&
-                                    flag_port_2_func == 2'b11)
+                                    flag_port_2_func == 2'b11 && !is_port_2)
                                 begin
 `ifdef WITH_RAM
                                     // block copy or fill operation
@@ -1591,12 +1634,12 @@ begin
                                 end else begin
                                     // reg overlay or video mem
                                     // persistence lock must be open to allow
-                                    port_selector <= 0;
+                                    port_selector <= is_port_2;
                                     write_ram(
                                         flag_regs_overlay,
-                                        port_lo_1,
-                                        port_hi_1,
-                                        port_idx_1,
+                                        is_port_2 ? port_lo_2 : port_lo_1,
+                                        is_port_2 ? port_hi_2 : port_hi_1,
+                                        is_port_2 ? port_idx_2 : port_idx_1,
                                         dbi,
                                         1'b1,
                                         flag_persist);
@@ -1606,20 +1649,6 @@ begin
                                 port_hi_2 <= dbi[7:0];
                             `VIDEO_MEM_2_LO:
                                 port_lo_2 <= dbi[7:0];
-                            `VIDEO_MEM_2_VAL:
-                            begin
-                                // reg overlay or video mem
-                                // persistence lock must be open to allow
-                                port_selector <= 1;
-                                write_ram(
-                                    flag_regs_overlay,
-                                    port_lo_2,
-                                    port_hi_2,
-                                    port_idx_2,
-                                    dbi,
-                                    1'b1,
-                                    flag_persist);
-                            end
                             default:;
                         endcase
                     end
@@ -1784,9 +1813,6 @@ begin
             // Now we can do the write
             color_regs_pre_wr_a <= 1'b0;
             color_regs_wr_a <= 1'b1;
-            // trx64uk 09: only the CPU's port access increments its pointer
-            if (color_regs_wr_cpu)
-                color_regs_aw <= 1'b1;
             case (color_regs_wr_nibble)
                 2'b00:
                     color_regs_data_in_a <= {color_regs_wr_value, color_regs_data_out_a[17:0]};
@@ -1810,9 +1836,6 @@ begin
             // Now we can do the write
             luma_regs_pre_wr_a <= 1'b0;
             luma_regs_wr_a <= 1'b1;
-            // trx64uk 09: only the CPU's port access increments its pointer
-            if (luma_regs_wr_cpu)
-                luma_regs_aw <= 1'b1;
             // 18-bits : llllllppppppppaaaa
             case (luma_regs_wr_nibble)
                 2'b00: //luma
@@ -2365,34 +2388,6 @@ always @(posedge clk_dvi) begin
     active_buf_dvi[1] <= active_buf_dvi[0];
 end
 
-// Mux the final color based on active_buf. We read from
-// the buf we are not currently filling.
-wire [35:0] linebuf_color;
-assign linebuf_color = active_buf_dvi[1] ? linebuf_color2 : linebuf_color1;
-
-// Calculate the weighted sum for the two pixels this
-// output pixel spans across.  We are hard coded to do
-// 10 to 9 downscale so a pixel never spans more than
-// 2 pixels.
-assign iblue1 = (linebuf_color[5:0] * weight1);
-assign iblue2 = (linebuf_color[23:18] * weight2);
-
-assign igreen1 = (linebuf_color[11:6] * weight1);
-assign igreen2 = (linebuf_color[29:24] * weight2);
-
-assign ired1 = (linebuf_color[17:12] * weight1);
-assign ired2 = (linebuf_color[35:30] * weight2);
-
-`ifdef SCALER_USE_MUL
-assign iblue = {2'b00, iblue_scaled[22:15]};
-assign igreen = {2'b00, igreen_scaled[22:15]};
-assign ired = {2'b00, ired_scaled[22:15]};
-`else
-assign iblue  = (iblue1_r + iblue2_r) / 10;
-assign igreen = (igreen1_r + igreen2_r) / 10;
-assign ired   = (ired1_r + ired2_r) / 10;
-`endif
-
 // Read this as:
 // IsPal ? PalVal otherwise is NTSCR56A? NTSCR56AVal otherwise NTSCR8Val
 //
@@ -2428,6 +2423,54 @@ start_scale_raddr = (chip[0] ? 11'd48 : (chip[1] ? 11'd90 : 11'd78)) + radjust;
 end
 `endif
 
+// Mux the final color based on active_buf. We read from
+// the buf we are not currently filling.
+wire [17:0] lb_even = active_buf_dvi[1] ? lb2_even : lb1_even;
+wire [17:0] lb_odd  = active_buf_dvi[1] ? lb2_odd  : lb1_odd;
+
+// Which half holds the previous pixel depends on whether the
+// address that was read is odd or even.  Rather than swap the
+// two 18 bit colors, swap the two 4 bit weights.  weight1 always
+// belongs to the previous pixel and weight2 to the current one.
+reg lb_rodd;
+always @(posedge clk_dvi) lb_rodd <= scale_ctr_raddr[0];
+
+// The entry one past the last written address was never written
+// by the old {cur,prev} layout, so its previous pixel read back
+// as zero.  Here it would read the real last pixel instead, so
+// force its weight to zero to keep the output identical. Only
+// PAL reads that far (address 1008).
+reg lb_kill;
+always @(posedge clk_dvi) lb_kill <= (scale_ctr_raddr == max_scale_waddr + 11'd1);
+
+wire [3:0] w_prev = lb_kill ? 4'd0 : weight1;
+wire [3:0] w_even = lb_rodd ? w_prev : weight2;
+wire [3:0] w_odd  = lb_rodd ? weight2 : w_prev;
+
+// Calculate the weighted sum for the two pixels this
+// output pixel spans across.  We are hard coded to do
+// 10 to 9 downscale so a pixel never spans more than
+// 2 pixels.
+assign iblue1 = (lb_even[5:0] * w_even);
+assign iblue2 = (lb_odd[5:0] * w_odd);
+
+assign igreen1 = (lb_even[11:6] * w_even);
+assign igreen2 = (lb_odd[11:6] * w_odd);
+
+assign ired1 = (lb_even[17:12] * w_even);
+assign ired2 = (lb_odd[17:12] * w_odd);
+
+`ifdef SCALER_USE_MUL
+assign iblue = {2'b00, iblue_scaled[22:15]};
+assign igreen = {2'b00, igreen_scaled[22:15]};
+assign ired = {2'b00, ired_scaled[22:15]};
+`else
+assign iblue  = (iblue1_r + iblue2_r) / 10;
+assign igreen = (igreen1_r + igreen2_r) / 10;
+assign ired   = (ired1_r + ired2_r) / 10;
+`endif
+
+
 // This handles our write counter when we
 // translate index values to rgb values
 // and stuff them into our linebuf ram.
@@ -2442,7 +2485,6 @@ always @(posedge clk_dot4x)
    end else begin
       ff <= ~ff;
       if (ff) begin
-         prev_col <= color_regs_data_out_b[23:6];
          if (scale_ctr_waddr == max_scale_waddr) begin
             scale_ctr_waddr <= 11'd0;
             active_buf <= ~active_buf;

@@ -1,7 +1,7 @@
-From 5a3cbd37e874562365cfcacf6be1c8a0eee6aad9 Mon Sep 17 00:00:00 2001
+From ca0764a20ce162479fe55b970e087ef6fd8286bc Mon Sep 17 00:00:00 2001
 From: m1nl <mateusz@nalewajski.pl>
 Date: Tue, 28 Apr 2026 18:45:01 +0200
-Subject: [PATCH 02/23] sync raster_x_dvi / raster_y_dvi with h_count / v_count
+Subject: [PATCH 02/29] sync raster_x_dvi / raster_y_dvi with h_count / v_count
 
 ---
  hdl/hires_dvi_sync.v        | 21 ++++++++++++---------
@@ -74,6 +74,3 @@ index 0823fa1..5060f93 100644
              h_count <= h_count + 11'b1;
          end else begin
              h_count <= 0;
--- 
-2.56.0
-

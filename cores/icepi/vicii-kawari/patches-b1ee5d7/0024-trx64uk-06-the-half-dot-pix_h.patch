@@ -1,7 +1,7 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From c168b080b2532c3d2222d081b59cc233cd6c5536 Mon Sep 17 00:00:00 2001
 From: trx64uk <dkl@trx64.org>
 Date: Mon, 30 Nov 2026 12:00:00 +0100
-Subject: [PATCH 24/26] trx64uk 06: the half dot pix_h
+Subject: [PATCH 24/29] trx64uk 06: the half dot pix_h
 
 K1 D15 (the host shows Kawari's hires modes at their full horizontal
 resolution): pix_h = hires_raster_x[0], so {pix_x, pix_h} is
@@ -11,13 +11,14 @@ dot_rising[0] and [2], raster_x on [0], both from 0 at the line's
 start: the identity holds from the second line after rst on.
 The comment of trx64uk 02 (native rate only) goes.
 ---
- hdl/vicii.v              |   8 ++++++--
- 1 files changed, 6 insertions(+), 2 deletions(-)
+ hdl/vicii.v | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
 
 diff --git a/hdl/vicii.v b/hdl/vicii.v
+index 4f89af3..83a1b9f 100644
 --- a/hdl/vicii.v
 +++ b/hdl/vicii.v
-@@ -127,11 +127,14 @@
+@@ -127,11 +127,14 @@ module vicii
  `endif // WITH_EXTENSIONS
             output rw_ctl,
             output [1:0] chip,              // exported from registers
@@ -34,7 +35,7 @@ diff --git a/hdl/vicii.v b/hdl/vicii.v
             // trx64uk: $D000-$D02F as a read returns them, without side effects
             // (c64_turbo.v vic_regs)
             output [383:0] sb_regs
-@@ -145,6 +148,7 @@
+@@ -145,6 +148,7 @@ reg [3:0] pixel_color3;
  assign pix_color = pixel_color3;
  assign pix_x = raster_x;
  assign pix_y = raster_line;
@@ -42,6 +43,3 @@ diff --git a/hdl/vicii.v b/hdl/vicii.v
  
  // BA must go low 3 cycles before any dma access on a PHI
  // HIGH phase.
--- 
-2.56.0
-

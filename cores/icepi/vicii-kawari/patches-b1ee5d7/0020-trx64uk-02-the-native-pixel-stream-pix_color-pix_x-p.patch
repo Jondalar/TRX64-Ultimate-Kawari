@@ -1,7 +1,7 @@
-From 4e6bae401e856f3d56dc05546efc1fec600020c8 Mon Sep 17 00:00:00 2001
+From 6959f79f7f0274b29610aecb8217e2909e414ab4 Mon Sep 17 00:00:00 2001
 From: trx64uk <dkl@trx64.org>
 Date: Sun, 29 Nov 2026 22:49:06 +0100
-Subject: [PATCH 20/23] trx64uk 02: the native pixel stream
+Subject: [PATCH 20/29] trx64uk 02: the native pixel stream
  pix_color/pix_x/pix_y
 
 Our edit on ca8c43dc, carried: the host's scaler, HDMI modes and A/V
@@ -14,7 +14,7 @@ pixels per native dot); this stream carries only the native rate.
  1 file changed, 9 insertions(+), 1 deletion(-)
 
 diff --git a/hdl/vicii.v b/hdl/vicii.v
-index 729d6ad..4a98e08 100644
+index d0ff754..d22c0e7 100644
 --- a/hdl/vicii.v
 +++ b/hdl/vicii.v
 @@ -122,7 +122,12 @@ module vicii
@@ -41,6 +41,3 @@ index 729d6ad..4a98e08 100644
  
  // BA must go low 3 cycles before any dma access on a PHI
  // HIGH phase.
--- 
-2.56.0
-

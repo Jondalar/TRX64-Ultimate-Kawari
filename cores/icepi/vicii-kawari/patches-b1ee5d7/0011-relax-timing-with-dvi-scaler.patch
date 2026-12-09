@@ -1,14 +1,14 @@
-From e9076ea5e6d873f07283351b58ef117bc7f94acc Mon Sep 17 00:00:00 2001
+From b343bc7b0c7832236cb6a2276876f3afab9e0f7b Mon Sep 17 00:00:00 2001
 From: m1nl <mateusz@nalewajski.pl>
 Date: Sat, 18 Apr 2026 00:37:05 +0200
-Subject: [PATCH 11/23] relax timing with dvi scaler
+Subject: [PATCH 11/29] relax timing with dvi scaler
 
 ---
- hdl/registers_common.vi | 94 +++++++++++++++++++++++++++++------------
- 1 file changed, 68 insertions(+), 26 deletions(-)
+ hdl/registers_common.vi | 97 +++++++++++++++++++++++++++++------------
+ 1 file changed, 70 insertions(+), 27 deletions(-)
 
 diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
-index 996c782..c52ffb4 100644
+index 5fb6b09..98a85a1 100644
 --- a/hdl/registers_common.vi
 +++ b/hdl/registers_common.vi
 @@ -61,7 +61,7 @@ endmodule
@@ -20,7 +20,7 @@ index 996c782..c52ffb4 100644
         )
         (
             output reg rst = 1'b1,
-@@ -2193,27 +2193,52 @@ end
+@@ -2222,23 +2222,48 @@ end
  `ifdef SCALED_BUILD
  `ifdef NEED_RGB
  
@@ -75,35 +75,10 @@ index 996c782..c52ffb4 100644
 +    active_buf_dvi[1] <= active_buf_dvi[0];
 +end
 +
- // Mux the final color based on active_buf. We read from
- // the buf we are not currently filling.
- wire [35:0] linebuf_color;
--assign linebuf_color = active_buf ? linebuf_color2 : linebuf_color1;
-+assign linebuf_color = active_buf_dvi[1] ? linebuf_color2 : linebuf_color1;
- 
- // Calculate the weighted sum for the two pixels this
- // output pixel spans across.  We are hard coded to do
-@@ -2221,16 +2246,16 @@ assign linebuf_color = active_buf ? linebuf_color2 : linebuf_color1;
- // 2 pixels.
- assign iblue1 = (linebuf_color[5:0] * weight1);
- assign iblue2 = (linebuf_color[23:18] * weight2);
--assign iblue = (iblue1 + iblue2) / 10;
- 
- assign igreen1 = (linebuf_color[11:6] * weight1);
- assign igreen2 = (linebuf_color[29:24] * weight2);
--assign igreen = (igreen1 + igreen2) / 10;
- 
- assign ired1 = (linebuf_color[17:12] * weight1);
- assign ired2 = (linebuf_color[35:30] * weight2);
--assign ired = (ired1 + ired2) / 10;
- 
-+assign iblue  = (iblue1_r + iblue2_r) / 10;
-+assign igreen = (igreen1_r + igreen2_r) / 10;
-+assign ired   = (ired1_r + ired2_r) / 10;
- 
  // Read this as:
  // IsPal ? PalVal otherwise is NTSCR56A? NTSCR56AVal otherwise NTSCR8Val
-@@ -2243,14 +2268,16 @@ assign ired = (ired1 + ired2) / 10;
+ //
+@@ -2250,14 +2275,16 @@ wire [9:0] ired;
  // PAL       1007 , 881 / .9 = 978 + 44 = 1022
  // NTSCR56A  1017 , 832 / .9 = 923 + 90 = 1013
  // NTSCR8    1039 , 844 / .9 = 937 + 78 = 1015
@@ -124,7 +99,7 @@ index 996c782..c52ffb4 100644
  `else
  // Simulator build doesn't handle continuous
  // assignments properly?
-@@ -2259,9 +2286,9 @@ reg [10:0] max_scale_waddr;
+@@ -2266,16 +2293,16 @@ reg [10:0] max_scale_waddr;
  reg [10:0] start_scale_raddr;
  always @(posedge clk_dot4x)
  begin
@@ -136,7 +111,36 @@ index 996c782..c52ffb4 100644
  end
  `endif
  
-@@ -2324,17 +2351,32 @@ begin
+ // Mux the final color based on active_buf. We read from
+ // the buf we are not currently filling.
+-wire [17:0] lb_even = active_buf ? lb2_even : lb1_even;
+-wire [17:0] lb_odd  = active_buf ? lb2_odd  : lb1_odd;
++wire [17:0] lb_even = active_buf_dvi[1] ? lb2_even : lb1_even;
++wire [17:0] lb_odd  = active_buf_dvi[1] ? lb2_odd  : lb1_odd;
+ 
+ // Which half holds the previous pixel depends on whether the
+ // address that was read is odd or even.  Rather than swap the
+@@ -2302,15 +2329,16 @@ wire [3:0] w_odd  = lb_rodd ? weight2 : w_prev;
+ // 2 pixels.
+ assign iblue1 = (lb_even[5:0] * w_even);
+ assign iblue2 = (lb_odd[5:0] * w_odd);
+-assign iblue = (iblue1 + iblue2) / 10;
+ 
+ assign igreen1 = (lb_even[11:6] * w_even);
+ assign igreen2 = (lb_odd[11:6] * w_odd);
+-assign igreen = (igreen1 + igreen2) / 10;
+ 
+ assign ired1 = (lb_even[17:12] * w_even);
+ assign ired2 = (lb_odd[17:12] * w_odd);
+-assign ired = (ired1 + ired2) / 10;
++
++assign iblue  = (iblue1_r + iblue2_r) / 10;
++assign igreen = (igreen1_r + igreen2_r) / 10;
++assign ired   = (ired1_r + ired2_r) / 10;
+ 
+ 
+ // This handles our write counter when we
+@@ -2371,17 +2399,32 @@ begin
  
           scale_ctr_raddr <= scale_ctr_raddr + (weight1 == 1 ? 11'd2 : 11'd1);
        end
@@ -175,6 +179,3 @@ index 996c782..c52ffb4 100644
  // At every pixel clock tick, set red,green,blue from color
  // register ram according to the pixel_color4 address.
  always @(*)
--- 
-2.56.0
-

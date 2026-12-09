@@ -1,0 +1,172 @@
+From d90a6d95df509f935d46011ba1ce779c3d23f624 Mon Sep 17 00:00:00 2001
+From: trx64uk <dkl@trx64.org>
+Date: Mon, 30 Nov 2026 12:00:00 +0100
+Subject: [PATCH 26/29] trx64uk 08: HOST_LUMA_CHROMA, the composite registers
+ for the host
+
+K1 D16 (the A/V port takes Kawari's luma, phase and amplitude): with
+HOST_LUMA_CHROMA (needs CONFIGURABLE_LUMAS) a luma/chroma encoder
+outside Kawari takes the composite registers. common.vh defines
+LUMA_CHROMA_REGS for GEN_LUMA_CHROMA or HOST_LUMA_CHROMA; the black
+level (0x80) and burst amplitude (0x81) registers, their reset values
+and CAP_LO's composite bit follow LUMA_CHROMA_REGS instead of
+GEN_LUMA_CHROMA. registers export luma_b (LUMA_REGS port B: luma,
+phase, amplitude of pixel_color3, one clock later); vicii exports
+luma_o = {blanking_level, burst_amplitude, luma_b}. White line,
+NTSC-50 and lumacode stay GEN_LUMA_CHROMA's.
+---
+ hdl/common.vh           | 10 ++++++++++
+ hdl/registers_common.vi | 13 +++++++++++--
+ hdl/registers_ram.vi    |  6 +++---
+ hdl/vicii.v             | 14 +++++++++++++-
+ 4 files changed, 37 insertions(+), 6 deletions(-)
+
+diff --git a/hdl/common.vh b/hdl/common.vh
+index f85377d..acbe20c 100644
+--- a/hdl/common.vh
++++ b/hdl/common.vh
+@@ -499,7 +499,17 @@
+ `define HAS_DVI_CAP 1'b0
+ `endif
+ 
++// trx64uk: HOST_LUMA_CHROMA, a luma/chroma encoder outside Kawari takes the
++// composite registers (luma, phase, amplitude per colour; black level, burst
++// amplitude): they exist and the capability is reported as with GEN_LUMA_CHROMA.
+ `ifdef GEN_LUMA_CHROMA
++`define LUMA_CHROMA_REGS 1
++`endif
++`ifdef HOST_LUMA_CHROMA
++`define LUMA_CHROMA_REGS 1
++`endif
++
++`ifdef LUMA_CHROMA_REGS
+ `define HAS_COMP_CAP 1'b1
+ `else
+ `define HAS_COMP_CAP 1'b0
+diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
+index d1a45cf..36ffe91 100644
+--- a/hdl/registers_common.vi
++++ b/hdl/registers_common.vi
+@@ -144,6 +144,9 @@ module registers
+            // trx64uk: the colour register writes, as COLOR_REGS takes them on
+            // port A: {we, index, R6, G6, B6} (the host mirrors the palette)
+            output [22:0] pal_w,
++           // trx64uk: luma, phase, amplitude of pixel_color3 (LUMA_REGS port B,
++           // one clock after pixel_color3), for the host's encoder
++           output [17:0] luma_b,
+            output reg [7:0] last_bus,
+            output reg [2:0] cb,
+            output reg [3:0] vm,
+@@ -204,7 +207,7 @@ module registers
+            input spi_lock,
+            input extensions_lock,
+            input persistence_lock,
+-`ifdef GEN_LUMA_CHROMA
++`ifdef LUMA_CHROMA_REGS
+ `ifdef CONFIGURABLE_LUMAS
+            output reg [5:0] blanking_level,
+            output reg [3:0] burst_amplitude,
+@@ -712,6 +715,12 @@ COLOR_REGS color_regs(clk_dot4x,
+ //            4 valid luma values are placed in luma registers 0-3
+ //            low phase of pixel : luma_value = luma_reg[pixel_color3[1:0]]
+ //            hi phase of pixel : luma_value = luma_reg[pixel_color3[3:2]]
++`ifdef CONFIGURABLE_LUMAS
++assign luma_b = luma_regs_data_out_b;
++`else
++assign luma_b = 18'd0;
++`endif
++
+ `ifdef CONFIGURABLE_LUMAS
+ 
+ LUMA_REGS luma_regs(clk_dot4x,
+@@ -889,7 +898,7 @@ begin
+ `endif
+ 
+ `ifdef WITH_EXTENSIONS
+-`ifdef GEN_LUMA_CHROMA
++`ifdef LUMA_CHROMA_REGS
+ `ifdef CONFIGURABLE_LUMAS
+         blanking_level <= 6'd12;
+         burst_amplitude <= 4'd12;
+diff --git a/hdl/registers_ram.vi b/hdl/registers_ram.vi
+index 4137158..6d0e6e3 100644
+--- a/hdl/registers_ram.vi
++++ b/hdl/registers_ram.vi
+@@ -177,7 +177,7 @@ task read_ram(
+                     `EXT_REG_VARIANT_NAME12:
+                         dbo <= `VARIANT_SUFFIX_8;
+ 
+-`ifdef GEN_LUMA_CHROMA
++`ifdef LUMA_CHROMA_REGS
+ `ifdef CONFIGURABLE_LUMAS
+                     `EXT_REG_BLANKING:
+                         dbo <= {2'b0, blanking_level};
+@@ -465,7 +465,7 @@ task write_ram(
+                             sprite_enh_wr_data <= data;
+                         end
+ `endif
+-`ifdef GEN_LUMA_CHROMA
++`ifdef LUMA_CHROMA_REGS
+ `ifdef CONFIGURABLE_LUMAS
+                     `EXT_REG_BLANKING: begin
+ `ifdef HAVE_EEPROM
+@@ -488,7 +488,7 @@ task write_ram(
+                         persist_eeprom(do_persist, ram_lo, {4'b0, data[3:0]});
+                     end
+ `endif // configurable lumas
+-`endif // gen luma chroma
++`endif // LUMA_CHROMA_REGS
+ `ifdef CPU_COPROC_ENABLED
+                     // Co-processor control. Never persisted: these are
+                     // volatile run-time controls, not configuration.
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+index bef0878..6cad2a7 100644
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -137,6 +137,9 @@ module vicii
+            output pix_h,
+            // trx64uk: the colour register writes {we, index, R6, G6, B6} (registers)
+            output [22:0] pal_w,
++           // trx64uk (HOST_LUMA_CHROMA): {black level, burst amplitude, luma,
++           // phase, amplitude of pixel_color3 one clock later}, else 0
++           output [27:0] luma_o,
+            // trx64uk: $D000-$D02F as a read returns them, without side effects
+            // (c64_turbo.v vic_regs)
+            output [383:0] sb_regs
+@@ -1027,11 +1030,19 @@ wire white_line;
+ `ifdef LUMACODE
+ wire lumacode;
+ `endif
++`endif
++`ifdef LUMA_CHROMA_REGS
+ `ifdef CONFIGURABLE_LUMAS
+ wire [5:0] blanking_level;
+ wire [3:0] burst_amplitude;
+ `endif
+ `endif
++wire [17:0] luma_b;
++`ifdef HOST_LUMA_CHROMA
++assign luma_o = {blanking_level, burst_amplitude, luma_b};
++`else
++assign luma_o = 28'd0;
++`endif
+ 
+ // trx64uk 05: declared before vic_registers reads them (iverilog refuses a use
+ // before the declaration); set by the LumaCode block below.
+@@ -1119,6 +1130,7 @@ registers vic_registers(
+               .dbo(dbo),
+               .sb_regs(sb_regs),
+               .pal_w(pal_w),
++              .luma_b(luma_b),
+               .last_bus(last_bus),
+               .cb(cb),
+               .vm(vm),
+@@ -1178,7 +1190,7 @@ registers vic_registers(
+               .spi_lock(spi_lock),
+               .extensions_lock(extensions_lock),
+               .persistence_lock(persistence_lock),
+-`ifdef GEN_LUMA_CHROMA
++`ifdef LUMA_CHROMA_REGS
+ `ifdef CONFIGURABLE_LUMAS
+               .blanking_level(blanking_level),
+               .burst_amplitude(burst_amplitude),

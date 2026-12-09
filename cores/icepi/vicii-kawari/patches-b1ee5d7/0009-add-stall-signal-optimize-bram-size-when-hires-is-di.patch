@@ -1,15 +1,15 @@
-From 85b4d8e8d1b391dcf0541d71b9f6f285d193e7ef Mon Sep 17 00:00:00 2001
+From d8ccc1f326d30606fc7d7fc02bd8a0a5acbed30a Mon Sep 17 00:00:00 2001
 From: m1nl <mateusz@nalewajski.pl>
 Date: Sun, 12 Apr 2026 09:31:57 +0200
-Subject: [PATCH 09/23] add stall signal; optimize bram size when hires is
+Subject: [PATCH 09/29] add stall signal; optimize bram size when hires is
  disabled
 
 ---
  hdl/hires_dvi_sync_scaled.v |  2 --
- hdl/raster.v                | 13 -------
- hdl/registers_common.vi     | 68 ++++++++++++++++++++-----------------
- hdl/vicii.v                 | 25 +++++++-------
- 4 files changed, 48 insertions(+), 60 deletions(-)
+ hdl/raster.v                | 13 -----------
+ hdl/registers_common.vi     | 46 ++++++++++++++++++++-----------------
+ hdl/vicii.v                 | 25 ++++++++++----------
+ 4 files changed, 37 insertions(+), 49 deletions(-)
 
 diff --git a/hdl/hires_dvi_sync_scaled.v b/hdl/hires_dvi_sync_scaled.v
 index 932d838..4e53580 100644
@@ -96,7 +96,7 @@ index 4f95369..29353dc 100644
  
  endmodule
 diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
-index 2d2040f..60e991a 100644
+index 88d4469..da451ca 100644
 --- a/hdl/registers_common.vi
 +++ b/hdl/registers_common.vi
 @@ -24,7 +24,11 @@
@@ -111,79 +111,43 @@ index 2d2040f..60e991a 100644
             data_width = 36
         )
         (
-@@ -1212,10 +1216,10 @@ begin
+@@ -1264,10 +1268,10 @@ begin
                              // reg overlay or video mem
-                             port_selector <= 0;
+                             port_selector <= is_port_2;
                              read_ram(
 -                                .overlay(flag_regs_overlay),
--                                .ram_lo(port_lo_1),
--                                .ram_hi(port_hi_1),
--                                .ram_idx(port_idx_1));
+-                                .ram_lo(is_port_2 ? port_lo_2 : port_lo_1),
+-                                .ram_hi(is_port_2 ? port_hi_2 : port_hi_1),
+-                                .ram_idx(is_port_2 ? port_idx_2 : port_idx_1));
 +                                flag_regs_overlay,
-+                                port_lo_1,
-+                                port_hi_1,
-+                                port_idx_1);
++                                is_port_2 ? port_lo_2 : port_lo_1,
++                                is_port_2 ? port_hi_2 : port_hi_1,
++                                is_port_2 ? port_idx_2 : port_idx_1);
                          end
                          `VIDEO_MEM_2_HI:
                              dbo[7:0] <= port_hi_2;
-@@ -1226,10 +1230,10 @@ begin
-                             // reg overlay or video mem
-                             port_selector <= 1;
-                             read_ram(
--                                .overlay(flag_regs_overlay),
--                                .ram_lo(port_lo_2),
--                                .ram_hi(port_hi_2),
--                                .ram_idx(port_idx_2));
-+                                flag_regs_overlay,
-+                                port_lo_2,
-+                                port_hi_2,
-+                                port_idx_2);
-                         end
-                         /* 0x3F */ `VIDEO_MEM_FLAGS:
-                             dbo[7:0] <= { 1'b0,
-@@ -1627,13 +1631,13 @@ begin
+@@ -1672,13 +1676,13 @@ begin
                                      // persistence lock must be open to allow
-                                     port_selector <= 0;
+                                     port_selector <= is_port_2;
                                      write_ram(
 -                                        .overlay(flag_regs_overlay),
--                                        .ram_lo(port_lo_1),
--                                        .ram_hi(port_hi_1),
--                                        .ram_idx(port_idx_1),
+-                                        .ram_lo(is_port_2 ? port_lo_2 : port_lo_1),
+-                                        .ram_hi(is_port_2 ? port_hi_2 : port_hi_1),
+-                                        .ram_idx(is_port_2 ? port_idx_2 : port_idx_1),
 -                                        .data(dbi),
 -                                        .from_cpu(1'b1),
 -                                        .do_persist(flag_persist));
 +                                        flag_regs_overlay,
-+                                        port_lo_1,
-+                                        port_hi_1,
-+                                        port_idx_1,
++                                        is_port_2 ? port_lo_2 : port_lo_1,
++                                        is_port_2 ? port_hi_2 : port_hi_1,
++                                        is_port_2 ? port_idx_2 : port_idx_1,
 +                                        dbi,
 +                                        1'b1,
 +                                        flag_persist);
                                  end
                              end
                              `VIDEO_MEM_2_HI:
-@@ -1646,13 +1650,13 @@ begin
-                                 // persistence lock must be open to allow
-                                 port_selector <= 1;
-                                 write_ram(
--                                    .overlay(flag_regs_overlay),
--                                    .ram_lo(port_lo_2),
--                                    .ram_hi(port_hi_2),
--                                    .ram_idx(port_idx_2),
--                                    .data(dbi),
--                                    .from_cpu(1'b1),
--                                    .do_persist(flag_persist));
-+                                    flag_regs_overlay,
-+                                    port_lo_2,
-+                                    port_hi_2,
-+                                    port_idx_2,
-+                                    dbi,
-+                                    1'b1,
-+                                    flag_persist);
-                             end
-                             default:;
-                         endcase
-@@ -1857,13 +1861,13 @@ begin
+@@ -1886,13 +1890,13 @@ begin
                  // NOTE: Ability to write into overlay with copy added in 1.16
                  if (flag_regs_overlay) begin
                     write_ram(
@@ -204,7 +168,7 @@ index 2d2040f..60e991a 100644
                  end else begin
                     video_ram_wr_a <= 1'b1;
                     video_ram_addr_a <= video_ram_copy_dst[ram_width-1:0];
-@@ -2244,9 +2248,9 @@ assign ired = (ired1 + ired2) / 10;
+@@ -2251,9 +2255,9 @@ wire [9:0] ired;
  wire [10:0] max_scale_raddr;
  wire [10:0] max_scale_waddr;
  wire [10:0] start_scale_raddr;
@@ -215,7 +179,7 @@ index 2d2040f..60e991a 100644
  `else
  // Simulator build doesn't handle continuous
  // assignments properly?
-@@ -2255,9 +2259,9 @@ reg [10:0] max_scale_waddr;
+@@ -2262,9 +2266,9 @@ reg [10:0] max_scale_waddr;
  reg [10:0] start_scale_raddr;
  always @(posedge clk_dot4x)
  begin
@@ -228,7 +192,7 @@ index 2d2040f..60e991a 100644
  `endif
  
 diff --git a/hdl/vicii.v b/hdl/vicii.v
-index 698700f..5e4bf57 100644
+index ab7720a..7b3d4ab 100644
 --- a/hdl/vicii.v
 +++ b/hdl/vicii.v
 @@ -60,6 +60,7 @@ module vicii
@@ -254,8 +218,8 @@ index 698700f..5e4bf57 100644
 -wire [10:0] hires_raster_x;
  reg hires_badline;
  `endif
- `endif // WITH_EXTENSIONS
-@@ -415,7 +416,7 @@ always @(posedge clk_dot4x)
+ `ifdef ENHANCED_SPRITES
+@@ -462,7 +463,7 @@ always @(posedge clk_dot4x)
  always @(posedge clk_dot4x)
      if (rst) begin
          phi_gen <= 32'b00000000000011111111111111110000;
@@ -264,7 +228,7 @@ index 698700f..5e4bf57 100644
          phi_gen <= {phi_gen[30:0], phi_gen[31]};
      end
  
-@@ -426,7 +427,7 @@ assign clk_phi = phi_gen[0];
+@@ -473,7 +474,7 @@ assign clk_phi = phi_gen[0];
  always @(posedge clk_dot4x)
      if (rst) begin
          phi_phase_start <= 16'b0000000000001000;
@@ -273,7 +237,7 @@ index 698700f..5e4bf57 100644
          phi_phase_start <= {phi_phase_start[14:0], phi_phase_start[15]};
  
  
-@@ -457,7 +458,7 @@ always @(posedge clk_dot4x)
+@@ -504,7 +505,7 @@ always @(posedge clk_dot4x)
  begin
      if (rst)
          allow_bad_lines = `FALSE;
@@ -282,7 +246,7 @@ index 698700f..5e4bf57 100644
          // Use raster_line_d here on [1] before it transitions
          // to the next line in the low cycle so we can catch
          // den on the last cycle of line 48.  den01-49-1.prg
-@@ -497,7 +498,7 @@ always @(posedge clk_dot4x) begin
+@@ -544,7 +545,7 @@ always @(posedge clk_dot4x) begin
      if (rst) begin
          irst <= `FALSE;
          raster_irq_triggered <= `FALSE;
@@ -291,7 +255,7 @@ index 698700f..5e4bf57 100644
          if (clk_phi)
              raster_irq_compare_d <= raster_irq_compare;
          // To pass rasterirq_hold.prg, we have to make sure raster_irq_compare
-@@ -611,11 +612,9 @@ raster vic_raster(
+@@ -658,11 +659,9 @@ raster vic_raster(
             .raster_y_max(raster_y_max),
             .xpos(xpos),
             .raster_x(raster_x),
@@ -303,7 +267,7 @@ index 698700f..5e4bf57 100644
             .sprite_raster_x(sprite_raster_x),
             .raster_line(raster_line),
             .raster_line_d(raster_line_d)
-@@ -695,7 +694,7 @@ end
+@@ -742,7 +741,7 @@ end
  // aec is lowered 3 cycles after ba went low
  reg ba1,ba2,ba3;
  always @(posedge clk_dot4x)
@@ -312,7 +276,7 @@ index 698700f..5e4bf57 100644
          ba1 <= ba;
          ba2 <= ba1 | ba;
          ba3 <= ba2 | ba;
-@@ -800,8 +799,10 @@ sprites vic_sprites(
+@@ -853,8 +852,10 @@ sprites vic_sprites(
  reg aec2;
  always @(posedge clk_dot4x)
  begin
@@ -325,7 +289,7 @@ index 698700f..5e4bf57 100644
  end
  
  // For reference, on LS245's:
-@@ -1122,7 +1123,7 @@ registers vic_registers(
+@@ -1195,7 +1196,7 @@ registers vic_registers(
  always @(posedge clk_dot4x)
  begin
      // must be before badline idle reset in vic_matrix
@@ -334,7 +298,7 @@ index 698700f..5e4bf57 100644
  `ifdef SIMULATOR_BOARD
          reg11_delayed <= { raster_line[8], ecm, bmm, den, rsel, yscroll };
  `endif
-@@ -1349,9 +1350,7 @@ hires_dvi_sync vic_dvi_sync(
+@@ -1425,9 +1426,7 @@ hires_dvi_sync vic_dvi_sync(
                     .raster_x(raster_x),
                     .raster_y(raster_line),
                     .xpos(xpos),
@@ -344,6 +308,3 @@ index 698700f..5e4bf57 100644
                     .chip(chip),
                     .pixel_color3(pixel_color3),
                     .hsync(hsync),
--- 
-2.56.0
-

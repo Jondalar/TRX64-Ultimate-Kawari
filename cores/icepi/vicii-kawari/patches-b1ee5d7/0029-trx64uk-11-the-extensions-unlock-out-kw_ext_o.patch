@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From b8bcd99fc456d2b2c7ab732e0a96cf8b587b71a8 Mon Sep 17 00:00:00 2001
 From: trx64uk <dkl@trx64.org>
 Date: Wed, 2 Dec 2026 12:00:00 +0100
 Subject: [PATCH 29/29] trx64uk 11: the extensions' unlock out (kw_ext_o)
@@ -16,6 +16,7 @@ registers become bus cycles while it is unlocked.
  1 file changed, 7 insertions(+)
 
 diff --git a/hdl/vicii.v b/hdl/vicii.v
+index 1e8bdd5..8bef132 100644
 --- a/hdl/vicii.v
 +++ b/hdl/vicii.v
 @@ -147,6 +147,9 @@ module vicii
@@ -36,7 +37,7 @@ diff --git a/hdl/vicii.v b/hdl/vicii.v
  wire [127:0] extended_palettes;
  
  `ifdef HIRES_MODES
-@@ -992,6 +996,9 @@ assign flags_o = host_flags;
+@@ -1056,6 +1060,9 @@ assign flags_o = host_flags;
  `else
  assign flags_o = 9'd0;
  `endif
@@ -44,8 +45,5 @@ diff --git a/hdl/vicii.v b/hdl/vicii.v
 +assign kw_ext_o = 1'b0;
 +`endif
  
- registers vic_registers(
-               .rst(rst),
--- 
-2.56.0
-
+ // trx64uk 05: declared before vic_registers reads them (iverilog refuses a use
+ // before the declaration); set by the LumaCode block below.

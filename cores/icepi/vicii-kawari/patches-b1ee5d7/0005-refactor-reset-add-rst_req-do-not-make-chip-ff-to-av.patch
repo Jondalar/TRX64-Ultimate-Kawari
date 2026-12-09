@@ -1,7 +1,7 @@
-From 68996d593576dffa9b62f6bd596502f246ba84ae Mon Sep 17 00:00:00 2001
+From 649ba8250a2bccfe06dad636e32ba8d49ad0c7a3 Mon Sep 17 00:00:00 2001
 From: m1nl <mateusz@nalewajski.pl>
 Date: Tue, 28 Apr 2026 19:30:59 +0200
-Subject: [PATCH 05/23] refactor reset, add rst_req; do not make chip ff to
+Subject: [PATCH 05/29] refactor reset, add rst_req; do not make chip ff to
  avoid high fanout
 
 ---
@@ -12,7 +12,7 @@ Subject: [PATCH 05/23] refactor reset, add rst_req; do not make chip ff to
  4 files changed, 35 insertions(+), 35 deletions(-)
 
 diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
-index a534f9c..7679ece 100644
+index 8bd4168..f7df08e 100644
 --- a/hdl/registers_common.vi
 +++ b/hdl/registers_common.vi
 @@ -61,6 +61,7 @@ module registers
@@ -23,10 +23,10 @@ index a534f9c..7679ece 100644
  `ifdef HIRES_RESET
             input cpu_reset_i,
  `endif
-@@ -710,7 +711,7 @@ end
- // Master process block for registers
- always @(posedge clk_dot4x)
- begin
+@@ -759,7 +760,7 @@ begin
+     sprite_enh_wr <= 1'b0;
+     sprite_enh_rst <= 1'b0;
+ `endif
 -    handle_persist(rst);
 +    handle_persist(rst_req);
  
@@ -136,7 +136,7 @@ index 1bc83f7..f54eea8 100644
 +        rstcntr <= rstcntr + `RESET_CTR_INC;
  endtask
 diff --git a/hdl/vicii.v b/hdl/vicii.v
-index 75f6a6b..c408abd 100644
+index 0f96cf3..ed1e2ab 100644
 --- a/hdl/vicii.v
 +++ b/hdl/vicii.v
 @@ -52,6 +52,7 @@ module vicii
@@ -147,7 +147,7 @@ index 75f6a6b..c408abd 100644
             input clk_dot4x,
  `ifdef WITH_DVI
             input clk_dvi,
-@@ -949,6 +950,7 @@ wire [3:0] burst_amplitude;
+@@ -1013,6 +1014,7 @@ wire [3:0] burst_amplitude;
  
  registers vic_registers(
                .rst(rst),
@@ -155,6 +155,3 @@ index 75f6a6b..c408abd 100644
  `ifdef HIRES_RESET
                .cpu_reset_i(cpu_reset_i),
  `endif
--- 
-2.56.0
-

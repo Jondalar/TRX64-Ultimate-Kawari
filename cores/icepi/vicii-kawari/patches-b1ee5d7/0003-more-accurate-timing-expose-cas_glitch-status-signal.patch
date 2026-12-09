@@ -1,7 +1,7 @@
-From 7fb1f0f463f450760805f06d10bf2c4b1e6428b9 Mon Sep 17 00:00:00 2001
+From fe0c3957477a47e1ba9c4a49723d6738ed2dcc14 Mon Sep 17 00:00:00 2001
 From: m1nl <mateusz@nalewajski.pl>
 Date: Tue, 27 Jan 2026 00:47:12 +0100
-Subject: [PATCH 03/23] more accurate timing; expose cas_glitch status signal
+Subject: [PATCH 03/29] more accurate timing; expose cas_glitch status signal
 
 ---
  hdl/addressgen.v | 22 +++++++++++++---------
@@ -9,7 +9,7 @@ Subject: [PATCH 03/23] more accurate timing; expose cas_glitch status signal
  2 files changed, 32 insertions(+), 13 deletions(-)
 
 diff --git a/hdl/addressgen.v b/hdl/addressgen.v
-index 53cc44a..3022a83 100644
+index 17d9006..1d3ee13 100644
 --- a/hdl/addressgen.v
 +++ b/hdl/addressgen.v
 @@ -1,17 +1,17 @@
@@ -37,7 +37,7 @@ index 53cc44a..3022a83 100644
  // along with this program. If not, see <http://www.gnu.org/licenses/>.
  
  `timescale 1ns / 1ps
-@@ -125,7 +125,9 @@ module addressgen(
+@@ -131,7 +131,9 @@ module addressgen(
             output reg [11:0] ado,
             output ras,
             output ras_registers,
@@ -48,7 +48,7 @@ index 53cc44a..3022a83 100644
         );
  
  // Destinations for flattened inputs that need to be sliced back into an array
-@@ -160,6 +162,8 @@ assign sprite_mc[7] = sprite_mc_o[5:0];
+@@ -173,6 +175,8 @@ assign sprite_s_addr = s_addr;
  // DRAM refresh counter
  reg [7:0] refc;
  
@@ -57,7 +57,7 @@ index 53cc44a..3022a83 100644
  always @(posedge clk_dot4x)
  begin
      if (rst | refc_hold)
-@@ -247,7 +251,7 @@ begin
+@@ -260,7 +264,7 @@ begin
              ado <= {vic_addr[11:8], {2'b11, vic_addr[13:8]}};
          end else if (~chip[0] && phi_phase_start[`NTSC_D4X_MUX_COL_P]) begin
              ado <= {vic_addr[11:8], {2'b11, vic_addr[13:8]}};
@@ -67,7 +67,7 @@ index 53cc44a..3022a83 100644
              // do this.  If you want to 'fix' the 6569 bug, remove this block.
              ado <= {vic_addr_now[11:8], {2'b11, vic_addr_now[13:8]}};
 diff --git a/hdl/vicii.v b/hdl/vicii.v
-index 31435d8..e8f071a 100644
+index 47f0af1..43062a9 100644
 --- a/hdl/vicii.v
 +++ b/hdl/vicii.v
 @@ -92,6 +92,8 @@ module vicii
@@ -79,7 +79,7 @@ index 31435d8..e8f071a 100644
             output ls245_data_dir,
             output ls245_addr_dir,
             output vic_write_db,
-@@ -424,10 +426,21 @@ always @(posedge clk_dot4x)
+@@ -471,10 +473,21 @@ always @(posedge clk_dot4x)
      end else
          phi_phase_start <= {phi_phase_start[14:0], phi_phase_start[15]};
  
@@ -105,7 +105,7 @@ index 31435d8..e8f071a 100644
  
  // This is simply raster_x divided by 8.
  assign cycle_num = raster_x[9:3];
-@@ -865,6 +878,8 @@ addressgen vic_addressgen(
+@@ -918,6 +931,8 @@ addressgen vic_addressgen(
                 .ras(ras),
                 .ras_registers(ras_registers),
                 .cas(cas),
@@ -114,6 +114,3 @@ index 31435d8..e8f071a 100644
                 .bmm_old(bmm_delayed),
                 .bmm_now(bmm),
                 .ecm_old(ecm_delayed),
--- 
-2.56.0
-

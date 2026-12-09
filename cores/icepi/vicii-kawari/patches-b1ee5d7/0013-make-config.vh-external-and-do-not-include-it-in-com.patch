@@ -1,7 +1,7 @@
-From cdb3b8135e3c26e6b7a90af978bb4d8179305c79 Mon Sep 17 00:00:00 2001
+From 4d251dbbcd360dca37bd947fcb442467945ad483 Mon Sep 17 00:00:00 2001
 From: m1nl <mateusz@nalewajski.pl>
 Date: Tue, 28 Apr 2026 19:44:38 +0200
-Subject: [PATCH 13/23] make config.vh external and do not include it in
+Subject: [PATCH 13/29] make config.vh external and do not include it in
  common.vh
 
 ---
@@ -12,7 +12,7 @@ Subject: [PATCH 13/23] make config.vh external and do not include it in
  4 files changed, 3 insertions(+), 2 deletions(-)
 
 diff --git a/hdl/common.vh b/hdl/common.vh
-index 879a0b2..23a593f 100644
+index 3bc86c7..9d2e6cd 100644
 --- a/hdl/common.vh
 +++ b/hdl/common.vh
 @@ -17,8 +17,6 @@
@@ -60,6 +60,3 @@ index cefeea6..c1d2803 100644
  `include "common.vh"
  
  // Top level module for the simulator.
--- 
-2.56.0
-

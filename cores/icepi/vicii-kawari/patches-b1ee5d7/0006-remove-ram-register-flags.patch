@@ -1,7 +1,7 @@
-From 158c6e7d11d1b92fe664a11b1066f2b0340cbe25 Mon Sep 17 00:00:00 2001
+From e4ea802aaf9684d116ed15689a3e4873f9f61288 Mon Sep 17 00:00:00 2001
 From: m1nl <mateusz@nalewajski.pl>
 Date: Mon, 12 Jan 2026 23:26:28 +0100
-Subject: [PATCH 06/23] remove ram register flags
+Subject: [PATCH 06/29] remove ram register flags
 
 ---
  hdl/colorreg.v              | 20 ++++++++------------
@@ -10,7 +10,7 @@ Subject: [PATCH 06/23] remove ram register flags
  3 files changed, 11 insertions(+), 18 deletions(-)
 
 diff --git a/hdl/colorreg.v b/hdl/colorreg.v
-index 813296d..dce3320 100644
+index 811aaf4..5b8f554 100644
 --- a/hdl/colorreg.v
 +++ b/hdl/colorreg.v
 @@ -1,17 +1,17 @@
@@ -70,7 +70,7 @@ index 9f1d48a..932d838 100644
  always @(posedge wclk)
  begin
 diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
-index 7679ece..d313651 100644
+index f7df08e..78689b0 100644
 --- a/hdl/registers_common.vi
 +++ b/hdl/registers_common.vi
 @@ -37,7 +37,7 @@ module rgb_RAM
@@ -82,6 +82,3 @@ index 7679ece..d313651 100644
  
  always @(posedge wclk)
  begin
--- 
-2.56.0
-

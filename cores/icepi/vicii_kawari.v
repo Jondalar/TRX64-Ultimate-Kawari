@@ -23,7 +23,7 @@
 // Copyright (c) 2022 Randy Rossi.
 // ---------------------------------------------------------------------------
 
-// trx64uk: Kawari v1.20 (64bd988) + m1nl 0ca04f4 + our patches
+// trx64uk: Kawari main b1ee5d7 (after v1.20; K8) + m1nl 0ca04f4 + our patches
 // (vicii-kawari/PORT.md). The port list towards c64_top.v is the one of the
 // v1.19 wrapper, less snap_ok, plus cpu_reset, the picture for the host
 // (pix_h, pal_w, luma_o; K1.5) and the settings (K1.6: the EEPROM's SPI

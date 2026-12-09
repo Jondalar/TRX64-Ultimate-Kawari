@@ -1,14 +1,14 @@
-From 10f9769081b6b4ed2225a4bb158d66b0a0cf410d Mon Sep 17 00:00:00 2001
+From a32694ecd067a512f40ae2528bd674ddeebce40d Mon Sep 17 00:00:00 2001
 From: m1nl <mateusz@nalewajski.pl>
 Date: Mon, 13 Apr 2026 18:28:58 +0200
-Subject: [PATCH 10/23] enable dvi output when extensions are not enabled
+Subject: [PATCH 10/29] enable dvi output when extensions are not enabled
 
 ---
  hdl/registers_common.vi | 16 ++++++++--------
  1 file changed, 8 insertions(+), 8 deletions(-)
 
 diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
-index 60e991a..996c782 100644
+index da451ca..5fb6b09 100644
 --- a/hdl/registers_common.vi
 +++ b/hdl/registers_common.vi
 @@ -29,7 +29,7 @@ module rgb_RAM
@@ -20,7 +20,7 @@ index 60e991a..996c782 100644
         )
         (
             input wire wclk,
-@@ -257,6 +257,7 @@ reg[7:0] magic_4;
+@@ -274,6 +274,7 @@ reg[7:0] magic_4;
  reg [1:0] extra_regs_activation_ctr;
  reg [1:0] spi_reg_activation_ctr;
  reg spi_reg_activated;
@@ -28,7 +28,7 @@ index 60e991a..996c782 100644
  
  `ifdef WITH_RAM
  // Flags to govern read accesses causing auto inc/dec
-@@ -645,7 +646,6 @@ LUMA_REGS luma_regs(clk_dot4x,
+@@ -689,7 +690,6 @@ LUMA_REGS luma_regs(clk_dot4x,
                      luma_regs_data_out_b // read value for luma lookups
                     );
  `endif
@@ -36,7 +36,7 @@ index 60e991a..996c782 100644
  
  `ifdef HAVE_EEPROM
  `include "registers_eeprom.vh"
-@@ -786,12 +786,12 @@ begin
+@@ -835,12 +835,12 @@ begin
          //handle_sprite_crunch <= `FALSE;
  
  `ifdef NEED_RGB
@@ -55,6 +55,3 @@ index 60e991a..996c782 100644
  `endif
  
  `ifdef WITH_EXTENSIONS
--- 
-2.56.0
-

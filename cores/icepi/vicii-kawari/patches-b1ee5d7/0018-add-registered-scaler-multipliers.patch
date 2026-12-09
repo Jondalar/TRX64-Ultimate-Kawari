@@ -1,7 +1,7 @@
-From 04d0aa611874daf8842bd8fb4993a837b1dc3d05 Mon Sep 17 00:00:00 2001
+From 9b25b9bb88c3eb8dc1c78d3c7af171b6c131e3d1 Mon Sep 17 00:00:00 2001
 From: m1nl <mateusz@nalewajski.pl>
 Date: Tue, 6 Oct 2026 10:15:04 +0200
-Subject: [PATCH 18/23] add registered scaler multipliers
+Subject: [PATCH 18/29] add registered scaler multipliers
 
 ---
  hdl/registers_common.vi  | 42 +++++++++++++++++++++++-
@@ -12,10 +12,10 @@ Subject: [PATCH 18/23] add registered scaler multipliers
  create mode 100644 hdl/scaler_mul_generic.v
 
 diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
-index c52ffb4..88cee9f 100644
+index 98a85a1..2b1d4ae 100644
 --- a/hdl/registers_common.vi
 +++ b/hdl/registers_common.vi
-@@ -2208,6 +2208,31 @@ wire [9:0] ired;
+@@ -2237,6 +2237,31 @@ wire [9:0] ired;
  
  wire [17:0] output_color;
  
@@ -47,7 +47,7 @@ index c52ffb4..88cee9f 100644
  reg [9:0] iblue1_r;
  reg [9:0] iblue2_r;
  
-@@ -2220,6 +2245,7 @@ reg [9:0] ired2_r;
+@@ -2249,6 +2274,7 @@ reg [9:0] ired2_r;
  reg [9:0] iblue_r;
  reg [9:0] igreen_r;
  reg [9:0] ired_r;
@@ -55,9 +55,9 @@ index c52ffb4..88cee9f 100644
  
  reg [5:0] final_red;
  reg [5:0] final_green;
-@@ -2253,9 +2279,15 @@ assign igreen2 = (linebuf_color[29:24] * weight2);
- assign ired1 = (linebuf_color[17:12] * weight1);
- assign ired2 = (linebuf_color[35:30] * weight2);
+@@ -2336,9 +2362,15 @@ assign igreen2 = (lb_odd[11:6] * w_odd);
+ assign ired1 = (lb_even[17:12] * w_even);
+ assign ired2 = (lb_odd[17:12] * w_odd);
  
 +`ifdef SCALER_USE_MUL
 +assign iblue = {2'b00, iblue_scaled[22:15]};
@@ -69,9 +69,9 @@ index c52ffb4..88cee9f 100644
  assign ired   = (ired1_r + ired2_r) / 10;
 +`endif
  
- // Read this as:
- // IsPal ? PalVal otherwise is NTSCR56A? NTSCR56AVal otherwise NTSCR8Val
-@@ -2357,6 +2389,14 @@ end
+ 
+ // This handles our write counter when we
+@@ -2405,6 +2437,14 @@ end
  
  always @(posedge clk_dvi)
  begin
@@ -86,7 +86,7 @@ index c52ffb4..88cee9f 100644
      iblue1_r <= iblue1;
      iblue2_r <= iblue2;
  
-@@ -2365,10 +2405,10 @@ begin
+@@ -2413,10 +2453,10 @@ begin
  
      ired1_r <= ired1;
      ired2_r <= ired2;
@@ -207,6 +207,3 @@ index 0000000..75c9d94
 +    always @(posedge clk)
 +        product <= sum * 12'd3277;
 +endmodule
--- 
-2.56.0
-

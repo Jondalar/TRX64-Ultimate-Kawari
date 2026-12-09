@@ -200,18 +200,28 @@ task read_ram(
                     `EXT_REG_CAP_LO:
                     begin
                         dbo <= {
-                           `HAS_HIRES_CAP,       // 7 CAP_HIRES_BIT
-                           `HAS_PERSIST_CAP,     // 6 CAP_PERSIST_BIT
-                           1'b0,                 // 5 CAP_CONFIG_TIMING_BIT
-                           `HAS_CONFIG_LUMA_CAP, // 4 CAP_CONFIG_LUMA_BIT
-                           `HAS_CONFIG_RGB_CAP,  // 3 CAP_CONFIG_RGB_BIT
-                           `HAS_COMP_CAP,        // 2 CAP_COMP_BIT
-                           `HAS_DVI_CAP,         // 1 CAP_DVI_BIT
-                           `HAS_RGB_CAP          // 0 CAP_RGB_BIT
+                           `HAS_HIRES_CAP,
+                           `HAS_PERSIST_CAP,
+                           1'b0, // unused
+                           `HAS_CONFIG_LUMA_CAP,
+                           `HAS_CONFIG_RGB_CAP,
+                           `HAS_COMP_CAP,
+                           `HAS_DVI_CAP,
+                           `HAS_RGB_CAP
                         };
                     end
                     `EXT_REG_CAP_HI:
-                        dbo <= { 7'b0, `HAS_COPROC_CAP };
+                        dbo <= { 6'b0, `HAS_ENH_SPRITES_CAP, `HAS_COPROC_CAP };
+`ifdef ENHANCED_SPRITES
+                    `EXT_REG_SPRITE_ENH:
+                        dbo <= sprite_enh_en;
+                    `EXT_REG_SPRITE_ENH_BASE_MSB:
+                        dbo <= sprite_enh_base_hi;
+                    8'he8, 8'he9, 8'hea, 8'heb,
+                    8'hec, 8'hed, 8'hee, 8'hef:
+                        // EXT_REG_SPRITE_ENH_BASE0-7. Sprite = low 3 bits
+                        dbo <= sprite_enh_base_lo[{ram_lo[2:0], 3'b0} +: 8];
+`endif
 `ifdef CPU_COPROC_ENABLED
                     `EXT_REG_CPU_START_LO:
                         dbo <= cpu_start_lo;
@@ -282,11 +292,19 @@ task write_ram(
                 // values within the 24 bit register, we
                 // have to read it first, then write.
 `ifdef CONFIGURABLE_RGB
+                // Flag the auto inc/dec here, on the tick the write is
+                // latched, like video_ram_aw. Setting it from the pre_wr
+                // stage lands on the same tick the auto inc block clears
+                // it and the port never advances. Outside the eeprom_bank
+                // check so a write skipped for another chip still advances.
+                // trx64uk 09: only the CPU's port access increments its
+                // pointer (not the EEPROM's registers pass, not the host's).
+                if (from_cpu)
+                    color_regs_aw <= 1'b1;
 `ifdef HAVE_EEPROM
                 if (eeprom_bank == chip) begin
 `endif
                    color_regs_pre_wr2_a <= 1'b1;
-                   color_regs_wr_cpu <= from_cpu;
                    color_regs_wr_value <= data[5:0];
                    color_regs_wr_nibble <= ram_lo[1:0];
                    color_regs_addr_a <= ram_lo[5:2];
@@ -299,11 +317,12 @@ task write_ram(
 `ifdef CONFIGURABLE_LUMAS
             /* verilator lint_off WIDTH */
             else if (ram_lo >= `EXT_REG_LUMA0 && ram_lo <= `EXT_REG_LUMA15) begin
+                if (from_cpu)
+                    luma_regs_aw <= 1'b1; // see color_regs_aw above
 `ifdef HAVE_EEPROM
                 if (eeprom_bank == chip) begin
 `endif
                    luma_regs_pre_wr2_a <= 1'b1;
-                   luma_regs_wr_cpu <= from_cpu;
                    luma_regs_wr_value <= {2'b0, data[5:0]};
                    luma_regs_wr_nibble <= 2'b00; // luma
                    luma_regs_addr_a <= ram_lo[3:0];
@@ -313,11 +332,12 @@ task write_ram(
                 persist_eeprom(do_persist, ram_lo, {2'b0, data[5:0]});
             end
             else if (ram_lo >= `EXT_REG_PHASE0 && ram_lo <= `EXT_REG_PHASE15) begin
+                if (from_cpu)
+                    luma_regs_aw <= 1'b1; // see color_regs_aw above
 `ifdef HAVE_EEPROM
                 if (eeprom_bank == chip) begin
 `endif
                    luma_regs_pre_wr2_a <= 1'b1;
-                   luma_regs_wr_cpu <= from_cpu;
                    luma_regs_wr_value <= data[7:0];
                    luma_regs_wr_nibble <= 2'b01; // phase
                    luma_regs_addr_a <= ram_lo[3:0];
@@ -327,11 +347,12 @@ task write_ram(
                 persist_eeprom(do_persist, ram_lo, data[7:0]);
             end
             else if (ram_lo >= `EXT_REG_AMPL0 && ram_lo <= `EXT_REG_AMPL15) begin
+                if (from_cpu)
+                    luma_regs_aw <= 1'b1; // see color_regs_aw above
 `ifdef HAVE_EEPROM
                 if (eeprom_bank == chip) begin
 `endif
                    luma_regs_pre_wr2_a <= 1'b1;
-                   luma_regs_wr_cpu <= from_cpu;
                    luma_regs_wr_value <= {4'b0, data[3:0]};
                    luma_regs_wr_nibble <= 2'b10; // amplitude
                    luma_regs_addr_a <= ram_lo[3:0];
@@ -456,6 +477,21 @@ task write_ram(
                         hires_cursor_lo <= data;
                     `EXT_REG_CURSOR_HI:
                         hires_cursor_hi <= data;
+`endif
+`ifdef ENHANCED_SPRITES
+                    // EXT_REG_SPRITE_ENH, EXT_REG_SPRITE_ENH_BASE_MSB and
+                    // EXT_REG_SPRITE_ENH_BASE0-7. Never persisted and never
+                    // restored from the EEPROM. The registers themselves
+                    // are in vicii.v which ignores the write unless the
+                    // extensions are activated.
+                    8'he0, 8'he1,
+                    8'he8, 8'he9, 8'hea, 8'heb,
+                    8'hec, 8'hed, 8'hee, 8'hef:
+                        if (from_cpu) begin
+                            sprite_enh_wr <= 1'b1;
+                            sprite_enh_wr_addr <= ram_lo[3:0];
+                            sprite_enh_wr_data <= data;
+                        end
 `endif
 `ifdef LUMA_CHROMA_REGS
 `ifdef CONFIGURABLE_LUMAS

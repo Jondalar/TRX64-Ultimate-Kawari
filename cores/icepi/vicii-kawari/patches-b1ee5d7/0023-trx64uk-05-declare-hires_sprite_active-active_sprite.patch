@@ -1,0 +1,101 @@
+From 62ea943061d3690de944a2d237ee40023e102b09 Mon Sep 17 00:00:00 2001
+From: trx64uk <dkl@trx64.org>
+Date: Sun, 29 Nov 2026 22:53:55 +0100
+Subject: [PATCH 23/29] trx64uk 05: declare hires_sprite_active,
+ active_sprite1-6 and lumacode_p1/p2 before their first use
+
+vicii.v reads hires_sprite_active in the pixel_color3 mux before the
+wire is declared (upstream since before v1.19; only built with
+HIRES_MODES). iverilog refuses it, Vivado may take it as an implicit
+net. The declaration moves up beside hires_pixel_color1.
+
+K8 (on b1ee5d7): two more of the same kind. vicii.v hands lumacode_p1/p2
+to vic_registers before the LumaCode block declares them (upstream since
+v1.20, LUMACODE only): the declaration moves above vic_registers.
+sprites.v's enhanced sprite line RAM (e4bd4f2, ENHANCED_SPRITES) reads
+active_sprite2 before active_sprite1-6 are declared: the six move up
+beside sprite_pixels_shifting.
+---
+ hdl/sprites.v | 15 +++++++++------
+ hdl/vicii.v   | 18 +++++++++---------
+ 2 files changed, 18 insertions(+), 15 deletions(-)
+
+diff --git a/hdl/sprites.v b/hdl/sprites.v
+index 3b223dd..2000094 100644
+--- a/hdl/sprites.v
++++ b/hdl/sprites.v
+@@ -140,6 +140,15 @@ reg [7:0] sprite_mmc_ff;
+ reg [7:0] sprite_display;
+ reg [31:0] sprite_pixels_shifting [0:`NUM_SPRITES-1];
+ 
++// trx64uk 05: declared here, before the enhanced sprite line RAM's read of
++// active_sprite2 (iverilog refuses a use before the declaration).
++reg [3:0] active_sprite1;
++reg [3:0] active_sprite2;
++reg [3:0] active_sprite3;
++reg [3:0] active_sprite4;
++reg [3:0] active_sprite5;
++reg [3:0] active_sprite6;
++
+ `ifdef ENHANCED_SPRITES
+ // Enhanced sprites are built to add as little as possible to the legacy
+ // sprite logic:
+@@ -267,12 +276,6 @@ reg [7:0] sprite_pri4;
+ reg [7:0] sprite_pri5;
+ reg [7:0] sprite_pri6;
+ 
+-reg [3:0] active_sprite1;
+-reg [3:0] active_sprite2;
+-reg [3:0] active_sprite3;
+-reg [3:0] active_sprite4;
+-reg [3:0] active_sprite5;
+-reg [3:0] active_sprite6;
+ 
+ 
+ // Handle un-flattening here
+diff --git a/hdl/vicii.v b/hdl/vicii.v
+index 6c9b882..4f89af3 100644
+--- a/hdl/vicii.v
++++ b/hdl/vicii.v
+@@ -1027,6 +1027,13 @@ wire [3:0] burst_amplitude;
+ `endif
+ `endif
+ 
++// trx64uk 05: declared before vic_registers reads them (iverilog refuses a use
++// before the declaration); set by the LumaCode block below.
++`ifdef LUMACODE
++reg[1:0] lumacode_p1;
++reg[1:0] lumacode_p2;
++`endif
++
+ registers vic_registers(
+               .rst(rst),
+               .rst_req(rst_req),
+@@ -1237,14 +1244,11 @@ TEST_PATTERN vic_testpattern(.clk(clk_dot4x),
+ wire [3:0] pixel_color1;
+ `ifdef HIRES_MODES
+ wire [3:0] hires_pixel_color1;
++wire hires_sprite_active;
+ `endif
+ 
+ // According to https://github.com/c0pperdragon/LumaCode/wiki/VIC-II-dizer-(for-the-C64-computer)
+-`ifdef LUMACODE
+-reg[1:0] lumacode_p1;
+-reg[1:0] lumacode_p2;
+-`endif
+-
++// (lumacode_p1/p2 are declared before vic_registers, which reads them)
+ always @(posedge clk_dot4x)
+ begin
+ `ifdef TEST_PATTERN
+@@ -1308,10 +1312,6 @@ begin
+ `endif
+ end
+ 
+-`ifdef HIRES_MODES
+-wire hires_sprite_active;
+-`endif
+-
+ // Pixel sequencer - outputs stage 3 pixel_color3
+ pixel_sequencer vic_pixel_sequencer(
+                     .clk_dot4x(clk_dot4x),

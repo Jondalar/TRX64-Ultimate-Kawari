@@ -1,14 +1,14 @@
-From 0e3222eacf718aebc2945126cf52254ddc5e16ff Mon Sep 17 00:00:00 2001
+From dfcb2bac2441af04edf0693647e227bf44fd2667 Mon Sep 17 00:00:00 2001
 From: m1nl <mateusz@nalewajski.pl>
 Date: Wed, 28 Jan 2026 17:38:07 +0100
-Subject: [PATCH 07/23] rename ports
+Subject: [PATCH 07/29] rename ports
 
 ---
  hdl/vicii.v | 8 ++++----
  1 file changed, 4 insertions(+), 4 deletions(-)
 
 diff --git a/hdl/vicii.v b/hdl/vicii.v
-index c408abd..fa70e10 100644
+index ed1e2ab..c3d622d 100644
 --- a/hdl/vicii.v
 +++ b/hdl/vicii.v
 @@ -57,8 +57,8 @@ module vicii
@@ -22,7 +22,7 @@ index c408abd..fa70e10 100644
  
  `endif
             output clk_phi,
-@@ -1358,8 +1358,8 @@ hires_dvi_sync vic_dvi_sync(
+@@ -1434,8 +1434,8 @@ hires_dvi_sync vic_dvi_sync(
                     .active(active),
                     .pixel_color4(pixel_color4_vga),
                     .half_bright(half_bright),
@@ -33,6 +33,3 @@ index c408abd..fa70e10 100644
                 );
  `endif // WITH_DVI
  
--- 
-2.56.0
-

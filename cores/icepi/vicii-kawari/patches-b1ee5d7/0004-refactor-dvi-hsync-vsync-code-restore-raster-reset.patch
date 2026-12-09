@@ -1,7 +1,7 @@
-From 56256a387d36ff8605f51497f6f7f9ace2ec0684 Mon Sep 17 00:00:00 2001
+From 901370d5b9e434a3436c127c1f0854a5c274c84e Mon Sep 17 00:00:00 2001
 From: m1nl <mateusz@nalewajski.pl>
 Date: Tue, 28 Apr 2026 18:51:43 +0200
-Subject: [PATCH 04/23] refactor dvi hsync / vsync code; restore raster reset
+Subject: [PATCH 04/29] refactor dvi hsync / vsync code; restore raster reset
 
 ---
  hdl/hires_dvi_sync_scaled.v | 55 +++++++++++++++----------------------
@@ -139,10 +139,10 @@ index fbfb7ac..4f95369 100644
              `CHIP6567R56A: begin
                  xpos <= 10'h19c;
 diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
-index 405d133..a534f9c 100644
+index 3168781..8bd4168 100644
 --- a/hdl/registers_common.vi
 +++ b/hdl/registers_common.vi
-@@ -2331,25 +2331,25 @@ end
+@@ -2378,25 +2378,25 @@ end
  
  // At every pixel clock tick, set red,green,blue from color
  // register ram according to the pixel_color4 address.
@@ -180,7 +180,7 @@ index 405d133..a534f9c 100644
  `endif
  end
 diff --git a/hdl/vicii.v b/hdl/vicii.v
-index e8f071a..75f6a6b 100644
+index 43062a9..0f96cf3 100644
 --- a/hdl/vicii.v
 +++ b/hdl/vicii.v
 @@ -56,6 +56,9 @@ module vicii
@@ -193,7 +193,7 @@ index e8f071a..75f6a6b 100644
  `endif
             output clk_phi,
             output phi2_l,
-@@ -1352,7 +1355,9 @@ hires_dvi_sync vic_dvi_sync(
+@@ -1428,7 +1431,9 @@ hires_dvi_sync vic_dvi_sync(
                     .vsync(vsync),
                     .active(active),
                     .pixel_color4(pixel_color4_vga),
@@ -204,6 +204,3 @@ index e8f071a..75f6a6b 100644
                 );
  `endif // WITH_DVI
  
--- 
-2.56.0
-

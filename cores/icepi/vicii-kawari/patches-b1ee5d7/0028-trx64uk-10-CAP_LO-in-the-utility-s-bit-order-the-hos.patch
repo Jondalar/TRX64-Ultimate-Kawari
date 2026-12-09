@@ -1,7 +1,7 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 1a2860e1f846b005b5b688426c0eb6e53cf0c0b0 Mon Sep 17 00:00:00 2001
 From: trx64uk <dkl@trx64.org>
 Date: Tue, 1 Dec 2026 12:00:00 +0100
-Subject: [PATCH 28/28] trx64uk 10: CAP_LO in the utility's bit order, the
+Subject: [PATCH 28/29] trx64uk 10: CAP_LO in the utility's bit order, the
  host's display flags, lumacode on the host's encoder
 
 K1.8 (all of Kawari's scope, K1 D23):
@@ -25,12 +25,20 @@ K1.8 (all of Kawari's scope, K1 D23):
   lumacode_ff for the luma lookup's symbols without GEN_LUMA_CHROMA.
 - vicii.v: flags_o, the host's flags out.
 ---
+ hdl/common.vh           | 12 ++++++++++++
+ hdl/registers_common.vi | 18 ++++++++++++++++++
+ hdl/registers_eeprom.vi |  6 ++++++
+ hdl/registers_ram.vi    | 24 +++++++++++++++++++++++-
+ hdl/vicii.v             | 11 +++++++++++
+ 5 files changed, 70 insertions(+), 1 deletion(-)
+
 diff --git a/hdl/common.vh b/hdl/common.vh
+index acbe20c..3343c37 100644
 --- a/hdl/common.vh
 +++ b/hdl/common.vh
-@@ -476,14 +476,22 @@
- // High byte
+@@ -487,14 +487,22 @@
  `define CAP_COPROC_BIT 0
+ `define CAP_ENH_SPRITES_BIT 1
  
 +// trx64uk 10: HOST_RGB / HOST_DVI, the host shows Kawari's picture on an
 +// analogue RGB output (its A/V port) and a digital one (HDMI), from Kawari's
@@ -51,23 +59,22 @@ diff --git a/hdl/common.vh b/hdl/common.vh
  `else
  `define HAS_DVI_CAP 1'b0
  `endif
-@@ -521,6 +529,15 @@
+@@ -529,9 +537,13 @@
+ `ifndef WITH_EXTENSIONS
+ `define WITH_EXTENSIONS 1'b1
+ `endif
++// trx64uk 10: with HOST_LUMA_CHROMA the host's encoder takes the composite
++// registers; Kawari's own (GEN_LUMA_CHROMA) is not built.
++`ifndef HOST_LUMA_CHROMA
  `ifndef GEN_LUMA_CHROMA
  `define GEN_LUMA_CHROMA 1'b1
  `endif
-+`elsif CONFIGURABLE_LUMAS
-+// trx64uk 10: the luma registers are CONFIGURABLE_LUMAS (the define every
-+// build sets; CONFIGURABLE_LUMA above is never set): with the composite
-+// registers (LUMA_CHROMA_REGS) the luma configuration exists.
-+`ifdef LUMA_CHROMA_REGS
-+`define HAS_CONFIG_LUMA_CAP 1'b1
-+`else
-+`define HAS_CONFIG_LUMA_CAP 1'b0
 +`endif
  `else
  `define HAS_CONFIG_LUMA_CAP 1'b0
  `endif
 diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
+index 1fec499..be72bc7 100644
 --- a/hdl/registers_common.vi
 +++ b/hdl/registers_common.vi
 @@ -213,6 +213,12 @@ module registers
@@ -83,7 +90,7 @@ diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
  `ifdef LUMA_CHROMA_REGS
  `ifdef CONFIGURABLE_LUMAS
             output reg [5:0] blanking_level,
-@@ -675,6 +681,18 @@ COLOR_REGS color_regs(clk_dot4x,
+@@ -717,6 +723,18 @@ COLOR_REGS color_regs(clk_dot4x,
  `endif
  `endif
  
@@ -103,6 +110,7 @@ diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
  //            4 valid luma values are placed in luma registers 0-3
  //            low phase of pixel : luma_value = luma_reg[pixel_color3[1:0]]
 diff --git a/hdl/registers_eeprom.vi b/hdl/registers_eeprom.vi
+index 3ec849c..4e565a3 100644
 --- a/hdl/registers_eeprom.vi
 +++ b/hdl/registers_eeprom.vi
 @@ -358,6 +358,9 @@ end
@@ -126,6 +134,7 @@ diff --git a/hdl/registers_eeprom.vi b/hdl/registers_eeprom.vi
                                        end
                                      end else begin
 diff --git a/hdl/registers_ram.vi b/hdl/registers_ram.vi
+index 59d6433..ad02a55 100644
 --- a/hdl/registers_ram.vi
 +++ b/hdl/registers_ram.vi
 @@ -109,6 +109,9 @@ task read_ram(
@@ -161,7 +170,7 @@ diff --git a/hdl/registers_ram.vi b/hdl/registers_ram.vi
  `ifdef HIRES_MODES
                      `EXT_REG_CURSOR_LO:
                          dbo <= hires_cursor_lo;
-@@ -186,17 +194,20 @@ task read_ram(
+@@ -186,6 +194,9 @@ task read_ram(
  `endif
  `endif
                      // Advertise some capability bits
@@ -171,26 +180,7 @@ diff --git a/hdl/registers_ram.vi b/hdl/registers_ram.vi
                      `EXT_REG_CAP_LO:
                      begin
                          dbo <= {
--                           `HAS_RGB_CAP,
--                           `HAS_DVI_CAP,
--                           `HAS_COMP_CAP,
--                           `HAS_CONFIG_RGB_CAP,
--                           `HAS_CONFIG_LUMA_CAP,
--                           1'b0, // unused
--                           `HAS_PERSIST_CAP,
--                           `HAS_HIRES_CAP
-+                           `HAS_HIRES_CAP,       // 7 CAP_HIRES_BIT
-+                           `HAS_PERSIST_CAP,     // 6 CAP_PERSIST_BIT
-+                           1'b0,                 // 5 CAP_CONFIG_TIMING_BIT
-+                           `HAS_CONFIG_LUMA_CAP, // 4 CAP_CONFIG_LUMA_BIT
-+                           `HAS_CONFIG_RGB_CAP,  // 3 CAP_CONFIG_RGB_BIT
-+                           `HAS_COMP_CAP,        // 2 CAP_COMP_BIT
-+                           `HAS_DVI_CAP,         // 1 CAP_DVI_BIT
-+                           `HAS_RGB_CAP          // 0 CAP_RGB_BIT
-                         };
-                     end
-                     `EXT_REG_CAP_HI:
-@@ -392,6 +403,13 @@ task write_ram(
+@@ -413,6 +424,13 @@ task write_ram(
                          last_hpolarity <= data[`HPOLARITY_BIT];
                          last_vpolarity <= data[`VPOLARITY_BIT];
  `endif // NEED_RGB
@@ -204,7 +194,7 @@ diff --git a/hdl/registers_ram.vi b/hdl/registers_ram.vi
                          persist_eeprom(do_persist, `EXT_REG_DISPLAY_FLAGS,
                                         {
  `ifdef GEN_LUMA_CHROMA
-@@ -411,9 +429,13 @@ task write_ram(
+@@ -432,9 +450,13 @@ task write_ram(
                                          6'b0
  `endif
                                         });
@@ -219,6 +209,7 @@ diff --git a/hdl/registers_ram.vi b/hdl/registers_ram.vi
  `ifdef LUMACODE
                          lumacode <= data[`LUMACODE_BIT];
 diff --git a/hdl/vicii.v b/hdl/vicii.v
+index 301ab0a..1e8bdd5 100644
 --- a/hdl/vicii.v
 +++ b/hdl/vicii.v
 @@ -145,6 +145,8 @@ module vicii
@@ -230,7 +221,7 @@ diff --git a/hdl/vicii.v b/hdl/vicii.v
             // trx64uk: $D000-$D02F as a read returns them, without side effects
             // (c64_turbo.v vic_regs)
             output [383:0] sb_regs
-@@ -984,6 +986,12 @@ assign luma_o = {blanking_level, burst_amplitude, luma_b};
+@@ -1048,6 +1050,12 @@ assign luma_o = {blanking_level, burst_amplitude, luma_b};
  `else
  assign luma_o = 28'd0;
  `endif
@@ -241,9 +232,9 @@ diff --git a/hdl/vicii.v b/hdl/vicii.v
 +assign flags_o = 9'd0;
 +`endif
  
- registers vic_registers(
-               .rst(rst),
-@@ -1128,6 +1136,9 @@ registers vic_registers(
+ // trx64uk 05: declared before vic_registers reads them (iverilog refuses a use
+ // before the declaration); set by the LumaCode block below.
+@@ -1199,6 +1207,9 @@ registers vic_registers(
                .hw_a(hw_a),
                .hw_d(hw_d),
                .hw_ack(hw_ack),
@@ -253,5 +244,3 @@ diff --git a/hdl/vicii.v b/hdl/vicii.v
  `ifdef LUMA_CHROMA_REGS
  `ifdef CONFIGURABLE_LUMAS
                .blanking_level(blanking_level),
--- 
-2.56.0

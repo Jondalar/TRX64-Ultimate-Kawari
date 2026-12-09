@@ -1,7 +1,7 @@
-From ed2d2fc4a58050c85bd02dda17f2f37819372844 Mon Sep 17 00:00:00 2001
+From 590b7953328ef8d1fb1751b14f2cc599d55b8529 Mon Sep 17 00:00:00 2001
 From: m1nl <mateusz@nalewajski.pl>
 Date: Tue, 17 Feb 2026 01:51:55 +0100
-Subject: [PATCH 08/23] resolve timing issues with dvi reset
+Subject: [PATCH 08/29] resolve timing issues with dvi reset
 
 ---
  hdl/registers_common.vi | 3 ++-
@@ -9,7 +9,7 @@ Subject: [PATCH 08/23] resolve timing issues with dvi reset
  2 files changed, 4 insertions(+), 2 deletions(-)
 
 diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
-index d313651..2d2040f 100644
+index 78689b0..88d4469 100644
 --- a/hdl/registers_common.vi
 +++ b/hdl/registers_common.vi
 @@ -71,6 +71,7 @@ module registers
@@ -20,7 +20,7 @@ index d313651..2d2040f 100644
             input clk_phi,
             input [15:0] phi_phase_start,
             input ras,
-@@ -2299,7 +2300,7 @@ always @(posedge clk_dot4x)
+@@ -2346,7 +2347,7 @@ always @(posedge clk_dot4x)
  // amount of border on 720x576 PAL mode.
  always @(posedge clk_dvi)
  begin
@@ -30,7 +30,7 @@ index d313651..2d2040f 100644
        weight1 <= 4'd9;
        weight2 <= 4'd1;
 diff --git a/hdl/vicii.v b/hdl/vicii.v
-index fa70e10..698700f 100644
+index c3d622d..ab7720a 100644
 --- a/hdl/vicii.v
 +++ b/hdl/vicii.v
 @@ -59,7 +59,6 @@ module vicii
@@ -41,7 +41,7 @@ index fa70e10..698700f 100644
  `endif
             output clk_phi,
             output phi2_l,
-@@ -961,8 +960,10 @@ registers vic_registers(
+@@ -1025,8 +1024,10 @@ registers vic_registers(
                .clk_dot4x(clk_dot4x),
  `ifdef WITH_DVI
                .clk_dvi(clk_dvi),
@@ -52,6 +52,3 @@ index fa70e10..698700f 100644
  `endif
                .clk_phi(clk_phi),
                .phi_phase_start(phi_phase_start),
--- 
-2.56.0
-

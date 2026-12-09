@@ -1,7 +1,7 @@
-From 309b9c5858709bde0112614d3fbb0e1db1a66a74 Mon Sep 17 00:00:00 2001
+From c4a315446267ec655896dba478b90e85d1a19e7c Mon Sep 17 00:00:00 2001
 From: m1nl <mateusz@nalewajski.pl>
 Date: Tue, 16 Dec 2025 01:03:08 +0100
-Subject: [PATCH 01/23] generate phi2 clock enable; do not bind
+Subject: [PATCH 01/29] generate phi2 clock enable; do not bind
  HAVE_SYNC_MODULE to EFINIX
 
 ---
@@ -9,7 +9,7 @@ Subject: [PATCH 01/23] generate phi2 clock enable; do not bind
  1 file changed, 17 insertions(+), 10 deletions(-)
 
 diff --git a/hdl/vicii.v b/hdl/vicii.v
-index 149f128..31435d8 100644
+index 92020b2..47f0af1 100644
 --- a/hdl/vicii.v
 +++ b/hdl/vicii.v
 @@ -58,6 +58,10 @@ module vicii
@@ -23,7 +23,7 @@ index 149f128..31435d8 100644
             input clk_col16x,
             input clk_col16x_4tm,
  `ifdef GEN_LUMA_CHROMA
-@@ -420,6 +424,11 @@ always @(posedge clk_dot4x)
+@@ -467,6 +471,11 @@ always @(posedge clk_dot4x)
      end else
          phi_phase_start <= {phi_phase_start[14:0], phi_phase_start[15]};
  
@@ -35,7 +35,7 @@ index 149f128..31435d8 100644
  // This is simply raster_x divided by 8.
  assign cycle_num = raster_x[9:3];
  
-@@ -430,10 +439,9 @@ assign cycle_num = raster_x[9:3];
+@@ -477,10 +486,9 @@ assign cycle_num = raster_x[9:3];
  reg allow_bad_lines;
  always @(posedge clk_dot4x)
  begin
@@ -49,7 +49,7 @@ index 149f128..31435d8 100644
          // Use raster_line_d here on [1] before it transitions
          // to the next line in the low cycle so we can catch
          // den on the last cycle of line 48.  den01-49-1.prg
-@@ -470,11 +478,10 @@ end
+@@ -517,11 +525,10 @@ end
  // Raise raster irq once per raster line
  reg [8:0] raster_irq_compare_d;
  always @(posedge clk_dot4x) begin
@@ -65,7 +65,7 @@ index 149f128..31435d8 100644
          if (clk_phi)
              raster_irq_compare_d <= raster_irq_compare;
          // To pass rasterirq_hold.prg, we have to make sure raster_irq_compare
-@@ -1323,7 +1330,7 @@ hires_dvi_sync vic_dvi_sync(
+@@ -1399,7 +1406,7 @@ hires_dvi_sync vic_dvi_sync(
                     .xpos(xpos),
  `ifdef HIRES_MODES
                     .hires_raster_x(hires_raster_x),
@@ -74,6 +74,3 @@ index 149f128..31435d8 100644
                     .chip(chip),
                     .pixel_color3(pixel_color3),
                     .hsync(hsync),
--- 
-2.56.0
-

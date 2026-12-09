@@ -1,7 +1,7 @@
 `ifndef config_vh_
 `define config_vh_
 
-// trx64uk: VIC-II Kawari v1.20 (64bd988) + m1nl 0ca04f4 + our patches
+// trx64uk: VIC-II Kawari main b1ee5d7 (after v1.20; K8) + m1nl 0ca04f4 + our patches
 // (cores/icepi/vicii-kawari/PORT.md), with every extension of the
 // template (K1 D10, U25 D2) and its settings EEPROM (K1.6). The picture
 // leaves Kawari as the 4-bit index pix_color with its raster position
@@ -61,6 +61,9 @@
 `define LUMACODE 1
 // The enhanced legacy multicolor mode (5d096ec) has no switch of its own:
 // HIRES_MODES + WITH_EXTENSIONS (pixel_sequencer.v, extended_palettes).
+// Nor have the enhanced sprites (e4bd4f2, K8): common.vh defines
+// ENHANCED_SPRITES for HIRES_MODES + WITH_64K (sprites.v, hires_addressgen.v,
+// registers $E0-$EF).
 
 // Kawari's settings EEPROM (K1.6, K1 D13): Kawari reads and writes it over SPI
 // as on its own boards; kw_eeprom.v answers from the image the app keeps in its

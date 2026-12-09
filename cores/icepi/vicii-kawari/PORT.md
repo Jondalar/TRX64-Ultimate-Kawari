@@ -1,20 +1,58 @@
-# vicii-kawari for trx64uk: v1.20 + m1nl + our patches (PORT)
+# vicii-kawari for trx64uk: upstream main b1ee5d7 (after v1.20) + m1nl + our patches (PORT)
 
-Prepared and applied 2026-11-29 (K1.4: U25 A and B in one step, K1 D11).
+Prepared and applied 2026-11-29 on tag v1.20 (K1.4: U25 A and B in one step, K1 D11). Moved onto upstream's `main` b1ee5d7 on
+2026-12-09 (K8, `docs/specs/K8-kawari-upstream-sync.md`): the same 29 patches, rebased one by one; how each one met upstream's new
+code: "K8: the rebase onto b1ee5d7" below.
 
 ## Sources
 
 | part | where | commit |
 |---|---|---|
-| Kawari upstream | github.com/randyrossi/vicii-kawari, tag `v1.20` | `64bd988805ce88d613290dba9cdf7939ca95882f` |
-| m1nl's icepi-zero changes | github.com/m1nl/vicii-kawari `main` | `dbdc3d9..0ca04f4` (18 commits) |
+| Kawari upstream | github.com/randyrossi/vicii-kawari, `main` | `b1ee5d705e8d9233fdaa4455e3b01d90f7f19b0d` (2026-12-09; 22 commits after tag `v1.20` = `64bd988805ce88d613290dba9cdf7939ca95882f`; Randy Rossi: still 1.20, before its final release) |
+| m1nl's icepi-zero changes | github.com/m1nl/vicii-kawari `main` | `dbdc3d9..0ca04f4` (18 commits; nothing newer on 2026-12-09) |
 | our edits | TRX64-Ultimate-Kawari `cores/icepi/vicii-kawari/hdl` | on m1nl `ca8c43dc` (`vicii.v`, `sprites.v`, `registers_scaled.v`) |
 | Arlet Ottens' 6502 (inside upstream `cpu6502.v`) | github.com/Arlet/verilog-6502 | `e930327` (cpu.v, ALU.v; checked 2026-11-29) |
 
-Result: `hdl/` here (the files the build reads: `designs/c64_kawari/build.tcl`); the series as `git format-patch` on tag v1.20 in
-`patches-v1.20/` (0001-0018 m1nl's, 0019-0029 ours; 0024-0029 written as `diff -u` in format-patch form, K1.5 on).
+Result: `hdl/` here (the files the build reads: `designs/c64_kawari/build.tcl`); the series as `git format-patch` on b1ee5d7 in
+`patches-b1ee5d7/` (0001-0018 m1nl's, 0019-0029 ours). `git am` of the 29 files on b1ee5d7 gives `hdl/` byte for byte. The series on
+v1.20 (`patches-v1.20/`) is in git history before K8.
 
-## Patch series (on v1.20)
+## Upstream after v1.20 (`v1.20..b1ee5d7`, the commits that touch `hdl/`)
+
+| commit | what | here |
+|---|---|---|
+| 999b124 | test mode defines renamed (HIRES_TEST_*) | SIMULATOR_BOARD only (`colorreg.v`, `videoram.v`, `registers_common.vi`) |
+| f2fabf5 | #36: CAP_LO's luma bit tests CONFIGURABLE_LUMAS; CAP bit 5 reserved | taken; the same fix as our patch 28's `common.vh` part. That block now also defines GEN_LUMA_CHROMA for CONFIGURABLE_LUMAS: patch 28 keeps it off with HOST_LUMA_CHROMA (below) |
+| 014f9d2 | CAP_LO in the order of the CAP_*_BIT defines | taken; the same order as our patch 28's |
+| d9414f2 | port 1 and port 2's VAL read and write share one case (`is_port_2`) | taken; m1nl 09's positional arguments on the merged calls |
+| a699a28 | DVI scaler line buffer: even/odd halves instead of {cur, prev} | taken; SCALED_BUILD only (not built here); m1nl 11 and 18 reapplied on it |
+| e4bd4f2 | enhanced sprites: 3 bitplanes from video RAM, registers $E0-$EF, CAP_HI bit 1 | built: common.vh defines ENHANCED_SPRITES for HIRES_MODES + WITH_64K, both in our config |
+| 3f8381b | #45: a CPU write to a colour/luma register through a port moves the port's pointer | taken (patch 27 keeps it to the CPU's writes). Before, `*_aw` rose on the tick the auto-increment block cleared it, so the pointer never moved (v1.20 and our build up to K8) |
+| 2c4d455, 136d08e | #49: "V" restarts the unlock sequence | taken |
+| 407ea64 | a lone "2" after a deactivate no longer unlocks again | taken |
+
+The other commits change tools, tests, documentation and the Efinix boards (`boards/`, `disks/`, `doc/`, `simulator/`,
+`hdl/efinix_trion/`), not built here.
+
+## K8: the rebase onto b1ee5d7
+
+`git rebase --onto b1ee5d7 v1.20` of the 29 patches. Clean: 01-04, 06-08, 10, 12-17, 20, 22, 24, 25, 29 (03 and 22 with moved context
+only). Resolved or changed:
+
+| # | conflict | resolution |
+|---|---|---|
+| 05 | `handle_persist(rst_req)` beside upstream's new enhanced sprite strobes at the top of the register block | both: the strobes, then `handle_persist(rst_req)` |
+| 09 | the named `read_ram`/`write_ram` arguments of port 1 and port 2 (now one case, d9414f2) | positional arguments as m1nl, with upstream's `is_port_2` muxes; the separate VIDEO_MEM_2_VAL cases stay gone |
+| 11 | the scaler's `linebuf_color` (gone in a699a28) | m1nl's pipeline on upstream's halves: `lb_even`/`lb_odd` select on `active_buf_dvi[1]`, the sums from the registered products. SCALED_BUILD only, not built here |
+| 18 | the same place | m1nl's SCALER_USE_MUL branch around the sums. SCALED_BUILD only |
+| 19 | the end of the in-block sprite delay (`endif // SIMULATOR_BOARD`) after upstream's enhanced sprite delay registers | both: upstream's registers, then `endif // SPRITE_DELAY_BLOCK`. Upstream put the same registers into the separate block, which SPRITE_DELAY_BLOCK selects |
+| 21 | `wa`/`wd` beside upstream's `is_port_2` | both. `is_port_2` stays on `addr_latched`: the extension registers' writes ($2F-$3F) stay on the bus path (only the standard registers take the posted write) |
+| 23 | (no conflict) | two more of its kind added: vicii.v hands `lumacode_p1/p2` to `vic_registers` before their declaration (v1.20's LumaCode block), sprites.v's enhanced sprite line RAM reads `active_sprite2` before `active_sprite1-6` are declared (e4bd4f2); the declarations move up. iverilog refused both (the bench `kw_eeprom`) |
+| 26 | `ifdef GEN_LUMA_CHROMA` before the blanking registers' write, after upstream's new $E0-$EF write case | upstream's case, then `ifdef LUMA_CHROMA_REGS` |
+| 27 | the `*_aw <= 1` that patch 27 kept to CPU writes (`*_wr_cpu`) in the read-modify-write; 3f8381b moved it into `write_ram` | upstream's place with `if (from_cpu)`; `color_regs_wr_cpu`/`luma_regs_wr_cpu` go (they only fed that condition) |
+| 28 | CAP_LO's order (upstream now has the same) | upstream's list. `common.vh`: upstream's CONFIGURABLE_LUMAS block (f2fabf5) with GEN_LUMA_CHROMA kept off under HOST_LUMA_CHROMA (our A/V port encodes from the composite registers; Kawari's own encoder is not built); our `elsif CONFIGURABLE_LUMAS` branch is gone (the first branch now tests it) |
+
+## Patch series (resolutions on v1.20, K1.4 on)
 
 | # | commit | what | resolution |
 |---|---|---|---|
@@ -68,7 +106,8 @@ No other edits (no timing fixes) exist in our copy.
 Config: WITH_EXTENSIONS, WITH_RAM, WITH_64K, CONFIGURABLE_RGB, CONFIGURABLE_LUMAS, HIRES_MODES, HIRES_RESET, WITH_MATH, WITH_BLITTER,
 WITH_CPU_COPROC, HOST_LUMA_CHROMA (ours, patch 26: the A/V port's encoder, av_out.v), HAVE_EEPROM (K1.6: the settings EEPROM, emulated
 outside Kawari by `cores/icepi/kw_eeprom.v`), HOST_RGB, HOST_DVI, HOST_FLAGS, LUMACODE (ours, patch 28, K1.8); the enhanced multicolor mode
-has no switch (HIRES_MODES + WITH_EXTENSIONS, `pixel_sequencer.v`). Not: WITH_DVI, GEN_LUMA_CHROMA, HAVE_FLASH, WITH_SPI, NEED_RGB,
+has no switch (HIRES_MODES + WITH_EXTENSIONS, `pixel_sequencer.v`), nor have the enhanced sprites (K8, e4bd4f2: ENHANCED_SPRITES
+from HIRES_MODES + WITH_64K, `common.vh`). Not: WITH_DVI, GEN_LUMA_CHROMA, HAVE_FLASH, WITH_SPI, NEED_RGB,
 HAVE_SYNC_MODULE, PAL_27MHZ/NTSC_26MHZ (DVI timings only). Version 1.20 (upstream's
 build.sh), variant MAIN/LG. Timing: RAS_CAS_CUSTOM, RAS_CAS_IGNORE_NEGEDGE, our values in v1.20's names, `D4X_MUX_ROW_P 1` (was
 `MUX_ROW 2`; 5152fbb taken whole). Our arbiter latches the row on the first clock with RAS low (c64_bus_arbiter.v:285-289, RAS falls at
@@ -102,12 +141,14 @@ K1 D18 (2026-12-02): output `kw_ext_o` (patch 29) through c64_top.v (`vic_kw_ext
    sprite_mc++ and refc-- on [0] (char_buf_counter++ was there already). On trx64uk `vic_stall` cannot rise: c64_mem.v answers each
    read the next clock (`cmd_ready = 1`, `rdata_valid <= cmd_valid && !cmd_we`), so `mem_rdata_valid_combined` is never 0.
 4. Closed by patch 28 (K1.8): CAP_LO's config-luma bit follows CONFIGURABLE_LUMAS with the composite registers, and CAP_LO's bits are
-   in the order the utility tests.
+   in the order the utility tests. Upstream has both since f2fabf5 and 014f9d2 (K8).
 5. `extra_regs_activated` is cleared by neither the VIC's nor the CPU's reset (only by $D03F bit 7 or a new bitstream).
 6. Not measured: the full set without NEED_RGB (U25's 5,044 LUT had NEED_RGB and Kawari's VGA line buffers, ~405 LUT); the legacy
    picture against v1.19 (U25 A4).
-7. Since trx64uk 09 (K1.6) the registers pass no longer moves the CPU's port 1/2 pointer after a colour or luma write; upstream's
-   did when that port's auto-increment was on (the flags survive a VIC restart). Now the pointer stays where the program left it.
+7. Since trx64uk 09 (K1.6) the registers pass and the host's writes do not move the CPU's port 1/2 pointer after a colour or luma
+   write; upstream's pass does when that port's auto-increment is on (the flags survive a VIC restart; since 3f8381b `write_ram` sets
+   `*_aw` for every caller). Here the pointer stays where the program left it. Since K8 a CPU write moves it (upstream #45; before,
+   it never moved: `*_aw` rose on the tick the auto-increment block cleared it).
 8. `extra_regs_activation_ctr` has no initial value and no reset (upstream): the FPGA gives it 0; a simulator needs it set
    (`sim/kw_eeprom/tb_kw_eeprom.v` does).
 
@@ -127,3 +168,9 @@ K1 D18 (2026-12-02): output `kw_ext_o` (patch 29) through c64_top.v (`vic_kw_ext
 - K1 D18 (patch 29): `ci/lint.sh bits:c64_kawari` ok; yosys parse of c64_core (build.tcl's sources): no new implicit nets;
   `patch -p1` of 0029 on the tree before reproduces `hdl/vicii.v`; `designs/c64_kawari/sim/turbo/run.py kawari regs` PASS, the control
   (c64_turbo.v before D18) FAILED 7.
+- K8 (2026-12-09, the rebase onto b1ee5d7): `git am` of `patches-b1ee5d7/` on b1ee5d7 reproduces `hdl/`; `ci/lint.sh` ok; yosys
+  `hierarchy -check -top vicii_kawari; proc; check` (build.tcl's Kawari files and the wrapper): no errors, no implicit nets, the same
+  driver warnings as before K8 (sprites.v's shared `integer n`), one more memory taken as registers (`sprite_pix_cnt`, e4bd4f2);
+  verilator 5.052 `--lint-only -Wall`: no errors, no WIDTH/MULTIDRIVEN/UNDRIVEN, against the tree before K8 7 more BLKSEQ and 5 more
+  PROCASSINIT (upstream's new code); `designs/c64_kawari/sim/kw_eeprom` PASS (it elaborates again after patch 23's two additions) with
+  the new check that a CPU write through port 1 moves the pointer (#45).

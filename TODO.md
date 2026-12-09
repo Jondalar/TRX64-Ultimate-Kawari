@@ -18,3 +18,4 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 | K5 | 🔨 | Every CI key hashes code only: a comment starts no build, bench or boot (port of TRX64-Ultimate U31) | builder key code list keycode-uk.txt (MultiCore's repo) | [K5](docs/specs/K5-code-hash-keys.md) |
 | K6 | 🔨 | The board's buttons UI_BUTTON[2:0]: left and middle open the menu, right resets (port of MultiCore T195) | board: a button on the header (needs a cable) | [K6](docs/specs/K6-board-buttons.md) |
 | K7 | ✅ | The benches beside Vivado, spread over runners (port of TRX64-Ultimate U34) | none | [K7](docs/specs/K7-sims-split.md) |
+| K8 | 🔨 | Kawari on upstream's main after v1.20 (b1ee5d7): our patches rebased one by one, enhanced sprites | CI run (bitstream, benches); board: enhanced sprites, port auto-increment (#45), unlock | [K8](docs/specs/K8-kawari-upstream-sync.md) |

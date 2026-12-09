@@ -1,7 +1,7 @@
-From 4b4a03a701019474325d4e57ff33c36e0212a1eb Mon Sep 17 00:00:00 2001
+From 188403fdc6734358e6d628d70d0229506e4f3393 Mon Sep 17 00:00:00 2001
 From: trx64uk <dkl@trx64.org>
 Date: Sun, 29 Nov 2026 22:50:35 +0100
-Subject: [PATCH 22/23] trx64uk 04: sb_regs, the register read view for the
+Subject: [PATCH 22/29] trx64uk 04: sb_regs, the register read view for the
  turbo
 
 Our edit on ca8c43dc, carried although it was named a state-bus port:
@@ -18,7 +18,7 @@ equals the bus read in the full configuration too.
  2 files changed, 34 insertions(+), 1 deletion(-)
 
 diff --git a/hdl/registers_common.vi b/hdl/registers_common.vi
-index be6b136..d43b1c0 100644
+index 55c0e6c..2814bf8 100644
 --- a/hdl/registers_common.vi
 +++ b/hdl/registers_common.vi
 @@ -137,6 +137,10 @@ module registers
@@ -32,7 +32,7 @@ index be6b136..d43b1c0 100644
             output reg [7:0] last_bus,
             output reg [2:0] cb,
             output reg [3:0] vm,
-@@ -246,6 +250,31 @@ assign sprite_col_o = {sprite_col[0], sprite_col[1], sprite_col[2], sprite_col[3
+@@ -262,6 +266,31 @@ assign sprite_col_o = {sprite_col[0], sprite_col[1], sprite_col[2], sprite_col[3
  
  reg res;
  
@@ -63,9 +63,9 @@ index be6b136..d43b1c0 100644
 +
  // Register Read/Write
  reg [5:0] addr_latched;
- // the register written: the bus's latched address and data, or the turbo CPU's posted write
+ wire is_port_2 = (addr_latched[5:0] == `VIDEO_MEM_2_VAL);
 diff --git a/hdl/vicii.v b/hdl/vicii.v
-index 365ff0c..749f28c 100644
+index 12e8117..6c9b882 100644
 --- a/hdl/vicii.v
 +++ b/hdl/vicii.v
 @@ -131,7 +131,10 @@ module vicii
@@ -80,7 +80,7 @@ index 365ff0c..749f28c 100644
         );
  
  wire [9:0] xpos;
-@@ -1037,6 +1040,7 @@ registers vic_registers(
+@@ -1101,6 +1104,7 @@ registers vic_registers(
                .m2d_clr(m2d_clr),
                .handle_sprite_crunch(handle_sprite_crunch),
                .dbo(dbo),
@@ -88,6 +88,3 @@ index 365ff0c..749f28c 100644
                .last_bus(last_bus),
                .cb(cb),
                .vm(vm),
--- 
-2.56.0
-

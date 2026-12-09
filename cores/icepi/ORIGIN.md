@@ -13,7 +13,8 @@ fork, branch easyflash-writable), taken with the former tools/vendor_icepi.sh:
 | gateware/vicii-kawari | ca8c43dc69358173e5f0cb632a8c3b91f309cb5a |
 
 vicii-kawari was replaced on 2026-11-29 (trx64uk K1.4) by Kawari v1.20 (64bd988) with m1nl's icepi-zero
-commits dbdc3d9..0ca04f4 and our patches: `vicii-kawari/PORT.md`, `vicii-kawari/patches-v1.20/`.
+commits dbdc3d9..0ca04f4 and our patches: `vicii-kawari/PORT.md`, `vicii-kawari/patches-v1.20/`. On 2026-12-09 (K8) the same
+series moved onto Kawari's `main` b1ee5d7 (after v1.20): `vicii-kawari/patches-b1ee5d7/`.
 
 The former local changes are baked in (they were patches in tools/patches/icepi,
 removed with the commit that wrote this file; see its parent in git history):
