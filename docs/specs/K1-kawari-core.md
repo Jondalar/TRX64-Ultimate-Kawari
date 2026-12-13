@@ -642,3 +642,11 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
 - 2026-12-09: K8 (`docs/specs/K8-kawari-upstream-sync.md`): Kawari on upstream's `main` b1ee5d7 (after v1.20), the 29 patches rebased
   one by one; patch 23 declares `lumacode_p1/p2` before their use, so the bench `kw_eeprom` elaborates again: PASS in CI (run
   48405069964) and out of `ci/sims.red`. Red and listed: `pixlayer`, `hdmi_timing`.
+- 2026-12-13: issue 1 (enver-haase): a 6510 write to `$00`/`$01` goes into the CPU's port and does not drive the data bus, but
+  RAM underneath is written with what the bus holds from phi1, the VIC-II's last fetch (VICE `zero_store()`; testprogs
+  `general/ram0001/test1.prg`, `general/fuxxortest/ef2-inst4a.prg`). Ours wrote the CPU's byte (`c64_bus_arbiter.v` `ram_din =
+  cpu_dout`). Fixed as TRX64-Ultimate's PR #30 (open there): `c64_top.v` gives the arbiter `cpu_port_wr` (a CPU write to
+  `$0000`/`$0001`, no external DMA cycle); the arbiter then leaves the bus alone and RAM takes `last_bus`. Only the 1 MHz path: in
+  turbo `c64_turbo.v` writes RAM through `c64_mem`'s port B and the CPU's byte lands there (Alex: "Turbo so lassen"). Bench: the
+  turbo bench's `port01` (`t/port01.asm`, DEN off, phi1 bytes known as in T74's `openbus`): RAM `$0000`/`$0001` must hold a VIC
+  byte after `STA $00`/`STA $01`, not the CPU's; turbo printed. Board: open.
