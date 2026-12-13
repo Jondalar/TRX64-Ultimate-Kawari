@@ -649,4 +649,6 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   `$0000`/`$0001`, no external DMA cycle); the arbiter then leaves the bus alone and RAM takes `last_bus`. Only the 1 MHz path: in
   turbo `c64_turbo.v` writes RAM through `c64_mem`'s port B and the CPU's byte lands there (Alex: "Turbo so lassen"). Bench: the
   turbo bench's `port01` (`t/port01.asm`, DEN off, phi1 bytes known as in T74's `openbus`): RAM `$0000`/`$0001` must hold a VIC
-  byte after `STA $00`/`STA $01`, not the CPU's; turbo printed. Board: open.
+  byte after `STA $00`/`STA $01`, not the CPU's; turbo printed. Run 49113293814 green: bitstream `c64uk-6cc400dcfd44a494`
+  (28,675 LUT, 87.96 %; WNS +0.009 ns), turbo bench PASS with `port01`'s 1 MHz check (the printed bytes stay in the runner's
+  bench log), pre-release `uk-main-8012854b`. Board: open.
