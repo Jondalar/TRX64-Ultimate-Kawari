@@ -24,9 +24,9 @@
 #   4. with --publish: the version is a plain x.y.z (a release is made from the pre-release of its tag build), the public-tree check passes on every file
 #      (tools/check_public_tree.py --files, U20 A8: no ROM of ci/private.txt whole or in part, no text rule hit), and the tag v<x.y.z> exists in this
 #      repository and names the commit
-#      (Alex makes the tag; gh release create --verify-tag never makes one);
+#      (Claude makes the tag, the git operator; gh release create --verify-tag never makes one);
 #   5. without --publish: prints what would be published; with it: gh release create v<x.y.z> as a draft with every file of the pre-release, then
-#      published once the draft holds them all.
+#      published once the draft holds them all; publishing it starts .github/workflows/registry.yml (K10: the registry entry of the release).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
@@ -120,7 +120,7 @@ fi
 python3 -I "$ROOT/tools/check_public_tree.py" --files "${assets[@]}" || die "pre-release $VER holds private content: release stopped"
 gh auth status >/dev/null 2>&1 || die "gh is not logged in (gh auth login): the tag is read and the release made with gh"
 TAGSHA="$(gh api "repos/$MC_SRC_REPO/commits/v$REL" --jq .sha 2>/dev/null || true)"
-[ -n "$TAGSHA" ] || die "no tag v$REL in $MC_SRC_REPO: Alex creates the tag, then run this again"
+[ -n "$TAGSHA" ] || die "no tag v$REL in $MC_SRC_REPO: create the tag (git tag -a v$REL), push it, wait for its run, then run this again"
 [ "$TAGSHA" = "$COMMIT" ] || die "tag v$REL is $TAGSHA, the pre-release was built from $COMMIT: release stopped"
 echo "    tag v$REL names $COMMIT"
 echo ">>> release v$REL in $MC_SRC_REPO"

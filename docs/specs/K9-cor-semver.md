@@ -19,7 +19,7 @@ form of the old Gitea stage `cor`.
 
 ## 2. Design
 
-- `software/trx64uk/version.toml` holds `version = "x.y.z"`: the release the tree works towards (now 0.3.1).
+- `software/trx64uk/version.toml` holds `version = "x.y.z"`: the release the tree works towards (0.3.1 until its release, now 0.3.2).
 - `ci/lib.sh` `cor_version` (sourced by `ci/lane.sh`, testable on its own):
   - a tag (`CI_REF_TYPE`/`GITHUB_REF_TYPE` = tag) gives x.y.z, and the tag must be `v<x.y.z>` of the file: a tag of another number stops the
     build (`raise the file first`), so no release `.cor` carries a number its tree does not say;
@@ -36,6 +36,7 @@ form of the old Gitea stage `cor`.
 
 ## 3. Status and history (newest first)
 
+- 2026-12-14: `version.toml` raised to 0.3.2 after the release v0.3.1 (Alex: "0.3.2"); every build of `main` now carries `0.3.2-dev+<sha8>`.
 - 2026-12-14: done. Main run 49392276879 green, pre-release `uk-main-dd512bdd` with `0.3.1-dev+dd512bdd`; tag v0.3.1 (run 49393936865) packed
   `0.3.1`, released. Next: raise `version.toml` to the next number (Alex sets it).
 - 2026-12-14: branch run 49388749801 (dacf308) green: the core lane packed `trx64uk.cor` with version `0.3.1-dev+dacf3083`, the emulator test

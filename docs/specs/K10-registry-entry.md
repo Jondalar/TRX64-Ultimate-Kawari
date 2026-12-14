@@ -1,13 +1,13 @@
-# K10 — A v* tag hands trx64uk's pre-release to the core registry (trx64-mc/registry, MultiCore T239.4.5 D13)
+# K10 — A trx64uk release goes into the core registry (trx64-mc/registry publish-entry.yml, MultiCore T239.4.5)
 
-**Status:** 🔨 the tag job worked once (v0.3.1, registry PR #9 merged by itself); to be rebuilt: Alex's rule "only releases go into the registry" (§3).
-**Repo:** TRX64-Ultimate-Kawari: `.github/workflows/pipeline.yml` (job `registry`, output `tag` of job `prerelease`), `ci/prerelease.sh` (the
-output), `ci/lint.sh` (workflow check: only a local `uses:` must be a file).
+**Status:** 🔨 rebuilt on `main` 2026-12-14: `registry.yml` on the published release; open: the dispatch for v0.3.1 (re-point).
+**Repo:** TRX64-Ultimate-Kawari: `.github/workflows/registry.yml` (new), `.github/workflows/pipeline.yml` (the tag job gone, header),
+`ci/prerelease.sh` (its output gone), `ci/lint.sh` (workflow check: only a local `uses:` must be a file), `tools/release_trx64uk.sh` (comments).
 **Number:** K10 (registry: the TODO table in `TODO.md`).
-**Source (read only):** trx64-mc/registry `.github/workflows/publish-entry.yml` at 5663938db2bca7f919bdd478a17dfcc7d7abed52 (its PR #6); the job as
-MultiCore sent it, 2026-12-14.
+**Source (read only):** trx64-mc/registry `.github/workflows/publish-entry.yml` at d7420ea10abfd76618462859371049f34ea980a4 (refuses a
+pre-release or a draft; before it 5663938db2bca7f919bdd478a17dfcc7d7abed52, PR #6); the calls as MultiCore sent them, 2026-12-14.
 
-Open (one line, as in the TODO table): rebuild on the published release (new publish-entry pin), re-point 0.3.1
+Open (one line, as in the TODO table): dispatch for v0.3.1 (re-point the entry to the release)
 
 ## 1. Origin
 
@@ -17,22 +17,27 @@ one reusable publish workflow for every repository, and each repository only cal
 
 ## 2. Design
 
-- Job `registry` of `pipeline.yml`, after `prerelease`, only on a v* tag (`startsWith(github.ref, 'refs/tags/v')`, the pre-release green): it
-  calls `publish-entry.yml` pinned to its commit with `release` = the pre-release's tag (`uk-v<x.y.z>-<sha8>`), `release-repository`
-  Jondalar/trx64mc-builds, `project` this repository, `maintainer` Jondalar, `maintained` trx64uk, `app-id` the variable REGISTRY_APP_ID; the
-  secrets REGISTRY_APP_KEY and REGISTRY_SSH_KEY by name (`secrets: inherit` does not reach a workflow of another owner). The workflow reads
-  `trx64uk.cor` and SHA256SUMS of that pre-release; the .cor's version must be SemVer (K9).
-- `ci/prerelease.sh` writes `tag=<tag>` to `GITHUB_OUTPUT`; the job `prerelease` declares it as its output `tag`.
-- The Result needs `registry` too: a red registry run turns the run red; skipped (every push that is no v* tag) does not.
+Alex, 2026-12-14 (via MultiCore): "Only releases go into the registry. No pre-release stuff." So the entry points at the GitHub release of this
+repository, not at the CI pre-release in the builds repository.
+
+- `.github/workflows/registry.yml`: `on: release: published` (and `workflow_dispatch` with an input `tag`). Its one job calls
+  `publish-entry.yml` pinned to its commit with `release` = the release's tag (or the input), `maintainer` Jondalar, `maintained` trx64uk,
+  `app-id` the variable REGISTRY_APP_ID; `release-repository` and `project` stay at the workflow's defaults (this repository); the secrets
+  REGISTRY_APP_KEY and REGISTRY_SSH_KEY by name (`secrets: inherit` does not reach a workflow of another owner). A release marked pre-release
+  is skipped (`if:`); the workflow itself refuses a pre-release or a draft too.
+- The release: `tools/release_trx64uk.sh --publish` makes it as a draft with every file of the tag's pre-release (trx64uk.cor, trex_crt.u2a,
+  manifest.json, SHA256SUMS listing the .cor) and publishes it; it runs with a person's token (gh), and that starts the workflow (a release made
+  with GITHUB_TOKEN would not). The .cor's version is the tag's x.y.z (K9).
+- The tag pipeline no longer calls the registry (the job `registry` and the job `prerelease`'s output `tag` are gone).
 - `ci/lint.sh` tree, check "workflow": a job-level `uses:` must exist as a file only when it is local (`./`); a workflow of another repository
   is checked by `tools/check_workflows.py` rule 4 (pinned by a full commit SHA).
-- The repository allows only listed actions: Alex adds
-  `trx64-mc/registry/.github/workflows/publish-entry.yml@5663938db2bca7f919bdd478a17dfcc7d7abed52` (Settings, Actions, General). Without it
-  GitHub refuses every run of `pipeline.yml` at startup (`startup_failure`), not only a tag's: the called workflow is resolved before any `if:`.
-  A new pin of the workflow needs its new entry in that list first.
+- The repository allows only listed actions: the workflow at its pinned commit must be in the list (Settings, Actions, General) before the pin
+  lands, or GitHub refuses every run of the file at startup (`startup_failure`). Both pins (5663938d, d7420ea1) are listed.
 
 ## 3. Status and history (newest first)
 
+- 2026-12-14: rebuilt on `main` with K9's raise to 0.3.2 (one push): `registry.yml` on the published release, pinned to d7420ea1; the tag job
+  removed. Lint tree green locally.
 - 2026-12-14: new rule (Alex, via MultiCore): "Only releases go into the registry. No pre-release stuff." The registry will refuse a url
   whose release is a pre-release. The call moves out of the tag pipeline into a workflow on this repository's published release
   (`on: release: published`, plus `workflow_dispatch` with a tag), with the publish-entry commit MultiCore sends; its first run re-points

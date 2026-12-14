@@ -50,6 +50,5 @@ json.dump(m, open(os.path.join(stage, "manifest.json"), "w"), indent=2, sort_key
 PY
 (cd "$stage" && sha256sum "${ASSETS[@]}" manifest.json > SHA256SUMS && cat SHA256SUMS)
 echo "prerelease: $tag staged in $stage"
-[ -z "${GITHUB_OUTPUT:-}" ] || echo "tag=$tag" >> "$GITHUB_OUTPUT"     # K10: the job registry's release
 [ -z "${PRERELEASE_NO_PUBLISH:-}" ] || { echo "prerelease: PRERELEASE_NO_PUBLISH set, nothing published"; exit 0; }
 python3 -I "$CI_CODE/ci/publish_release.py" --dir "$stage" --tag "$tag" --sha "$sha"

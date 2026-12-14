@@ -1,0 +1,37 @@
+name: Registry entry
+
+# K10 (MultiCore T239.4.5; Alex, 2026-12-14: "only releases go into the registry, no pre-release stuff"): a published release of this repository
+# (tools/release_trx64uk.sh, made with a person's token: a release made with GITHUB_TOKEN starts no workflow) hands its trx64uk.cor to the
+# registry's one publish workflow (trx64-mc/registry, pinned to a commit; the workflow checks out its own code at that commit and refuses a
+# pre-release or a draft). The release must hold trx64uk.cor and a SHA256SUMS that lists it; release-repository and project are this repository
+# (the workflow's defaults). workflow_dispatch with a tag publishes an existing release (again): v0.3.1, whose entry first pointed at the CI
+# pre-release. Secrets by name: `secrets: inherit` does not reach a workflow of another owner. The repository's allowed actions must list the
+# workflow at this commit (a new pin needs its entry there first, else every run of this file fails at startup).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release tag, v<x.y.z>"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    name: Registry entry (trx64-mc/registry publish-entry.yml)
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.release.prerelease }}
+    permissions:
+      contents: read
+    uses: trx64-mc/registry/.github/workflows/publish-entry.yml@d7420ea10abfd76618462859371049f34ea980a4
+    with:
+      release: ${{ github.event.release.tag_name || inputs.tag }}
+      maintainer: Jondalar
+      maintained: trx64uk
+      app-id: ${{ vars.REGISTRY_APP_ID }}
+    secrets:
+      REGISTRY_APP_KEY: ${{ secrets.REGISTRY_APP_KEY }}
+      REGISTRY_SSH_KEY: ${{ secrets.REGISTRY_SSH_KEY }}
