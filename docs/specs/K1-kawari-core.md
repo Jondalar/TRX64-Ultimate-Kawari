@@ -642,6 +642,10 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
 - 2026-12-09: K8 (`docs/specs/K8-kawari-upstream-sync.md`): Kawari on upstream's `main` b1ee5d7 (after v1.20), the 29 patches rebased
   one by one; patch 23 declares `lumacode_p1/p2` before their use, so the bench `kw_eeprom` elaborates again: PASS in CI (run
   48405069964) and out of `ci/sims.red`. Red and listed: `pixlayer`, `hdmi_timing`.
+- 2026-12-14: release v0.3.1 (Claude tags and releases, Alex: "DU bist der git operator"): tag on `dd512bd`, tag run 49393936865 green
+  (benches tier 2: `slot` 1817 s, `pixlayer` known red but listed), pre-release `uk-v0.3.1-dd512bdd`, the GitHub release `v0.3.1` by
+  `tools/release_trx64uk.sh` (four files). SHA-256 of `trx64uk.cor` 93b9c82552ff5b527f7e83a62c654f2049e6cd52b6b2b554f61d3e5350449b89,
+  3,661,250 bytes. Brings K8 (Kawari `main` b1ee5d7: enhanced sprites, #45, #49), issue 1, K9. In the registry as trx64uk 0.3.1 (K10).
 - 2026-12-13: issue 1 (enver-haase): a 6510 write to `$00`/`$01` goes into the CPU's port and does not drive the data bus, but
   RAM underneath is written with what the bus holds from phi1, the VIC-II's last fetch (VICE `zero_store()`; testprogs
   `general/ram0001/test1.prg`, `general/fuxxortest/ef2-inst4a.prg`). Ours wrote the CPU's byte (`c64_bus_arbiter.v` `ram_din =

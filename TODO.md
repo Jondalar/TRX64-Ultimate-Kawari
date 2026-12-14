@@ -19,5 +19,5 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 | K6 | 🔨 | The board's buttons UI_BUTTON[2:0]: left and middle open the menu, right resets (port of MultiCore T195) | board: a button on the header (needs a cable) | [K6](docs/specs/K6-board-buttons.md) |
 | K7 | ✅ | The benches beside Vivado, spread over runners (port of TRX64-Ultimate U34) | none | [K7](docs/specs/K7-sims-split.md) |
 | K8 | 🔨 | Kawari on upstream's main after v1.20 (b1ee5d7): our patches rebased one by one, enhanced sprites | board: enhanced sprites, port auto-increment (#45), unlock | [K8](docs/specs/K8-kawari-upstream-sync.md) |
-| K9 | 🔨 | SemVer in every trx64uk.cor: x.y.z on its tag, x.y.z-dev+<sha8> else (MultiCore T221's form) | main's run (pre-release with the SemVer .cor) | [K9](docs/specs/K9-cor-semver.md) |
-| K10 | 🔨 | A v* tag hands trx64uk's pre-release to the core registry (trx64-mc/registry publish-entry.yml, MultiCore T239.4.5) | first v* tag | [K10](docs/specs/K10-registry-entry.md) |
+| K9 | ✅ | SemVer in every trx64uk.cor: x.y.z on its tag, x.y.z-dev+<sha8> else (MultiCore T221's form) | none | [K9](docs/specs/K9-cor-semver.md) |
+| K10 | 🔨 | A trx64uk release goes into the core registry (trx64-mc/registry publish-entry.yml, MultiCore T239.4.5) | rebuild on the published release (new publish-entry pin), re-point 0.3.1 | [K10](docs/specs/K10-registry-entry.md) |

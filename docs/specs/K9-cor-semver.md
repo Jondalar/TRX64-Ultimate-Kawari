@@ -1,12 +1,12 @@
 # K9 — SemVer in every trx64uk.cor: x.y.z on its tag, x.y.z-dev+<sha8> on every other build (MultiCore T221's form)
 
-**Status:** 🔨 on `main` (fast-forward with K10, 2026-12-14, Alex: "sonst machen bitte"); open: main's run and its pre-release.
+**Status:** ✅ done 2026-12-14 on `main`: main's pre-release `uk-main-dd512bdd` carries `0.3.1-dev+dd512bdd`, the tag v0.3.1's `0.3.1`.
 **Repo:** TRX64-Ultimate-Kawari: `software/trx64uk/version.toml` (new), `ci/lib.sh` (`cor_version`, moved from `ci/lane.sh`), `ci/lane.sh`
 (steps `package`, `deliver`), `ci/test_version.sh` (new), `ci/lint.sh` (tree), `ci/test_builds.py` (fixtures), `software/trx64uk/README.md`.
 **Number:** K9 (registry: the TODO table in `TODO.md`).
 **Source (read only):** TRX64U-MultiCore `ci/version.sh` (T221: `X.Y.Z` on a tag, `X.Y.Z-dev+<sha8>` on any other build).
 
-Open (one line, as in the TODO table): main's run (pre-release with the SemVer .cor)
+Open (one line, as in the TODO table): none
 
 ## 1. Origin
 
@@ -36,6 +36,8 @@ form of the old Gitea stage `cor`.
 
 ## 3. Status and history (newest first)
 
+- 2026-12-14: done. Main run 49392276879 green, pre-release `uk-main-dd512bdd` with `0.3.1-dev+dd512bdd`; tag v0.3.1 (run 49393936865) packed
+  `0.3.1`, released. Next: raise `version.toml` to the next number (Alex sets it).
 - 2026-12-14: branch run 49388749801 (dacf308) green: the core lane packed `trx64uk.cor` with version `0.3.1-dev+dacf3083`, the emulator test
   passed with it, Lint (tree) ran `ci/test_version.sh` green.
 - 2026-12-14: branch run 49387682547 red in Lint (tree): `ci/test_version.sh`'s case "the tag from GitHub's variables" gave the dev form, because
