@@ -1,0 +1,3 @@
+# K9 (MultiCore T221's form): the release trx64uk works towards. A tag v<x.y.z> must name this version and its .cor carries x.y.z; every other
+# build's .cor carries <x.y.z>-dev+<sha8> (ci/lib.sh cor_version). Raise it right after a release is tagged (Alex sets the number).
+version = "0.3.1"

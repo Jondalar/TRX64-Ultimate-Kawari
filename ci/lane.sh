@@ -38,12 +38,6 @@ entry() {   # the one entry of ci/keys.sh (an assignment in the caller: a failur
   [[ "$e" =~ ^c64uk-[0-9a-f]{16}$ ]] || die "ci/keys.sh printed '$e', not one entry c64uk-<key>"
   printf '%s\n' "$e"
 }
-# the version the .cor carries: a v<x.y.z> tag's x.y.z, else <branch>-<sha8> (as the Gitea stage cor names it)
-cor_version() {
-  local ref; ref="${CI_BRANCH:-${GITHUB_REF_NAME:-}}"
-  if [ "${CI_REF_TYPE:-${GITHUB_REF_TYPE:-}}" = tag ] && [[ "$ref" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then echo "${BASH_REMATCH[1]}"
-  else echo "$(branch_slug)-$(git -C "$ROOT" rev-parse --short=8 HEAD)"; fi
-}
 
 case "$lane" in
 bits:c64_kawari)
@@ -95,7 +89,7 @@ core:trx64uk)
     package)
       e="$(entry)"; bit="${CI_BIT_CACHE:?CI_BIT_CACHE}/$e/c64_kawari.bit"
       [ -s "$bit" ] || die "no $e/c64_kawari.bit among the restored bitstreams (the lane bits:c64_kawari)"
-      ver="$(cor_version)"
+      ver="$(cor_version)" || die "no version for the .cor (K9)"
       say "$e/c64_kawari.bit, version $ver"
       sh "$T/pack_cor.sh" --no-build --bit "$bit" --bit-commit "$(git -C "$ROOT" rev-parse --short=8 HEAD)" --version "$ver" --out "$out/cor/trx64uk.cor" ;;
     # 13: the .cor, the sub-app it carries (U20 D22: the fw- pre-release ships it beside it, checked to be the bytes in the .cor's record 8),
@@ -119,7 +113,8 @@ print("    " + ", ".join(sorted(emu_ops.SUBAPPS)) + ": the bytes trx64uk.cor car
 PY
       cp "$T/build/app/app.elf" "$d/trx64uk.elf"
       pin() { sed -n "s/^$1=//p" "$T/sdk.pin"; }
-      python3 -I - "$d/deliver.json" "$(git -C "$ROOT" rev-parse HEAD)" "$(cor_version)" "$e" "${BUILDS_TAG_PREFIX}bit-$e" \
+      ver="$(cor_version)" || die "no version for deliver.json (K9)"
+      python3 -I - "$d/deliver.json" "$(git -C "$ROOT" rev-parse HEAD)" "$ver" "$e" "${BUILDS_TAG_PREFIX}bit-$e" \
         "$(sha256sum "${CI_BIT_CACHE:?}/$e/c64_kawari.bit" | cut -d' ' -f1)" "$(pin sdk_version)" "$(pin source_commit)" "$(pin sdk_release)" "$(pin sdk_tarball_sha256)" <<'PY'
 import json, sys
 out, commit, ver, entry, tag, bitsha, sdkv, sdkc, sdkr, sdks = sys.argv[1:]

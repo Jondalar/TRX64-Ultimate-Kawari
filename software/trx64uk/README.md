@@ -114,7 +114,8 @@ the online search is ours (U20 D22: `apps/online`, linked against this SDK's `on
    `gateware/c64_kawari.toml`, `app/toml_b.toml` and the source folders, `--src`), runs the SDK's symbol check
    (`libtab.py symcheck`: no object of the base uses a symbol of a linked library), packs `build/cor/trx64uk.cor` (`--out`
    for another name) with the heap of word 0 and runs `cor_pack.py check` on it; it prints the heap figures, the size and
-   the sha256. By hand the version is `<firmware version>-dev+<commit8 of this tree>`, e.g. `0.3.1-dev+4f3ba9f5`. With `--emu`
+   the sha256. The version is SemVer, as CI gives it (K9, `ci/lib.sh` `cor_version`): `version.toml`'s x.y.z on its tag v<x.y.z>, else
+   `<x.y.z>-dev+<commit8 of this tree>`, e.g. `0.3.1-dev+4f3ba9f5`. With `--emu`
    (the Mac's ue2emu) it then runs the packed `.cor` in the emulator and compares what the running app registers with
    `base/ops_trx64u.txt` (`tools/emu_ops.py --check`, below).
 4. On the board: FTP to `/SD/cores/<name>.cor` (`curl -T <file> ftp://<board>/SD/cores/<name>.cor`, then read it back and

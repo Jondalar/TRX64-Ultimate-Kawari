@@ -1,0 +1,39 @@
+# K9 — SemVer in every trx64uk.cor: x.y.z on its tag, x.y.z-dev+<sha8> on every other build (MultiCore T221's form)
+
+**Status:** 🔨 built on branch `k9-semver`, lint green locally; the branch's CI run and the merge are open.
+**Repo:** TRX64-Ultimate-Kawari: `software/trx64uk/version.toml` (new), `ci/lib.sh` (`cor_version`, moved from `ci/lane.sh`), `ci/lane.sh`
+(steps `package`, `deliver`), `ci/test_version.sh` (new), `ci/lint.sh` (tree), `ci/test_builds.py` (fixtures), `software/trx64uk/README.md`.
+**Number:** K9 (registry: the TODO table in `TODO.md`).
+**Source (read only):** TRX64U-MultiCore `ci/version.sh` (T221: `X.Y.Z` on a tag, `X.Y.Z-dev+<sha8>` on any other build).
+
+Open (one line, as in the TODO table): CI run of the branch, merge
+
+## 1. Origin
+
+MultiCore, 2026-12-14, for Alex ("We need SemVer .. they must catch up"): every `.cor` carries a SemVer version in its manifest (record 1
+`version`) on every build, because the shared registry workflow (trx64-mc/registry, `publish-entry.yml`) turns red on a `.cor` whose version
+is not SemVer. Alex, 2026-12-14: build it on a branch; trx64uk works towards 0.3.1.
+
+What the code did before: `ci/lane.sh` `cor_version` gave a v<x.y.z> tag's x.y.z, every other build `<branch>-<sha8>` (`main-f56db917`), the
+form of the old Gitea stage `cor`.
+
+## 2. Design
+
+- `software/trx64uk/version.toml` holds `version = "x.y.z"`: the release the tree works towards (now 0.3.1).
+- `ci/lib.sh` `cor_version` (sourced by `ci/lane.sh`, testable on its own):
+  - a tag (`CI_REF_TYPE`/`GITHUB_REF_TYPE` = tag) gives x.y.z, and the tag must be `v<x.y.z>` of the file: a tag of another number stops the
+    build (`raise the file first`), so no release `.cor` carries a number its tree does not say;
+  - every other build (main, branches, pull requests) gives `<x.y.z>-dev+<sha8>`, sha8 the first 8 hex digits of the commit;
+  - a file that is not x.y.z stops the build.
+- `ci/lane.sh`: step `package` passes the version to `pack_cor.sh --version`, step `deliver` writes it into `deliver.json` (and so into the
+  pre-release's `manifest.json`); a failing `cor_version` turns the lane red there (`|| die`), no `.cor` with an empty version.
+- Unchanged: the pre-release tag (`uk-<branch>-<sha8>`, `uk-v<x.y.z>-<sha8>`; a tag name, not a version), `tools/release_trx64uk.sh` (it
+  already refuses a dev build for `--publish`: the version must be a plain x.y.z).
+- Release steps: tag `v<x.y.z>` only when `version.toml` says x.y.z; right after the release raise the file to the next number (Alex sets it).
+- `ci/test_version.sh` (lint tree): main, a branch, a pull request (from `CI_*` and from GitHub's variables) give `<x.y.z>-dev+<sha8>`, the tag
+  gives x.y.z, a tag of another number or no version and a file that says `0.3`, `0.03.1`, `v0.3.1` or nothing stop with a line; every result
+  matches SemVer 2.0.
+
+## 3. Status and history (newest first)
+
+- 2026-12-14: built on `k9-semver`. Local: `ci/test_version.sh` all passed, `ci/test_builds.py` all passed, `ci/lint.sh tree` green.

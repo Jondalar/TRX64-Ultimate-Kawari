@@ -44,6 +44,26 @@ lap() { local d=$((SECONDS - _lap_t)); _lap_t=$SECONDS; printf '%dm%02ds' $((d /
 # the Gitea workflows do not set it.
 branch_slug() { printf '%s' "${CI_BRANCH:-${GITHUB_REF_NAME:-$(git -C "$ROOT" rev-parse --abbrev-ref HEAD)}}" | tr '/' '_'; }
 
+# K9 (MultiCore T221's form, Alex 2026-12-14: "We need SemVer"): the version trx64uk.cor carries, SemVer on every build. TRX64UK_VERSION_FILE
+# names the release the tree works towards (x.y.z); a tag v<x.y.z> gives x.y.z and must name that version (a tag of another number stops the
+# build: raise the file first); every other build (main, branches, pull requests) gives <x.y.z>-dev+<sha8>. Prints the version, or a line on
+# stderr and returns 1. ci/test_version.sh tests it.
+TRX64UK_VERSION_FILE=software/trx64uk/version.toml
+cor_version() {
+  local base ref head
+  base="$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"\([^"]*\)".*$/\1/p' "$ROOT/$TRX64UK_VERSION_FILE" 2>/dev/null | head -1)"
+  if ! [[ "$base" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+    echo "cor_version: $TRX64UK_VERSION_FILE says '$base', not x.y.z" >&2; return 1
+  fi
+  ref="${CI_BRANCH:-${GITHUB_REF_NAME:-}}"
+  if [ "${CI_REF_TYPE:-${GITHUB_REF_TYPE:-}}" = tag ]; then
+    [ "$ref" = "v$base" ] || { echo "cor_version: the tag $ref is not v$base, the version $TRX64UK_VERSION_FILE names: raise the file first" >&2; return 1; }
+    printf '%s\n' "$base"; return 0
+  fi
+  head="$(git -C "$ROOT" rev-parse HEAD)" || return 1
+  printf '%s-dev+%s\n' "$base" "${head:0:8}"
+}
+
 # K5 (TRX64-Ultimate U31, MultiCore T215; docs/specs/K5-code-hash-keys.md): every content key hashes the NORMALISED content of a file (ci/code_hash.py:
 # tree-sitter cuts the comments out; a comment that carries a tool directive - synthesis, translate_off/on, pragma, lint_off, verilator ... -
 # stays), the same function ci/lane.sh and ci/dispatch.py decide "changed" with. A comment never moves a key, and neither does a documentation
