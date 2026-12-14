@@ -1,13 +1,13 @@
 # K10 — A trx64uk release goes into the core registry (trx64-mc/registry publish-entry.yml, MultiCore T239.4.5)
 
-**Status:** 🔨 rebuilt on `main` 2026-12-14: `registry.yml` on the published release; open: the dispatch for v0.3.1 (re-point).
+**Status:** 🔨 on `main` (0317280): `registry.yml` on the published release; the dispatch for v0.3.1 re-pointed the entry (registry PR #11); open: the first run started by a published release (v0.3.2).
 **Repo:** TRX64-Ultimate-Kawari: `.github/workflows/registry.yml` (new), `.github/workflows/pipeline.yml` (the tag job gone, header),
 `ci/prerelease.sh` (its output gone), `ci/lint.sh` (workflow check: only a local `uses:` must be a file), `tools/release_trx64uk.sh` (comments).
 **Number:** K10 (registry: the TODO table in `TODO.md`).
 **Source (read only):** trx64-mc/registry `.github/workflows/publish-entry.yml` at d7420ea10abfd76618462859371049f34ea980a4 (refuses a
 pre-release or a draft; before it 5663938db2bca7f919bdd478a17dfcc7d7abed52, PR #6); the calls as MultiCore sent them, 2026-12-14.
 
-Open (one line, as in the TODO table): dispatch for v0.3.1 (re-point the entry to the release)
+Open (one line, as in the TODO table): the first run started by a published release (v0.3.2)
 
 ## 1. Origin
 
@@ -36,6 +36,10 @@ repository, not at the CI pre-release in the builds repository.
 
 ## 3. Status and history (newest first)
 
+- 2026-12-14: main run 49401726988 green (pre-release `uk-main-03172802`, version `0.3.2-dev+03172802`). Dispatch of `registry.yml` with tag
+  v0.3.1 (run 49401768580) green: the app opened trx64-mc/registry#11 (`entry-v0.3.1-cores-1`), merged by the registry itself; the entry's url
+  is now `https://github.com/Jondalar/TRX64-Ultimate-Kawari/releases/download/v0.3.1/trx64uk.cor` (same SHA-256 93b9c825...). The trigger by
+  a published release is not proven yet: v0.3.1 was published before the workflow existed.
 - 2026-12-14: rebuilt on `main` with K9's raise to 0.3.2 (one push): `registry.yml` on the published release, pinned to d7420ea1; the tag job
   removed. Lint tree green locally.
 - 2026-12-14: new rule (Alex, via MultiCore): "Only releases go into the registry. No pre-release stuff." The registry will refuse a url
