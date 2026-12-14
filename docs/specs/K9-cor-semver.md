@@ -36,4 +36,6 @@ form of the old Gitea stage `cor`.
 
 ## 3. Status and history (newest first)
 
+- 2026-12-14: branch run 49387682547 red in Lint (tree): `ci/test_version.sh`'s case "the tag from GitHub's variables" gave the dev form, because
+  the lint job sets `CI_BRANCH` and `CI_REF_TYPE`, which win over GitHub's; the test now unsets both before its cases.
 - 2026-12-14: built on `k9-semver`. Local: `ci/test_version.sh` all passed, `ci/test_builds.py` all passed, `ci/lint.sh tree` green.

@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # shellcheck source=lib.sh
 source ci/lib.sh
-unset GITHUB_REF_NAME GITHUB_REF_TYPE
+unset GITHUB_REF_NAME GITHUB_REF_TYPE CI_BRANCH CI_REF_TYPE   # the lint job sets CI_BRANCH and CI_REF_TYPE: each case names its own
 base="$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"\([^"]*\)".*$/\1/p' "$TRX64UK_VERSION_FILE" | head -1)"
 head="$(git rev-parse HEAD)"
 fail=0
