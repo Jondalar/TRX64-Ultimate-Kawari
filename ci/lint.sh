@@ -9,7 +9,7 @@
 # tree:
 #  - shell: bash -n and shellcheck (errors only) over ci/, tools/, vivado/ and the benches
 #  - python: byte-compile and ruff's syntax/undefined-name rules (E9, F63, F7, F82)
-#  - the workflows: parse, every `needs:` names a job, every `uses:` a file (.github); tools/check_workflows.py over .github
+#  - the workflows: parse, every `needs:` names a job, every local `uses:` a file (.github); tools/check_workflows.py over .github
 #    (pinned actions and images, no self-hosted runner, permissions, the pre-release job's guard, the jobs' outputs)
 #  - ci/select.sh: its answers for the cases the workflows rely on
 #  - ci/keys.sh against gateware_key of ci/lib.sh
@@ -90,7 +90,7 @@ for p in glob.glob(".github/workflows/*.yml"):
         for n in [needs] if isinstance(needs, str) else needs:
             if n not in jobs:
                 print(f"{p}: job {name} needs {n}, which does not exist"); ok = False
-        if "uses" in j and not os.path.exists(j["uses"]):
+        if str(j.get("uses", "")).startswith("./") and not os.path.exists(j["uses"]):     # a workflow of another repository: pinned (check_workflows.py rule 4)
             print(f"{p}: job {name} uses {j['uses']}, which does not exist"); ok = False
 sys.exit(0 if ok else 1)
 PY
