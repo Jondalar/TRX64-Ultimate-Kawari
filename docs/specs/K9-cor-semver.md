@@ -1,12 +1,12 @@
 # K9 — SemVer in every trx64uk.cor: x.y.z on its tag, x.y.z-dev+<sha8> on every other build (MultiCore T221's form)
 
-**Status:** 🔨 built on branch `k9-semver`, lint green locally; the branch's CI run and the merge are open.
+**Status:** 🔨 on branch `k9-semver`, its run 49388749801 green; the merge is open.
 **Repo:** TRX64-Ultimate-Kawari: `software/trx64uk/version.toml` (new), `ci/lib.sh` (`cor_version`, moved from `ci/lane.sh`), `ci/lane.sh`
 (steps `package`, `deliver`), `ci/test_version.sh` (new), `ci/lint.sh` (tree), `ci/test_builds.py` (fixtures), `software/trx64uk/README.md`.
 **Number:** K9 (registry: the TODO table in `TODO.md`).
 **Source (read only):** TRX64U-MultiCore `ci/version.sh` (T221: `X.Y.Z` on a tag, `X.Y.Z-dev+<sha8>` on any other build).
 
-Open (one line, as in the TODO table): CI run of the branch, merge
+Open (one line, as in the TODO table): merge
 
 ## 1. Origin
 
@@ -36,6 +36,8 @@ form of the old Gitea stage `cor`.
 
 ## 3. Status and history (newest first)
 
+- 2026-12-14: branch run 49388749801 (dacf308) green: the core lane packed `trx64uk.cor` with version `0.3.1-dev+dacf3083`, the emulator test
+  passed with it, Lint (tree) ran `ci/test_version.sh` green.
 - 2026-12-14: branch run 49387682547 red in Lint (tree): `ci/test_version.sh`'s case "the tag from GitHub's variables" gave the dev form, because
   the lint job sets `CI_BRANCH` and `CI_REF_TYPE`, which win over GitHub's; the test now unsets both before its cases.
 - 2026-12-14: built on `k9-semver`. Local: `ci/test_version.sh` all passed, `ci/test_builds.py` all passed, `ci/lint.sh tree` green.
