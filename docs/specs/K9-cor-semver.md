@@ -1,12 +1,12 @@
 # K9 — SemVer in every trx64uk.cor: x.y.z on its tag, x.y.z-dev+<sha8> on every other build (MultiCore T221's form)
 
-**Status:** 🔨 on branch `k9-semver`, its run 49388749801 green; the merge is open.
+**Status:** 🔨 on `main` (fast-forward with K10, 2026-12-14, Alex: "sonst machen bitte"); open: main's run and its pre-release.
 **Repo:** TRX64-Ultimate-Kawari: `software/trx64uk/version.toml` (new), `ci/lib.sh` (`cor_version`, moved from `ci/lane.sh`), `ci/lane.sh`
 (steps `package`, `deliver`), `ci/test_version.sh` (new), `ci/lint.sh` (tree), `ci/test_builds.py` (fixtures), `software/trx64uk/README.md`.
 **Number:** K9 (registry: the TODO table in `TODO.md`).
 **Source (read only):** TRX64U-MultiCore `ci/version.sh` (T221: `X.Y.Z` on a tag, `X.Y.Z-dev+<sha8>` on any other build).
 
-Open (one line, as in the TODO table): merge
+Open (one line, as in the TODO table): main's run (pre-release with the SemVer .cor)
 
 ## 1. Origin
 

@@ -1,13 +1,13 @@
 # K10 — A v* tag hands trx64uk's pre-release to the core registry (trx64-mc/registry, MultiCore T239.4.5 D13)
 
-**Status:** 🔨 on branch `k10-registry` (on top of K9's `k9-semver`); open: its branch run, the merge, the first v* tag.
+**Status:** 🔨 on `main` (fast-forward with K9, 2026-12-14); branch run 49390629489 green (the job skipped: no tag); open: the first v* tag.
 **Repo:** TRX64-Ultimate-Kawari: `.github/workflows/pipeline.yml` (job `registry`, output `tag` of job `prerelease`), `ci/prerelease.sh` (the
 output), `ci/lint.sh` (workflow check: only a local `uses:` must be a file).
 **Number:** K10 (registry: the TODO table in `TODO.md`).
 **Source (read only):** trx64-mc/registry `.github/workflows/publish-entry.yml` at 5663938db2bca7f919bdd478a17dfcc7d7abed52 (its PR #6); the job as
 MultiCore sent it, 2026-12-14.
 
-Open (one line, as in the TODO table): merge, first v* tag
+Open (one line, as in the TODO table): first v* tag
 
 ## 1. Origin
 
@@ -33,6 +33,8 @@ one reusable publish workflow for every repository, and each repository only cal
 
 ## 3. Status and history (newest first)
 
+- 2026-12-14: branch run 49390629489 green (the pipeline starts with the job; `registry` skipped, no tag). On `main` by fast-forward (Alex:
+  "sonst machen bitte").
 - 2026-12-14: branch run 49388642538 ended in `startup_failure`: the selected-actions list did not hold the workflow. MultiCore added it
   (2026-12-14; the other 7 patterns unchanged). The branch moved onto `k9-semver` (both TODO rows), a new run started.
 - 2026-12-14: built on `k10-registry`. Local: `tools/check_workflows.py` ok (and its selftest), `ci/lint.sh tree` green. Unproven until the
