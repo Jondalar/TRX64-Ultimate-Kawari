@@ -642,6 +642,9 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
 - 2026-12-09: K8 (`docs/specs/K8-kawari-upstream-sync.md`): Kawari on upstream's `main` b1ee5d7 (after v1.20), the 29 patches rebased
   one by one; patch 23 declares `lumacode_p1/p2` before their use, so the bench `kw_eeprom` elaborates again: PASS in CI (run
   48405069964) and out of `ci/sims.red`. Red and listed: `pixlayer`, `hdmi_timing`.
+- 2026-12-15: SDK pinned to MultiCore's release `sdk-0.6.3` (their T303, one release per SDK version; commit 4bcf94c0), after the dev build
+  `sdk-0.6.3-c76404e7`: the same version, new API headers (`tour.h`, `coretour.h`, T299) and base (`board.power_cycle`, `board.power_off`
+  of every core, T305), base API 4.1 and ABI major 4 as before (Alex: "das SDK ist erneuert ... aktualisieren und einmal bauen").
 - 2026-12-15: the install documents say MultiCore only (TRX64-Ultimate issue 40; Alex via MultiCore; wording from TRX64U-FW's PR #41
   there, core name `trx64uk`, MultiCore manual 11.3): `INSTALL.md` rewritten (MultiCore's installer for the first installation, copy
   `trx64uk.cor` to `/SD/cores/`, `.txu` + U for MultiCore, R for the way back; no `.cfw` of this repository), `CONTRIBUTING.md`
