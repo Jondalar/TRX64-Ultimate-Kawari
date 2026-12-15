@@ -644,7 +644,10 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   48405069964) and out of `ci/sims.red`. Red and listed: `pixlayer`, `hdmi_timing`.
 - 2026-12-15: SDK pinned to MultiCore's release `sdk-0.6.3` (their T303, one release per SDK version; commit 4bcf94c0), after the dev build
   `sdk-0.6.3-c76404e7`: the same version, new API headers (`tour.h`, `coretour.h`, T299) and base (`board.power_cycle`, `board.power_off`
-  of every core, T305), base API 4.1 and ABI major 4 as before (Alex: "das SDK ist erneuert ... aktualisieren und einmal bauen").
+  of every core, T305), base API 4.1 and ABI major 4 as before (Alex: "das SDK ist erneuert ... aktualisieren und einmal bauen"). Run
+  49540968586: everything green but the emulator's ops check: the new base exports 15 lines the golden lacked and 5 changed (`board.power_cycle`,
+  `board.power_off`, `mouse.mode`, `avcolour.apply`, `drive.put_rom1571`, `drive.create`/`drive.save` with d71/g71, `sectors.*` unit 0-2,
+  states `drive.suggest.*71`, `hw.drive_a`). `base/ops_trx64u.txt` is that run's list (artifact `emu-trx64uk`).
 - 2026-12-15: the install documents say MultiCore only (TRX64-Ultimate issue 40; Alex via MultiCore; wording from TRX64U-FW's PR #41
   there, core name `trx64uk`, MultiCore manual 11.3): `INSTALL.md` rewritten (MultiCore's installer for the first installation, copy
   `trx64uk.cor` to `/SD/cores/`, `.txu` + U for MultiCore, R for the way back; no `.cfw` of this repository), `CONTRIBUTING.md`

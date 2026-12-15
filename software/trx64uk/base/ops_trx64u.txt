@@ -8,13 +8,14 @@ op	machine.restart
 op	machine.put_builtin_rom	put_op:string:0:0:63:
 op	window.mount	path:path:0:0:519:	slot:int:0:3:0:
 op	window.eject	slot:int:0:3:0:
-op	sectors.mount	path:path:0:0:519:	unit:int:0:1:0:
-op	sectors.eject	unit:int:0:1:0:
-op	sectors.mount_folder	path:string:0:0:255:	unit:int:0:1:0:
+op	sectors.mount	path:path:0:0:519:	unit:int:0:2:0:
+op	sectors.eject	unit:int:0:2:0:
+op	sectors.mount_folder	path:string:0:0:255:	unit:int:0:2:0:
 op	romset.put	data:blob:0:0:0:
 op	led.load	value:enum:0:1:0:On|Off
 op	mouse.sens	value:int:1:16:0:
 op	mouse.accel	value:enum:0:1:0:Off|Adaptive
+op	mouse.mode	value:enum:0:2:0:Port 1|Port 2|Off
 op	media.poll
 op	media.flush_for_core
 op	media.persist_apply	value:int:0:1:0:
@@ -25,17 +26,20 @@ op	scale.apply	value:int:0:2:0:
 op	smooth.apply	value:int:0:1:0:
 op	follow.apply	value:int:0:1:0:
 op	analog.apply	value:int:0:3:0:
+op	avcolour.apply	value:int:0:2:0:
 op	volume.apply	value:int:0:40:0:
 op	volume.change	value:int:-2:2:0:
 op	tone.apply	value:int:0:2:0:
-op	hotkeys.apply	value:int:0:65:0:
-op	home.apply	value:int:-2000:2000:0:
 op	base.joystick	value:int:0:16:0:
 op	base.mouse_mode	value:int:0:16:0:
 op	base.mouse_sens	value:int:0:16:0:
 op	base.mouse_accel	value:int:0:16:0:
 op	base.wheel_sens	value:int:0:16:0:
 op	base.wheel_dir	value:int:0:16:0:
+op	hotkeys.apply	value:int:0:65:0:
+op	board.power_cycle
+op	board.power_off
+op	home.apply	value:int:-2000:2000:0:
 op	settings.set	key:string:0:0:63:	value:string:0:0:63:
 op	settings.get	key:string:0:0:63:
 op	settings.reset_to_host
@@ -82,81 +86,28 @@ op	files.rename	path:path:0:0:519:	name:string:0:0:255:
 op	files.mkdir	name:string:0:0:255:
 op	files.set_home
 op	lib.show	state:string:0:0:60:
-op	machine.read_mem	address:int:0:65535:0:	length:int:1:256:0:
-op	machine.write_mem	address:int:0:65535:0:	data:string:0:0:254:
-op	c64.put_basic	data:blob:0:0:0:
-op	c64.put_kernal	data:blob:0:0:0:
-op	c64.put_char	data:blob:0:0:0:
-op	c64.set_freeze_mode	value:int:0:1:0:
-op	prg.run	path:path:0:0:519:
-op	files.run_with_app	path:path:0:0:519:
-op	prg.load	path:path:0:0:519:	start:int:0:65535:0:
-op	c64.run_crt	path:path:0:0:519:
-op	crt.run	path:path:0:0:519:
-op	prg.load_reset	path:path:0:0:519:
-op	c64.dma_prg	path:path:0:0:519:
-op	dma.write	address:int:0:65535:0:	data:blob:0:0:0:
-op	dma.kernal	data:blob:0:0:0:
-op	c64.run_t64	path:path:0:0:519:	index:int:0:255:0:
-op	c64.dma_t64	path:path:0:0:519:	index:int:0:255:0:
-op	c64.set_rom	path:path:0:0:519:	which:int:0:2:0:
-op	c64.remove_cart
-op	c64.service
-op	c64.type_script	text:string:0:0:63:
+op	diag.save_log	name:string:0:0:55:
+op	diag.save_edid	name:string:0:0:55:
+op	diag.clear_log
+op	diag.bug_report
+op	diag.nop
 op	drive.mount	slot:slot:0:0:31:	path:path:0:0:519:	mode:enum:0:2:0:rw|ro|unlinked
 op	drive.eject	slot:slot:0:0:31:
-op	drive.save	slot:slot:0:0:31:	path:string:0:0:255:	format:enum:0:1:0:d64|g64
-op	drive.create	path:string:0:0:255:	format:enum:0:2:0:d64|g64|d81	name:string:0:0:24:
+op	drive.save	slot:slot:0:0:31:	path:string:0:0:255:	format:enum:0:4:0:d64|g64|d81|d71|g71
+op	drive.create	path:string:0:0:255:	format:enum:0:4:0:d64|g64|d81|d71|g71	name:string:0:0:24:
 op	drive.reset	slot:slot:0:0:31:
 op	drive.set_rom	slot:slot:0:0:31:	path:path:0:0:519:
 op	drive.mount_run	slot:slot:0:0:31:	path:path:0:0:519:
 op	drive.mount_run_file	slot:slot:0:0:31:	path:path:0:0:519:	how:enum:0:1:0:dma|load
 op	drive.put_rom	data:blob:0:0:0:
 op	drive.put_rom1581	data:blob:0:0:0:
+op	drive.put_rom1571	data:blob:0:0:0:
 op	drive.set_power	value:int:0:1:0:
 op	drive.set_bus_id	value:int:0:3:0:
 op	drive.set_ram	value:int:0:1:0:
 op	drive.set_swap_delay	value:int:0:9:0:
 op	drive.poll
 op	drive.resync
-op	u64.fx_video	value:int:-2000:2000:0:
-op	u64.fx_audio	value:int:-2000:2000:0:
-op	u64.fx_sid	value:int:-2000:2000:0:
-op	u64.fx_fsid	value:int:-2000:2000:0:
-op	u64.fx_chip	value:int:-2000:2000:0:
-op	u64.arm_read1
-op	u64.arm_read2
-op	u64.fx_fsid_q10	value:int:-2000:2000:0:
-op	u64.fx_fsid_q11	value:int:-2000:2000:0:
-op	u64.fx_fsid_q20	value:int:-2000:2000:0:
-op	u64.fx_fsid_q21	value:int:-2000:2000:0:
-op	u64.fx_misc	value:int:-2000:2000:0:
-op	u64.apply_palette	name:path:0:0:519:
-op	u64.set_palette	name:path:0:0:519:
-op	u64.power_off
-op	u64.power_cycle
-op	machine.power_off
-op	kawari.fx_chip	value:int:-2000:2000:0:
-op	kawari.fx_flags	value:int:-2000:2000:0:
-op	kawari.fx_bank	value:int:-2000:2000:0:
-op	kawari.fx_select	value:int:-2000:2000:0:
-op	kawari.fx_edit	value:int:-2000:2000:0:
-op	kawari.reload
-op	kawari.factory	chip:enum:0:4:0:running|6567R8|6569R3|6567R56A|6569R1
-op	online.set	field:string:0:0:16:	text:string:0:0:120:
-op	online.next_source
-op	online.clear
-op	online.search
-op	online.open	index:int:0:9999:0:	answer:string:0:0:65:
-op	online.file	phase:int:0:9999:0:	answer:string:0:0:64:
-op	online.more	index:int:0:9999:0:	answer:string:0:0:65:
-op	online.new
-op	online.forget
-op	diag.save_log	name:string:0:0:55:
-op	diag.save_edid	name:string:0:0:55:
-op	diag.clear_log
-op	diag.bug_report
-op	diag.nop
 op	dma.prg	path:path:0:0:519:	mode:int:0:2:0:
 op	dma.mount	path:path:0:0:519:	run:int:0:1:0:
 op	dma.crt	path:path:0:0:519:
@@ -184,6 +135,60 @@ op	machine.clear_reboot
 op	machine.save_ram	name:string:0:0:63:
 op	machine.save_reu	name:string:0:0:63:
 op	machine.save_cart	name:string:0:0:63:
+op	u64.fx_video	value:int:-2000:2000:0:
+op	u64.fx_audio	value:int:-2000:2000:0:
+op	u64.fx_sid	value:int:-2000:2000:0:
+op	u64.fx_fsid	value:int:-2000:2000:0:
+op	u64.fx_chip	value:int:-2000:2000:0:
+op	u64.arm_read1
+op	u64.arm_read2
+op	u64.fx_fsid_q10	value:int:-2000:2000:0:
+op	u64.fx_fsid_q11	value:int:-2000:2000:0:
+op	u64.fx_fsid_q20	value:int:-2000:2000:0:
+op	u64.fx_fsid_q21	value:int:-2000:2000:0:
+op	u64.fx_misc	value:int:-2000:2000:0:
+op	u64.apply_palette	name:path:0:0:519:
+op	u64.set_palette	name:path:0:0:519:
+op	u64.power_off
+op	u64.power_cycle
+op	machine.power_off
+op	kawari.fx_chip	value:int:-2000:2000:0:
+op	kawari.fx_flags	value:int:-2000:2000:0:
+op	kawari.fx_bank	value:int:-2000:2000:0:
+op	kawari.fx_select	value:int:-2000:2000:0:
+op	kawari.fx_edit	value:int:-2000:2000:0:
+op	kawari.reload
+op	kawari.factory	chip:enum:0:4:0:running|6567R8|6569R3|6567R56A|6569R1
+op	machine.read_mem	address:int:0:65535:0:	length:int:1:256:0:
+op	machine.write_mem	address:int:0:65535:0:	data:string:0:0:254:
+op	c64.put_basic	data:blob:0:0:0:
+op	c64.put_kernal	data:blob:0:0:0:
+op	c64.put_char	data:blob:0:0:0:
+op	c64.set_freeze_mode	value:int:0:1:0:
+op	prg.run	path:path:0:0:519:
+op	files.run_with_app	path:path:0:0:519:
+op	prg.load	path:path:0:0:519:	start:int:0:65535:0:
+op	c64.run_crt	path:path:0:0:519:
+op	crt.run	path:path:0:0:519:
+op	prg.load_reset	path:path:0:0:519:
+op	c64.dma_prg	path:path:0:0:519:
+op	dma.write	address:int:0:65535:0:	data:blob:0:0:0:
+op	dma.kernal	data:blob:0:0:0:
+op	c64.run_t64	path:path:0:0:519:	index:int:0:255:0:
+op	c64.dma_t64	path:path:0:0:519:	index:int:0:255:0:
+op	c64.set_rom	path:path:0:0:519:	which:int:0:2:0:
+op	c64.remove_cart
+op	c64.service
+op	c64.type_script	text:string:0:0:63:
+op	online.set	field:string:0:0:16:	text:string:0:0:120:
+op	online.next_source
+op	online.clear
+op	online.search
+op	online.open	index:int:0:9999:0:	answer:string:0:0:65:
+op	online.file	phase:int:0:9999:0:	answer:string:0:0:64:
+op	online.more	index:int:0:9999:0:	answer:string:0:0:65:
+op	online.new
+op	online.forget
 state	sectors.folder.offer
 state	config.count
 state	config.active
@@ -228,17 +233,57 @@ state	files.home
 state	files.has_clip
 state	files.has_selection
 state	files.in_media
-state	c64.program
-state	c64.pending
-state	c64.program_path
+state	usb.mouse
+state	usb.mouse_mode
+state	usb.keyboard
+state	usb.keyboard_mode
+state	media.sd
+state	media.usb0
+state	media.usb1
+state	media.flash
+state	diag.heap
+state	diag.debugreg
+state	diag.board
+state	diag.uptime
+state	host.multicore
+state	diag.log
+state	diag.suggest.log
+state	diag.suggest.edid
 state	drive.drive_a.path
 state	drive.drive_a.image
 state	drive.drive_a.mode
+state	hw.drive_a
 state	drive.suggest.d64
 state	drive.suggest.g64
 state	drive.suggest.d81
 state	drive.suggest.save_d64
 state	drive.suggest.save_g64
+state	drive.suggest.d71
+state	drive.suggest.g71
+state	drive.suggest.save_d71
+state	drive.suggest.save_g71
+state	reu.mp3.a
+state	reu.mp3.b
+state	reu.mp3.c
+state	reu.mp3.d
+state	reu.nomp3.a
+state	reu.nomp3.b
+state	reu.nomp3.c
+state	reu.nomp3.d
+state	reu.on
+state	c64.port_taken
+state	c64.cartridge
+state	c64.cartridge_path
+state	c64.roms_kernal
+state	c64.roms_basic
+state	c64.roms_char
+state	drive.roms_1541
+state	drive.roms_1581
+state	machine.pause_label
+state	machine.state
+state	machine.suggest.ram
+state	machine.suggest.reu
+state	machine.suggest.cart
 state	u64.sid1_type
 state	u64.sid2_type
 state	u64.s1_swin
@@ -267,6 +312,9 @@ state	u64.sid_map2
 state	u64.sid_map3
 state	kawari.chip
 state	kawari.dirty
+state	c64.program
+state	c64.pending
+state	c64.program_path
 state	online.src
 state	online.ftitle
 state	online.l.source
@@ -343,41 +391,3 @@ state	online.r.hidden
 state	online.r.nohidden
 state	online.at
 state	online.files
-state	usb.mouse
-state	usb.mouse_mode
-state	usb.keyboard
-state	usb.keyboard_mode
-state	media.sd
-state	media.usb0
-state	media.usb1
-state	media.flash
-state	diag.heap
-state	diag.debugreg
-state	diag.board
-state	diag.uptime
-state	host.multicore
-state	diag.log
-state	diag.suggest.log
-state	diag.suggest.edid
-state	reu.mp3.a
-state	reu.mp3.b
-state	reu.mp3.c
-state	reu.mp3.d
-state	reu.nomp3.a
-state	reu.nomp3.b
-state	reu.nomp3.c
-state	reu.nomp3.d
-state	reu.on
-state	c64.port_taken
-state	c64.cartridge
-state	c64.cartridge_path
-state	c64.roms_kernal
-state	c64.roms_basic
-state	c64.roms_char
-state	drive.roms_1541
-state	drive.roms_1581
-state	machine.pause_label
-state	machine.state
-state	machine.suggest.ram
-state	machine.suggest.reu
-state	machine.suggest.cart
