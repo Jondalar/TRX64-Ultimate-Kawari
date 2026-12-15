@@ -21,3 +21,4 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 | K8 | 🔨 | Kawari on upstream's main after v1.20 (b1ee5d7): our patches rebased one by one, enhanced sprites | board: enhanced sprites, port auto-increment (#45), unlock | [K8](docs/specs/K8-kawari-upstream-sync.md) |
 | K9 | ✅ | SemVer in every trx64uk.cor: x.y.z on its tag, x.y.z-dev+<sha8> else (MultiCore T221's form) | none | [K9](docs/specs/K9-cor-semver.md) |
 | K10 | 🔨 | A trx64uk release goes into the core registry (trx64-mc/registry publish-entry.yml, MultiCore T239.4.5) | the first run started by a published release (v0.3.2) | [K10](docs/specs/K10-registry-entry.md) |
+| K11 | 🔨 | JiffyDOS: the switch "ROM set" (Standard / JiffyDOS) with the person's own KERNAL and drive ROMs (MultiCore T185's form) | questions Q1-Q2, the build, board test with Alex's kit | [K11](docs/specs/K11-jiffydos.md) |
