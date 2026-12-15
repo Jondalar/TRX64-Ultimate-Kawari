@@ -1,5 +1,11 @@
 # 10. Differences to the stock firmware
 
+> **Inherited, old state.** This manual is TRX64 Ultimate's for its release 0.3.1, the stand-alone firmware with
+> Gideon's application, installed with its own updater; this repository inherited it (K1 Q7). TRX64 Ultimate Kawari
+> runs only as the core `trx64uk` of [TRX64U-MultiCore](https://github.com/Jondalar/TRX64U-MultiCore): the core under MultiCore
+> ([manual, 11.3](https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/11-cores.md#113-trx64-with-the-vic-ii-kawari-trx64ukcor); the menu of the same design: [11.2](https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/11-cores.md#112-trx64-c64)),
+> installing and updating are MultiCore's ([INSTALL.md](../../INSTALL.md)).
+
 The application is Gideon Zweijtzer's Ultimate application 3.15, modified, on our own bitstream.
 It reports itself as version 0.3.1, ours and not his ([ADR-0059](../adr/0059-t135-installer-and-our-own-application-version.md)).
 These parts of the stock firmware are not here.

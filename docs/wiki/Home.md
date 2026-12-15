@@ -1,5 +1,11 @@
 # TRX64 Ultimate
 
+> **Inherited, old state.** This page is TRX64 Ultimate's wiki for its release 0.3.1, the stand-alone firmware with
+> Gideon's application, installed with its own updater; this repository inherited it (K1 Q7). TRX64 Ultimate Kawari
+> runs only as the core `trx64uk` of [TRX64U-MultiCore](https://github.com/Jondalar/TRX64U-MultiCore): the core under MultiCore
+> ([manual, 11.3](https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/11-cores.md#113-trx64-with-the-vic-ii-kawari-trx64ukcor); the menu of the same design: [11.2](https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/11-cores.md#112-trx64-c64)),
+> installing and updating are MultiCore's ([INSTALL.md](../../INSTALL.md)).
+
 TRX64 Ultimate is an alternative firmware for the **Commodore 64 Ultimate** and the
 **Ultimate 64 Elite II**: its own FPGA bitstream for the Artix-7 XC7A50T plus a modified
 Ultimate application (3.15) on top of it. Both machines use the same mainboard; one build

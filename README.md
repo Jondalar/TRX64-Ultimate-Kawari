@@ -6,7 +6,8 @@ A second C64 core for the Commodore 64 Ultimate (Artix-7 XC7A50T): the C64 of [T
 with Kawari in place of the plain VIC-II.
 
 It comes as `trx64uk.cor`, a core for my [MultiCore project](https://github.com/Jondalar/TRX64U-MultiCore), and sits beside
-`trx64u.cor` (TRX64 Ultimate) on the same machine: you pick the C64 you want when you start it.
+`trx64u.cor` (TRX64 Ultimate) on the same machine: you pick the C64 you want when you start it. It runs only as a core of MultiCore,
+not on its own: there is no stand-alone firmware, no `.cfw` and no `.ue2` of this repository. Installing: [INSTALL.md](INSTALL.md).
 
 Please be aware: *BY RUNNING MultiCore ON YOUR C64U YOU ARE LEAVING THE WARRANTY SPACE OF COMMODORE & Gideon* !!! This is a choice you make.
 I will by no means be responsible for a bricked board! If you want to be safe, get a USB Blaster or FT232H device.
@@ -44,11 +45,13 @@ plays with v0.2.1's fix. New in v0.2.0 and not yet tried on the board: the 6567R
 a cold boot), and the POT lines. Three benches are known red (`pixlayer`, `kw_eeprom`, `hdmi_timing`).
 Plan, decisions and open questions: [docs/specs/K1-kawari-core.md](docs/specs/K1-kawari-core.md); the list: [TODO.md](TODO.md).
 
-`BUILD.md`, `INSTALL.md`, `docs/manual/` and the other inherited documents still describe TRX64 Ultimate; they get rewritten as this core
+`BUILD.md`, `docs/manual/`, `docs/wiki/` and the other inherited documents still describe TRX64 Ultimate; they get rewritten as this core
 takes shape.
 
 ## More
 
+- Installing, updating and going back (all through MultiCore): [INSTALL.md](INSTALL.md)
+- Reporting a fault: [CONTRIBUTING.md](CONTRIBUTING.md)
 - Where it comes from: [docs/handover/](docs/handover/HANDOVER.md); origin of every gateware block: [PROVENANCE.md](PROVENANCE.md)
 - Licences: [LICENSING.md](LICENSING.md) (Kawari is GPL-3.0)
 - C64 Reverse Engineering (C64RE), which TRX64 Ultimate serves: https://github.com/Jondalar/C64ReverseEngineeringMCP

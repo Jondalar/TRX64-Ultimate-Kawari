@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Installing, backup and the way back
-    url: https://github.com/Jondalar/TRX64-Ultimate/blob/main/INSTALL.md
-    about: Read this before you report an installation problem.
-  - name: User manual
-    url: https://github.com/Jondalar/TRX64-Ultimate/wiki
-    about: Every menu, function and app, chapter by chapter.
+  - name: Installing, updating and the way back (MultiCore)
+    url: https://github.com/Jondalar/TRX64-Ultimate-Kawari/blob/main/INSTALL.md
+    about: TRX64 Ultimate Kawari is a core of TRX64U-MultiCore; installing and updating are MultiCore's.
+  - name: The core under MultiCore (MultiCore manual, 11.3)
+    url: https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/11-cores.md#113-trx64-with-the-vic-ii-kawari-trx64ukcor
+    about: The core trx64uk under MultiCore; its menu is that of the same design, trx64u (11.2).

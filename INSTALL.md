@@ -1,45 +1,47 @@
-# Installing TRX64 Ultimate
+# Installing TRX64 Ultimate Kawari
 
-> Inherited from TRX64 Ultimate (7ccd48d) and not yet rewritten for trx64uk: it describes the base, not this core (K1 Q7).
+TRX64 Ultimate Kawari does not install on its own. It is the core `trx64uk` of
+[TRX64U-MultiCore](https://github.com/Jondalar/TRX64U-MultiCore): one file, `trx64uk.cor`, which MultiCore's host
+starts on the C64 Ultimate (Artix-7 XC7A50T). This repository builds no installer and no update file: no `.cfw`, no
+`.ue2`, no updater.
 
-For the C64 Ultimate and the Ultimate 64 Elite II (Artix-7 XC7A50T). An update package is one file,
-`trx64_update_<commit>_<YYYYMMDD>.cfw` (or the same as `.ue2`): the TRX64 Ultimate Updater with the bitstream and the app.
-It contains no ROMs; the ROMs already in the machine's flash (from 0x400000) are not touched.
+Installing, updating and going back are MultiCore's, and its manual is the guide:
+[TRX64U-MultiCore manual](https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/00-index.md).
 
-Update on mains power. Before you start, unplug a JTAG cable (USB Blaster) and switch the machine off and on once.
+## First installation (a board on the original firmware)
 
-## From the stock firmware (Gideon's or Commodore's)
+MultiCore's installer, `trx64host_update_<version>.ue2` or `.cfw`, is started from the file browser of the original
+firmware (Commodore's or Gideon's). It writes MultiCore's host to the flash and copies the cores of its release to the
+stick or the card:
+[chapter 2, Installation](https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/02-installation.md).
 
-1. Copy the `.cfw` to a USB stick. Leave about 8 MB free on the stick or an SD card for the backup.
-2. Power on, open the menu, insert the stick.
-3. File browser → the `.cfw` → **Run Update**. The TRX64 Ultimate Updater appears.
-4. Check installed vs. package and answer **YES**. Do not switch off or pull the stick (about a minute).
-   After "Update OK" the machine switches itself off after 5 s.
-5. Switch on. TRX64 Ultimate boots.
+## Starting TRX64 Ultimate Kawari
 
-## Update from TRX64 Ultimate
+Copy `trx64uk.cor` from a [release of this repository](https://github.com/Jondalar/TRX64-Ultimate-Kawari/releases)
+to `/SD/cores/`. The boot menu of MultiCore's host lists the cores; this is the C64 core `trx64uk`:
+[chapter 4, Boot menu](https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/04-boot-menu.md),
+[11.3, TRX64 with the VIC-II Kawari](https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/11-cores.md#113-trx64-with-the-vic-ii-kawari-trx64ukcor).
 
-The same steps with the `.cfw` (or the `.ue2`).
+The core keeps its own folder `/SD/cores/trx64uk/` (ROMs, settings, saves). The C64 and 1541 ROMs go to
+`/SD/cores/trx64uk/roms/`; the ROM dialog asks for them at the first start:
+[chapter 12, ROMs](https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/12-roms.md).
 
-## Backup
+## Updating
 
-Before it writes anything, the updater saves the current firmware on the USB stick or SD card. Without a medium with
-enough free space it asks for one and does not update. It writes two files with the same number `nnn`
-(`TRXBK_YYYYMMDD_nnn` when the date is known, otherwise `TRXBKnnn`):
-
-- **`TRXBK…nnn.CFW`**: an installable restore package with the previous bitstream and app (flash 0x000000-0x3FFFFF)
-  and the settings (0xFE8000-0xFFFFFF).
-- **`TRXBK…nnn.BIN`**: the raw copy, with a checksum, read back after writing. It can only be put back over JTAG; it is
-  the last way back when the bitstream no longer starts.
-
-The ROMs (flash from 0x400000) are not in the backup; the update does not change them.
-
-Keep both files and do not pass them on: they hold your network password in clear text.
+- **The core:** copy the `trx64uk.cor` of the new release over the one in `/SD/cores/`. Its folder stays.
+- **MultiCore:** a board that runs MultiCore is updated with the `.txu` of a MultiCore release: F3 (File Browser),
+  select the `.txu`, press **U** and follow the screen:
+  [9.3, Update](https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/09-update-restore-package.md#93-update-u).
 
 ## Going back
 
-- **Restore the backup:** File browser → `TRXBK…nnn.CFW` → **Run Update**. The title shows "Restore backup …", then
-  **YES**/**NO**, then "Restore your settings from the backup?" (default **NO**: your current settings stay). This works
-  as long as the machine still boots to the file browser, and it also brings back Gideon's or Commodore's firmware.
-- **Stock firmware:** run Gideon's or Commodore's own `.cfw`/`.ue2` from the TRX64 Ultimate menu the same way.
-- **Bitstream dead:** write the `.BIN` back over JTAG.
+Another core, `trx64u` (TRX64 Ultimate) among them, is a choice in the boot menu. Back to the original firmware with
+**R** on Commodore's or Gideon's `.cfw`/`.ue2`, and the other ways back:
+[chapter 14, Recovery and the way back](https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/14-recovery-and-way-back.md).
+
+## Before MultiCore
+
+This repository started from TRX64 Ultimate (7ccd48d), which up to its release 0.3.1 was a firmware of its own with its
+own updater (`trx64_update_<commit>_<date>.cfw` / `.ue2`, **Run Update** in Gideon's file browser). That line is no
+longer built, and its update files are not supported. TRX64 Ultimate Kawari never had it: every release of it is a
+`.cor`. A board still on that firmware goes back to the original firmware first and then installs MultiCore as above.

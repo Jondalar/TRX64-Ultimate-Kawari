@@ -642,6 +642,13 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
 - 2026-12-09: K8 (`docs/specs/K8-kawari-upstream-sync.md`): Kawari on upstream's `main` b1ee5d7 (after v1.20), the 29 patches rebased
   one by one; patch 23 declares `lumacode_p1/p2` before their use, so the bench `kw_eeprom` elaborates again: PASS in CI (run
   48405069964) and out of `ci/sims.red`. Red and listed: `pixlayer`, `hdmi_timing`.
+- 2026-12-15: the install documents say MultiCore only (TRX64-Ultimate issue 40; Alex via MultiCore; wording from TRX64U-FW's PR #41
+  there, core name `trx64uk`, MultiCore manual 11.3): `INSTALL.md` rewritten (MultiCore's installer for the first installation, copy
+  `trx64uk.cor` to `/SD/cores/`, `.txu` + U for MultiCore, R for the way back; no `.cfw` of this repository), `CONTRIBUTING.md`
+  (release = trx64uk and MultiCore version, no backup files), `README.md`, the issue templates, a banner on every page of the inherited
+  manual and wiki copy (`docs/manual/`, `docs/wiki/`), the manual's "Run Update" row removed. Q7 stays open. Not changed: the core's
+  own file browser still offers "Run update" on a `.cfw` (`software/trx64uk/base/menu.toml`, `cfwrun.cc`, MultiCore T239.3); open with
+  Alex (TRX64U-FW asked too).
 - 2026-12-14: release v0.3.1 (Claude tags and releases, Alex: "DU bist der git operator"): tag on `dd512bd`, tag run 49393936865 green
   (benches tier 2: `slot` 1817 s, `pixlayer` known red but listed), pre-release `uk-v0.3.1-dd512bdd`, the GitHub release `v0.3.1` by
   `tools/release_trx64uk.sh` (four files). SHA-256 of `trx64uk.cor` 93b9c82552ff5b527f7e83a62c654f2049e6cd52b6b2b554f61d3e5350449b89,
