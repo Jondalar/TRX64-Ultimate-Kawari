@@ -7,7 +7,7 @@
 **Source (read only):** TRX64U-MultiCore T185 (`docs/specs/done/T185-c128-jiffydos.md`: the C128 core's "ROM set", D1-D5) and T182 D5 (the
 C64-with-SuperCPU core's JiffyDOS setting, `cores/c64scpu/app/lib/drive_rom_pick.h`).
 
-Open (one line, as in the TODO table): questions Q1-Q2, the build, board test with Alex's kit
+Open (one line, as in the TODO table): question Q2, the build, board test with Alex's kit
 
 ## 1. Origin and problem
 
@@ -40,12 +40,14 @@ gateware (its own 6502 and VIAs on the IEC bus), JiffyDOS needs ATN, CLOCK and D
   "ROM for <type> mode". "Reload ROMs, reset" (`op_after_roms`) follows the same choice.
 - The check of a file (T185's checks for a C64 part): the size; a KERNAL's reset vector (`$FFFC`) points into `$E000-$FFFF`; a drive ROM's
   reset vector points into its ROM. A refused file: the normal ROM of that role, and the line names file and reason.
-- When the change takes effect: Q2. With the turbo: Q1.
+- When the change takes effect: Q2.
+- The turbo: no change. `cores/icepi/c64_turbo.v:313-327` already gives the CPU the 1 MHz cadence for 100 PHI2 cycles after each change of a
+  serial line the CIA 2 drives (`IEC_WIN`), for the KERNAL's own loops. JiffyDOS's timed parts start with such a write of the C64 (a byte
+  takes some 60 cycles), so it should hold with the turbo on as well; S6 proves it on the board, and a failure there comes back as a question.
 
 ## 3. Questions (Alex, one at a time)
 
-- Q1. JiffyDOS and the turbo: JiffyDOS times its serial transfer in the C64's own cycles; with the turbo on (F5 > TRX "Turbo control", default
-  Off) the transfer most likely fails. What then?
+- Q1 (2026-12-15, not asked): the turbo. Not a question after reading the turbo's IEC window (§2); S6 on the board decides.
 - Q2. When the switch takes effect: at once (ROMs in, the machine restarts) or at the next restart (MultiCore T185 D3)?
 
 ## 4. Scenarios and tests
@@ -57,6 +59,7 @@ gateware (its own 6502 and VIAs on the IEC bus), JiffyDOS needs ATN, CLOCK and D
 | S3 | P3 | JiffyDOS with test drive ROMs: drive A's ROM is the selected one of its type; without one, the normal ROM | emulator test (the read-back path of the drive ROM to be found in the build) | `emu_ops.py` |
 | S4 | P2/P4 | a KERNAL of the wrong size or reset vector is refused, the line says so, the machine runs on the normal KERNAL | emulator test (planted wrong file) | `emu_ops.py` |
 | S5 | P1-P3 | `LOAD"$",8` and a program load with JiffyDOS on both sides, faster than Standard; the 1581 too | board (Alex's own kit) | board session |
+| S6 | §2 turbo | S5 with "Turbo control" on (Manual, the highest speed) | board (Alex's own kit) | board session |
 
 ## 5. Status and history (newest first)
 
