@@ -124,10 +124,10 @@ bind = "ftp_bind"
 # heap_keep, heap_peak: what each kept and needed at most on the board as a library file (its Makefile's budget until base 4.0).
 
 # The core's code: the core hooks (export "corehooks", desc.toml `hooks`), the menu's operations and states of trx64u_ops.cc, u64cfg.cc, kwcfg.cc (Kawari's
-# settings, K1.6; kw_factory.h is tools/kw_image.py's) and c64core.cc, the settings and the .cfw run (cfwrun.cc).
+# settings, K1.6; kw_factory.h is tools/kw_image.py's) and c64core.cc, and the settings.
 [[library]]
 name = "trx64u"
-sources = ["lib_trx64u.cc", "trx64u_ops.cc", "u64cfg.cc", "kwcfg.cc", "c64core.cc", "cfwrun.cc", "setting.cc"]
+sources = ["lib_trx64u.cc", "trx64u_ops.cc", "u64cfg.cc", "kwcfg.cc", "c64core.cc", "setting.cc"]
 headers = ["trx64u_lib.h", "trx64u_ops.h", "u64cfg.h", "kwcfg.h", "kw_factory.h", "c64core.h", "libc_extra.h", "resid8_filter.h", "sid_decide.h"]
 register = "trx64u_register"
 exports = [{ name = "corehooks", major = 1 }]

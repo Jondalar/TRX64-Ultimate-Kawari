@@ -646,9 +646,10 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   there, core name `trx64uk`, MultiCore manual 11.3): `INSTALL.md` rewritten (MultiCore's installer for the first installation, copy
   `trx64uk.cor` to `/SD/cores/`, `.txu` + U for MultiCore, R for the way back; no `.cfw` of this repository), `CONTRIBUTING.md`
   (release = trx64uk and MultiCore version, no backup files), `README.md`, the issue templates, a banner on every page of the inherited
-  manual and wiki copy (`docs/manual/`, `docs/wiki/`), the manual's "Run Update" row removed. Q7 stays open. Not changed: the core's
-  own file browser still offers "Run update" on a `.cfw` (`software/trx64uk/base/menu.toml`, `cfwrun.cc`, MultiCore T239.3); open with
-  Alex (TRX64U-FW asked too).
+  manual and wiki copy (`docs/manual/`, `docs/wiki/`), the manual's "Run Update" row removed (092db31, `[skip ci]`). Q7 stays open.
+  Then the code (Alex via TRX64U-FW: "das muss raus, das ist doch nur app"; as TRX64-Ultimate c3aa0b3): the file browser's "Run update"
+  on a `.cfw` is gone: `base/cfwrun.cc` (op `update.run_record`, MultiCore T239.3 P2-1), its `[[filetype]]` in `base/menu.toml`, its
+  row in `base/lib_trx64u.cc`, `trx64u_ops.h`, `base/ops_trx64u.txt` (the emulator's ops check) and `app/toml_b.toml`'s sources.
 - 2026-12-14: release v0.3.1 (Claude tags and releases, Alex: "DU bist der git operator"): tag on `dd512bd`, tag run 49393936865 green
   (benches tier 2: `slot` 1817 s, `pixlayer` known red but listed), pre-release `uk-v0.3.1-dd512bdd`, the GitHub release `v0.3.1` by
   `tools/release_trx64uk.sh` (four files). SHA-256 of `trx64uk.cor` 93b9c82552ff5b527f7e83a62c654f2049e6cd52b6b2b554f61d3e5350449b89,
