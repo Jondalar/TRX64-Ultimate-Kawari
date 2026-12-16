@@ -59,7 +59,7 @@ key = "F5"                       # the core's short title ("C64") names it
   id = "machine"
   name = "C64"
   widget = "settings"
-  groups = ["Machine", "Drive_A", "Drive_extras", "Hardware"]
+  groups = ["Machine", "JiffyDOS", "Drive_A", "Drive_extras", "Hardware"]     # K11: JiffyDOS, the ROM set and its files
   ui = { sections = true }
   n = 1
   [[area.tab]]
@@ -651,6 +651,17 @@ ext = ".rom"
   op = "drive.set_rom"
   bind = [ { arg = "slot", str = "iec:drive_a" }, { arg = "path", file = true } ]
   size_in = [16384, 32768]
+  [[filetype.action]]
+  label = "Set as JiffyDOS 1541 ROM"
+  key = "Y"
+  op = "drive.set_jiffy_rom"
+  bind = [ { arg = "path", file = true } ]
+  size_in = [16384, 32768]
+  [[filetype.action]]
+  label = "Set as JiffyDOS 1581 ROM"
+  key = "Z"
+  op = "drive.set_jiffy_rom1581"
+  bind = [ { arg = "path", file = true } ]                     # no size_in: the record takes 16 sizes in all; the operation checks the 32 KB
 
 # A cartridge stays in the port until "Remove Cartridge": the Reset task starts it again (c64_cart.cc)
 [[filetype]]
@@ -751,6 +762,23 @@ ext = ".bin"
   op = "drive.set_rom"
   bind = [ { arg = "slot", str = "iec:drive_a" }, { arg = "path", file = true } ]
   size_in = [16384, 32768]
+  [[filetype.action]]
+  label = "Set as JiffyDOS Kernal"
+  key = "J"
+  op = "c64.set_jiffy_kernal"
+  bind = [ { arg = "path", file = true } ]
+  size_in = [8192]
+  [[filetype.action]]
+  label = "Set as JiffyDOS 1541 ROM"
+  key = "Y"
+  op = "drive.set_jiffy_rom"
+  bind = [ { arg = "path", file = true } ]
+  size_in = [16384, 32768]
+  [[filetype.action]]
+  label = "Set as JiffyDOS 1581 ROM"
+  key = "Z"
+  op = "drive.set_jiffy_rom1581"
+  bind = [ { arg = "path", file = true } ]                     # no size_in: the record takes 16 sizes in all; the operation checks the 32 KB
 
 [[filetype]]
 ext = ".64c"
@@ -767,6 +795,11 @@ ext = ".64c"
   bind = [ { arg = "path", file = true } ]
   size_in = [8192]
   closes_menu = true
+  [[filetype.action]]
+  label = "Set as JiffyDOS Kernal"
+  key = "J"
+  op = "c64.set_jiffy_kernal"
+  bind = [ { arg = "path", file = true } ]                     # no size_in (16 sizes in all); a .64c is a KERNAL, the operation checks it
 
 [[filetype]]
 ext = ".zip"
@@ -793,6 +826,7 @@ period_ms = 16
 [lists]
 scanres_auto =["Auto", "SD (480p/576p)", "HD (720p)", "FullHD (1080p)", "PC 800 x 600", "PC 1024 x 768", "PC 1280 x 1024"]
 en_dis = ["Disabled", "Enabled"]
+rom_set = ["Standard", "JiffyDOS"]                                  # K11
 analog_modes = ["CVBS + SVideo", "RGB"]   # Gideon's video_sel (u64_config.cc:275), key "Analog Video Mode"
 time_zones = ["US Baker Island", "America Samoa", "Hawaii", "French Polynesia", "Alaska", "Los Angeles", "Denver, Colorado", "Phoenix, Arizona", "Chicago, Illinois", "New York", "Argentina", "Newfoundland", "Greenland", "Cabo Verde", "Iceland", "UK", "Western Europe", "Greece", "Azerbaijan", "Iran", "Pakistan", "India", "Nepal", "Bangladesh", "Myanmar", "Indonesia", "China", "Western Australia", "Japan", "Central Australia", "Eastern Australia", "Lord Howe Island", "Solomon Islands", "New Zealand", "Chatham Islands", "Tonga", "Christmas Island"]
 yes_no = ["No", "Yes"]
@@ -1207,6 +1241,14 @@ range = [0, 15]
 default = 0
 when = "live"
 apply = "kawari.fx_edit"
+
+[[node]]                          # K11: what the KERNAL and drive A run while the ROM set is JiffyDOS (each "JiffyDOS", "stock" or "stock (refused)"); hidden while Standard
+anchor = "F5/machine/JiffyDOS"
+kind = "state"
+state = "c64.jiffy"
+label = "In use"
+order = 10
+ui = { sub = "@c64.jiffy", hide = "@c64.jiffy_std" }
 
 [[node]]                          # K1.6: the chip Kawari runs (STATUS), the running chip's bank back to the factory settings, and the image again from the
 anchor = "F5/video/Chip"          # settings (a palette applied for this run only goes with it)
@@ -2498,6 +2540,47 @@ empty = "Built-in"
 default = ""
 maxlen = 60
 apply = "c64.fx_roms"
+
+[[core_setting]]                   # K11 (MultiCore T185's form): the ROM set; Standard is the default and stays it until the person changes it (T185 D4).
+group = "JiffyDOS"                 # The four rows take effect at the next reset (Alex 2026-12-16, T185 D3): the base marks this row with its ring and
+key = "ROM Set"                    # runs its apply at the start and at each reset, which takes the three file rows in too. Those are texts, which the
+                                   # record keeps live whatever `when` says (descrec.py: a text's time code is its kind) and which carry no ring (T187
+                                   # D9): their apply c64.fx_jiffy_file does nothing.
+label = "ROM set"
+list = "rom_set"
+default = 0
+when = "reset"
+apply = "c64.fx_romset"
+
+[[core_setting]]                   # K11: the person's JiffyDOS KERNAL (8 KB) from the ROM folder, or F3 "Set as JiffyDOS Kernal"; used while the set is JiffyDOS, from the next reset
+group = "JiffyDOS"
+key = "JiffyDOS Kernal"
+text = true
+pick = "c64.roms_jiffy"
+empty = "None"
+default = ""
+maxlen = 60
+apply = "c64.fx_jiffy_file"
+
+[[core_setting]]                   # K11: drive A's JiffyDOS ROM while it is a 1541 (16 or 32 KB), or F3 "Set as JiffyDOS 1541 ROM"
+group = "JiffyDOS"
+key = "JiffyDOS 1541 ROM"
+text = true
+pick = "drive.roms_jiffy1541"
+empty = "None"
+default = ""
+maxlen = 60
+apply = "c64.fx_jiffy_file"
+
+[[core_setting]]                   # K11: drive A's JiffyDOS ROM while it is a 1581 (32 KB), or F3 "Set as JiffyDOS 1581 ROM"
+group = "JiffyDOS"
+key = "JiffyDOS 1581 ROM"
+text = true
+pick = "drive.roms_jiffy1581"
+empty = "None"
+default = ""
+maxlen = 60
+apply = "c64.fx_jiffy_file"
 
 [[core_setting]]
 group = "Hardware"

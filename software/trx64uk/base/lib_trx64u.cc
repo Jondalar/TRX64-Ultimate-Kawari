@@ -158,6 +158,11 @@ static const LibOpDecl ops[] = {
     { "machine.after_roms", 0, 0, op_after_roms },
     { "drive.set_rom_store", path_arg, 1, op_set_rom_store },
     { "drive.set_rom_store1581", path_arg, 1, op_set_rom_store1581 },
+    { "c64.set_jiffy_kernal", path_arg, 1, op_set_jiffy_kernal },      // K11
+    { "drive.set_jiffy_rom", path_arg, 1, op_set_jiffy_rom },
+    { "drive.set_jiffy_rom1581", path_arg, 1, op_set_jiffy_rom1581 },
+    { "c64.fx_romset", value_arg, 1, fx_romset },
+    { "c64.fx_jiffy_file", value_arg, 1, fx_jiffy_file },
     { "drive.unlink", 0, 0, op_unlink },
     { "c64.load_kernal", path_arg, 1, op_load_kernal },
     { "drive.run_disk", run_disk_args, 2, op_run_disk },
@@ -238,6 +243,11 @@ static const LibStateDecl states[] = {
     { "c64.roms_char", state_roms_char },
     { "drive.roms_1541", state_roms_1541 },
     { "drive.roms_1581", state_roms_1581 },
+    { "c64.roms_jiffy", state_roms_jiffy_kernal },                     // K11
+    { "drive.roms_jiffy1541", state_roms_jiffy1541 },
+    { "drive.roms_jiffy1581", state_roms_jiffy1581 },
+    { "c64.jiffy", state_jiffy },
+    { "c64.jiffy_std", state_jiffy_std },
     { "machine.pause_label", state_pause_label },
     { "machine.state", state_machine },
     { "machine.suggest.ram", state_suggest_ram },
