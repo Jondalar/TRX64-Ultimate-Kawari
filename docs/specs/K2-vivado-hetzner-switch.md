@@ -34,7 +34,8 @@ U27's decisions hold here with their numbers (the code's comments name them so):
   deleted only when idle at such a mark.
 - **D3 (Alex): one server per repository.** TRX64-Ultimate and this repository each have their own; they share the Hetzner project and the
   snapshot. Every server carries its repository in a label, and every lease, teardown or sweep touches only its own repository's servers.
-- **D4: a pull request never builds on Hetzner.** With `VIVADO_HOST=hetzner` a fork's `pull_request` run builds on the builder as before (a
+- **D4 (superseded 2026-12-16 by K12: a fork's pull request builds no gateware anywhere, its commit is built after the maintainer pushes it
+  to a branch here): a pull request never builds on Hetzner.** With `VIVADO_HOST=hetzner` a fork's `pull_request` run builds on the builder as before (a
   pull request from a branch of this repository is the push's run). Hetzner jobs run for a push of Alex's account (actor id 682272, as job
   `approve`) or a push or dispatch after the approval at `vivado`.
 - **D5: the keeper sits beside the matrix**, as job `vivado_server` of `pipeline.yml`, so Result and the pre-release never wait for it; it
@@ -64,7 +65,7 @@ This port's own:
 ## 3. Design
 
 **The switch and the summary.** The dispatcher (`matrix.yml` job `dispatch`, step "Where Vivado runs") reads `vars.VIVADO_HOST`: `hetzner`
-only for `push` and `workflow_dispatch` (D4), else `builder`; any other value is `builder` with a warning. Its first summary line: "Vivado:
+or `builder`; any other value is `builder` with a warning. A `pull_request` run (a fork's) is `none` (K12; D4 put it on the builder). Its first summary line: "Vivado:
 Hetzner (a rented server) (VIVADO_HOST is hetzner) · umschalten: Actions → Vivado: Builder oder Hetzner", then what this commit needs.
 
 **The work order.** `ci/order.py` with `ORDER_HOST=hetzner` writes the builder's `work-order.json` with no entry and no lane (the builder
@@ -223,3 +224,5 @@ keeper at minute 55: one started hour, EUR 0.1378 net.
 - 2026-12-01: the sweep's one scheduled run 46737921260 (20:27Z) ended green. Then K1 D25 (Alex: "raus aus jedem Schedule"): its
   schedule removed for about ten minutes; Alex: "Bist du irre ? soll ich arm werden ?": a server whose keeper died would be billed until
   someone deleted it (the power-off cap stops Vivado, not the bill). Schedule back, workflow re-enabled; D25 is the nightly only.
+- 2026-12-16: D4 superseded by K12 (TRX64-Ultimate's U43, Alex): a fork's pull request gets host `none` and builds no gateware; the
+  maintainer pushes its commit to `contrib/pr-<n>-<sha8>`, whose push run builds it as any other.

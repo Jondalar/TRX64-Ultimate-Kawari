@@ -1,8 +1,8 @@
 # K5 — every CI key hashes code only: a comment never starts a build, a bench or a boot (port of TRX64-Ultimate U31)
 
-**Status:** 🔨 built 2026-12-05 on `main`: TRX64-Ultimate's U31 (MultiCore's T215 normaliser on every key and on "changed") taken 1:1;
+**Status:** ✅ built 2026-12-05 on `main`: TRX64-Ultimate's U31 (MultiCore's T215 normaliser on every key and on "changed") taken 1:1;
 local proofs green (§4); CI run 47537179546 (f3c98d1) green, the new key built once on Hetzner (WNS +0.072 ns, as under the old key),
-pre-release `uk-main-f3c98d11`. Open: the builder's key code list (§5).
+pre-release `uk-main-f3c98d11`. The builder's key code list fixed 2026-12-16 (§5).
 **Repo:** TRX64-Ultimate-Kawari: `ci/code_hash.py`, `ci/test_code_hash.py`, `ci/install_codehash.sh` (TRX64-Ultimate's, replacing K3's
 MultiCore copies), `ci/ephemeral/codehash.sh` (new); `ci/lib.sh` (`tree_key`, `files_key`), `ci/lane.sh` (`differs`), `ci/dispatch.py`;
 `ci/ephemeral/vivado_build.sh`; `.github/workflows/matrix.yml` (`hz_publish`); `ci/lint.sh`, `ci/test_key_failstop.sh`; comments in
@@ -12,7 +12,7 @@ MultiCore copies), `ci/ephemeral/codehash.sh` (new); `ci/lib.sh` (`tree_key`, `f
 PR #23 to `integration`, its CI run 47523772526 green; its spec `docs/specs/U31-code-hash-keys.md` there. U31 is the port of TRX64U-MultiCore
 T215.
 
-Open (one line, as in the TODO table): builder key code list keycode-uk.txt (MultiCore's repo)
+Open (one line, as in the TODO table): none
 
 ## 1. Origin
 
@@ -100,10 +100,10 @@ U31's D1-D8 hold here as they are written there; what differs is named.
 
 ## 5. Open
 
-- The builder's key code (MultiCore's `trx64mc-builder`, row `kawari`): its list `keycode-uk.txt` names the files the builder takes the
-  key from; with `ci/lib.sh` calling `ci/code_hash.py`, the list needs `ci/code_hash.py` and `ci/codehash-requirements.txt` too, or a
-  builder build (`VIVADO_HOST=builder`) fails its key. Today `VIVADO_HOST` is `hetzner`, which does not involve the builder. MultiCore told
-  2026-12-05; its repository, its and Alex's call.
+- None. The builder's key code (MultiCore's `trx64mc-builder`, row `kawari`) is fixed in its `main`: b2d5ae6 puts `ci/code_hash.py` and
+  `ci/codehash-requirements.txt` into `pull/keycode-uk.txt` beside `ci/keys.sh` and `ci/lib.sh` (read there 2026-12-16), and da3e0cc
+  mounts the pinned libraries read-only into its scratch job (outside commits). Since K12 a fork's pull request no longer goes to the
+  builder; a `VIVADO_HOST=builder` push keys and builds with both fixes.
 
 ## 6. Status and history
 
@@ -111,3 +111,5 @@ U31's D1-D8 hold here as they are written there; what differs is named.
   Taken 1:1 here (§3), proven locally (§4).
 - 2026-12-05: pushed f3c98d1; run 47537179546 green (§4.5): the new key `c64uk-f8938b90918a2be3` built once on Hetzner, WNS +0.072 ns.
   MultiCore told about `keycode-uk.txt` (§5).
+- 2026-12-16: the builder's two gaps, found by TRX64-Ultimate on its PR #45 (key run: "can't open file .../ci/code_hash.py"; build:
+  no pinned libraries in the scratch job), fixed in `trx64mc-builder` `main` b2d5ae6 and da3e0cc, both rows (fw, kawari); done (§5).

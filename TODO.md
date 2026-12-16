@@ -15,10 +15,11 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 | K2 | 🔨 | Vivado switchable: our builder or a rented Hetzner server (K1 D22, port of TRX64-Ultimate U27) | none | [K2](docs/specs/K2-vivado-hetzner-switch.md) |
 | K3 | ✅ | Bench keys hash code only, benches keyed by what they read (1:1 copy: MultiCore T215, T174 D5, sims.threads; TRX64-Ultimate's timeouts) | none | [K3](docs/specs/K3-ci-keys-and-benches.md) |
 | K4 | 🔨 | POT lines: paddles, a 1351, the USB mouse as a 1351 (port of TRX64-Ultimate U29) | board: USB mouse as 1351 (Alex), real 1351 / paddles (MultiCore's tester) | [K4](docs/specs/K4-pot-lines-1351.md) |
-| K5 | 🔨 | Every CI key hashes code only: a comment starts no build, bench or boot (port of TRX64-Ultimate U31) | builder key code list keycode-uk.txt (MultiCore's repo) | [K5](docs/specs/K5-code-hash-keys.md) |
+| K5 | ✅ | Every CI key hashes code only: a comment starts no build, bench or boot (port of TRX64-Ultimate U31) | none | [K5](docs/specs/K5-code-hash-keys.md) |
 | K6 | 🔨 | The board's buttons UI_BUTTON[2:0]: left and middle open the menu, right resets (port of MultiCore T195) | board: a button on the header (needs a cable) | [K6](docs/specs/K6-board-buttons.md) |
 | K7 | ✅ | The benches beside Vivado, spread over runners (port of TRX64-Ultimate U34) | none | [K7](docs/specs/K7-sims-split.md) |
 | K8 | 🔨 | Kawari on upstream's main after v1.20 (b1ee5d7): our patches rebased one by one, enhanced sprites | board: enhanced sprites, port auto-increment (#45), unlock | [K8](docs/specs/K8-kawari-upstream-sync.md) |
 | K9 | ✅ | SemVer in every trx64uk.cor: x.y.z on its tag, x.y.z-dev+<sha8> else (MultiCore T221's form) | none | [K9](docs/specs/K9-cor-semver.md) |
 | K10 | 🔨 | A trx64uk release goes into the core registry (trx64-mc/registry publish-entry.yml, MultiCore T239.4.5) | the first run started by a published release (v0.3.2) | [K10](docs/specs/K10-registry-entry.md) |
 | K11 | 🔨 | JiffyDOS: the switch "ROM set" (Standard / JiffyDOS) with the person's own KERNAL and drive ROMs (MultiCore T185's form) | board test with Alex's kit (S5, S6) | [K11](docs/specs/K11-jiffydos.md) |
+| K12 | 🔨 | A fork's pull request builds no gateware: the maintainer pushes its commit to a branch here, whose run builds it (port of TRX64-Ultimate U43) | push run (S3), first fork PR (S4) | [K12](docs/specs/K12-fork-prs-one-path.md) |
