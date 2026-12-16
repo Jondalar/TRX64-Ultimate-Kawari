@@ -1,13 +1,13 @@
 # K11 — JiffyDOS: the switch "ROM set" (Standard / JiffyDOS) with the person's own KERNAL and drive ROMs (MultiCore T185's form)
 
-**Status:** 🔨 built, the emulator test green locally; CI run and board test open (2026-12-16).
+**Status:** 🔨 built, CI green (emulator test S1-S4, S7); board test open (2026-12-16).
 **Repo:** TRX64-Ultimate-Kawari: `software/trx64uk/base/` (`trx64u_ops.cc`, `menu.toml`, `lib_trx64u.cc`, `trx64u_ops.h`, `ops_trx64u.txt`),
 `software/trx64uk/tools/emu_ops.py` (the emulator test), the docs. No gateware change: the ROMs go in through the operations that put them today.
 **Number:** K11 (registry: the TODO table in `TODO.md`).
 **Source (read only):** TRX64U-MultiCore T185 (`docs/specs/done/T185-c128-jiffydos.md`: the C128 core's "ROM set", D1-D5) and T182 D5 (the
 C64-with-SuperCPU core's JiffyDOS setting, `cores/c64scpu/app/lib/drive_rom_pick.h`).
 
-Open (one line, as in the TODO table): the CI run, board test with Alex's kit (S5, S6)
+Open (one line, as in the TODO table): board test with Alex's kit (S5, S6)
 
 ## 1. Origin and problem
 
@@ -84,6 +84,8 @@ gateware (its own 6502 and VIAs on the IEC bus), JiffyDOS needs ATN, CLOCK and D
 
 ## 5. Status and history (newest first)
 
+- 2026-12-16: CI run 49746165097 (d13ddfc) green: lint tree / core:trx64uk, the emulator job with every k11 line ok and the list
+  0 / 0; pre-release `uk-main-d13ddfc4`.
 - 2026-12-16: D1 built: "ROM set" `when = "reset"`, the set and files in force taken at the reset (`fx_romset`), the file rows' apply
   `c64.fx_jiffy_file` (nothing), "In use" with what the next reset changes, the test around the Reset (S7). Local run on the packed `.cor`:
   S1-S4 and S7 ok, the list 0 / 0; menusim shows the ring beside "ROM set" and the legend. Measured on the way: (1) a text setting ignores
