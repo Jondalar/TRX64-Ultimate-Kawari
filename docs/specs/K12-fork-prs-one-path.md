@@ -1,14 +1,14 @@
 # K12 — A fork's pull request builds no gateware: one path for every bitstream (port of TRX64-Ultimate U43)
 
-**Status:** 🔨 built 2026-12-16 on `main`: TRX64-Ultimate's U43 taken 1:1 (S1, S2); open: the push run (S3), the first fork pull request
-(S4).
+**Status:** 🔨 built 2026-12-16 on `main` (87928f3): TRX64-Ultimate's U43 taken 1:1 (S1, S2); push run 49905704728 green (S3); open: the
+first fork pull request (S4).
 **Repo:** TRX64-Ultimate-Kawari: `.github/workflows/matrix.yml`, `.github/workflows/pipeline.yml` (comment), `ci/order.py`,
 `ci/test_builds.py`, `CONTRIBUTING.md`, this spec, K2 D4, K5 §5, `TODO.md`.
 **Number:** K12 (registry: the TODO table in `TODO.md`).
 **Source (read only):** TRX64-Ultimate (GitHub) PR #46, branch `u43-fork-prs-one-path`, commit b0d6704; its spec
 `docs/specs/U43-fork-prs-one-path.md` there. Sent by TRX64U-FW on 2026-12-16 with Alex's instruction.
 
-Open (one line, as in the TODO table): push run (S3), first fork PR (S4)
+Open (one line, as in the TODO table): first fork PR (S4)
 
 ## 1. Origin
 
@@ -58,14 +58,16 @@ Alex, 2026-12-16 (to TRX64U-FW): if he has to merge the pull request anyway, the
 - **S1:** `ci/test_builds.py` green with the new case "order: none -> the builder's order is empty" (empty order, outputs `missing=true`
   and the entry). Done 2026-12-16 on this Mac.
 - **S2:** `matrix.yml` and `pipeline.yml` parse (PyYAML); `ci/lint.sh tree` green. Done 2026-12-16.
-- **S3:** the push run of this commit: host `hetzner`, unchanged behaviour for a push. Open.
+- **S3:** the push run of this commit: host `hetzner`, unchanged behaviour for a push. Done: run 49905704728 (head 208478f) green, Vivado
+  on Hetzner, no click.
 - **S4:** the first fork pull request: host `none`, no `approve`, lint and benches green; `bits`, `core`, `emu` as D2. Open.
 
 ## 5. Open
 
-- S3, S4.
+- S4.
 
 ## 6. Status and history
 
 - 2026-12-16: TRX64U-FW sent U43 (PR #46, b0d6704) with Alex's instruction; Alex here: "Ja klar". Taken 1:1 with our names (K2, K12),
   S1 and S2 on this Mac; pushed together with K13.
+- 2026-12-16: run 49905704728 (87928f3 + 208478f) green: S3.

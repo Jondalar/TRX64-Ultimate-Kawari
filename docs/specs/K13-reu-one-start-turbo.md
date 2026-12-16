@@ -1,14 +1,14 @@
 # K13 — Turbo: one write to $DF01 starts one REU transfer, not two (port of TRX64-Ultimate PR #45)
 
-**Status:** 🔨 built 2026-12-16 on `main`: TRX64-Ultimate's PR #45 (issue #43) taken with our paths; open: the CI run (turbo bench
-`reuexec`, Vivado), the board test (S3).
+**Status:** 🔨 built 2026-12-16 on `main`: TRX64-Ultimate's PR #45 (issue #43) taken with our paths; CI run 49905704728 green (turbo
+bench with `reuexec`, Vivado: WNS +0.120 ns, 28,697 LUT); open: the board test (S3).
 **Repo:** TRX64-Ultimate-Kawari: `cores/icepi/c64_top.v`, `designs/c64_kawari/sim/turbo/run.py` (`test_reuexec`),
 `designs/c64_kawari/sim/turbo/t/reuexec.asm` (new), `PROVENANCE.md`, this spec, `TODO.md`.
 **Number:** K13 (registry: the TODO table in `TODO.md`).
 **Source (read only):** TRX64-Ultimate (GitHub) PR #45 by NebulaSleuth, commit 4070f777 (open there; its run failed on the builder, its
 benches did not run). Sent by TRX64U-FW on 2026-12-16.
 
-Open (one line, as in the TODO table): CI run (reuexec, Vivado); board test (S3)
+Open (one line, as in the TODO table): board test (S3)
 
 ## 1. Origin
 
@@ -44,16 +44,19 @@ is moved. TRX64U-FW reported that our core has the same code (2026-12-16); Alex:
 
 - **S0 (this Mac, 2026-12-16):** `reuexec.asm` assembles with the bench's flags (64tass `-C -a`) as CTL 0 and CTL 1; yosys reads
   `c64_top.v` with no implicit net. The bench itself needs the Verilator model (ghdl, not on this Mac): CI.
-- **S1:** the turbo bench in CI (`[sims]`): `reuexec` all PASS, the rest as before. Open.
-- **S2:** the Vivado run: timing met, LUT as before within a few. Open.
+- **S1:** the turbo bench in CI (`[sims]`): PASS in run 49905704728, 2,896 s of its 3,600 (before: about 37 to 44 min); the run read
+  `t/reuexec.asm` (the runner's record extended, as K3 records do).
+- **S2:** the Vivado run (Hetzner, key `c64uk-d159b49ad42570ba`): WNS +0.120 ns, 28,697 LUT (88.03 %); before (d13ddfc): +0.009 ns,
+  28,675 LUT. Done.
 - **S3 (board, Alex):** as issue #43: turbo at `$D031 = $8F`, the screen on, REU fetches/stashes with a check of the byte after the
   buffer; with the fix no mismatch (issue #43: 94 to 171 of 60,000 without it). Open.
 
 ## 5. Open
 
-- S1, S2, S3.
+- S3.
 
 ## 6. Status and history
 
 - 2026-12-16: TRX64U-FW sent the fault and PR #45; read against our code (§2, the same chain); Alex: "den PR dann auch übernehmen". Ported
   with our paths, S0 on this Mac; pushed with K12, `[sims]` for the turbo bench.
+- 2026-12-16: run 49905704728 (208478f) green: S1 (turbo PASS, 2,896 s), S2 (WNS +0.120 ns, 28,697 LUT), pre-release `uk-main-208478f7`.
