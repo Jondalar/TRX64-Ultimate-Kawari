@@ -1240,6 +1240,23 @@ reg         reu_mem_valid;
 reg         reu_mem_ready;
 reg         reu_mem_rvalid;
 
+// K13 (TRX64-Ultimate issue #43, PR #45): one write starts one transfer. The REU takes a register write in every PHI2 high
+// (phi2_h) in which the bus shows it, and when a transfer ends it clears the execute bit as PHI2 rises (c64_reu.v ST_DONE). At
+// normal speed the CPU's write cycle is long over by then. The turbo engine's bus cycle ends only at a PHI2 fall with RDY
+// (c64_turbo.v done_ok): a write to $DF01 in the cycle in which BA goes low (a badline) starts the transfer at that fall and
+// stays in the stage through the badline and the transfer, so the REU saw it again in the PHI2 high after the end, set execute
+// again and moved one byte more (after a transfer without autoload its registers say "one byte, at the next addresses").
+// The turbo bench's reuexec shows it; issue #43 measured it with TRX64-Ultimate on the C64U at $D031 = $8F: 94 to 171 of 60,000
+// fetches with the screen on, none with it off, none at 1 MHz. So an access that is in the stage when a transfer starts is not shown to the
+// REU again (reu_wheld): from the start until the stage has let go of it (st_park) or loaded another (st_ld). The stage is
+// parked when a transfer starts in the usual way.
+reg        reu_dma_q = 1'b0, reu_wheld = 1'b0;
+always @(posedge clk) begin
+  reu_dma_q <= reu_dma_active;
+  if (reu_dma_active && !reu_dma_q && t_mode && !st_park) reu_wheld <= 1'b1;
+  if (st_ld || st_park || !t_mode || cpu_reset) reu_wheld <= 1'b0;
+end
+
 c64_reu c64_reu_0 (
   .clk              (clk),
   .rst              (cpu_reset),
@@ -1252,7 +1269,7 @@ c64_reu c64_reu_0 (
   .reu_din          (reu_din),
   .reu_dout         (reu_dout),
   .reu_we           (reu_we),
-  .reu_cen          (reu_cen),
+  .reu_cen          (reu_cen || reu_wheld),
   .reu_dma_addr     (reu_dma_addr),
   .reu_dma_we       (reu_dma_we),
   .reu_dma_active   (reu_dma_active),

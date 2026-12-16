@@ -23,3 +23,4 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 | K10 | 🔨 | A trx64uk release goes into the core registry (trx64-mc/registry publish-entry.yml, MultiCore T239.4.5) | the first run started by a published release (v0.3.2) | [K10](docs/specs/K10-registry-entry.md) |
 | K11 | 🔨 | JiffyDOS: the switch "ROM set" (Standard / JiffyDOS) with the person's own KERNAL and drive ROMs (MultiCore T185's form) | board test with Alex's kit (S5, S6) | [K11](docs/specs/K11-jiffydos.md) |
 | K12 | 🔨 | A fork's pull request builds no gateware: the maintainer pushes its commit to a branch here, whose run builds it (port of TRX64-Ultimate U43) | push run (S3), first fork PR (S4) | [K12](docs/specs/K12-fork-prs-one-path.md) |
+| K13 | 🔨 | Turbo: one write to $DF01 starts one REU transfer, not two (port of TRX64-Ultimate PR #45, issue #43) | CI run (reuexec, Vivado); board test (S3) | [K13](docs/specs/K13-reu-one-start-turbo.md) |
