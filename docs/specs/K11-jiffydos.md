@@ -45,7 +45,8 @@ gateware (its own 6502 and VIAs on the IEC bus), JiffyDOS needs ATN, CLOCK and D
 - F3: "Set as JiffyDOS Kernal" (key J, a `.bin` of 8 KB and a `.64c`), "Set as JiffyDOS 1541 ROM" (key Y, a `.bin` / `.rom` of 16 or 32 KB),
   "Set as JiffyDOS 1581 ROM" (key Z, a `.bin` / `.rom`; record 6 takes 16 sizes in all, so the operation checks the 32 KB): the file is
   checked, copied into `/flash/roms` and its name stored in the row (`jiffy_store`; where `/flash` is not writable its own path is stored);
-  it runs from the next reset.
+  it runs from the next reset. Since K14 (2026-12-17): nothing is copied, the row stores the file's path, and a bare name is a file of the
+  core's own roms folder.
 - Standard is the default and stays it until the person changes it (Alex, MultiCore T185 D4: "NEVER JiffyDOS or the like as the default at
   boot ... only 'stock'"). No hint while the set is Standard (T185 D5).
 - `fx_roms`: the KERNAL is the "JiffyDOS Kernal" file when the set is JiffyDOS and the file passes the check, else what "Kernal ROM" says.

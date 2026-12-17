@@ -90,7 +90,7 @@ not per source: the larger of the two sets one volume for the whole speaker. The
 
 | Item | Values | Default | Effect |
 |---|---|---|---|
-| Kernal ROM, BASIC ROM, Character ROM | a file from the ROM folder | kernal.bin, basic.bin, chars.bin | The C64's ROMs |
+| Kernal ROM, BASIC ROM, Character ROM | a file of the core's `roms` folder (beside the `.cor`: `<folder>/trx64uk/roms`), or a path; empty = the built-in ROM | empty | The C64's ROMs |
 | Cartridge | a `.crt`, empty = none | empty | Cartridge image loaded at start and reset |
 | Save Changed Cartridge | Off, Ask, Auto | Ask | Writes flash and EEPROM changes of a cartridge image back to its file ([5.](05-cartridges.md)) |
 | RAM Expansion Unit | Disabled, Enabled, GeoRAM Mode | Disabled | The REU. **While the REU is on, the Timewarp ring is off**. GeoRAM Mode: **no effect in this version** (no GeoRAM, the REU stays off) |
