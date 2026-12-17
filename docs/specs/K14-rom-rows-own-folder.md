@@ -1,7 +1,8 @@
 # K14 — ROM rows: the core's own roms folder (port of TRX64-Ultimate U45)
 
-**Status:** 🔨 step 1 built 2026-12-17 on `main` (TRX64-Ultimate's U45 step 1, their PR #50, issue #48), our 1581 rows on top; open: the
-CI run (S1-S3), the board test (S4), step 2 (#49, the file selector) with the SDK release that carries a text write for a library (D7).
+**Status:** 🔨 step 1 built 2026-12-17 on `main` 3ca014b (TRX64-Ultimate's U45 step 1, their PR #50, issue #48), our 1581 rows on top;
+CI run 50151057548 green (S1-S3), pre-release `uk-main-3ca014b2`; open: the board test (S4), step 2 (#49, the file selector) with the SDK
+release that carries a text write for a library (D7).
 **Repo:** TRX64-Ultimate-Kawari: `software/trx64uk/base/trx64u_ops.cc`, `menu.toml` and `desc.toml` (comments),
 `software/trx64uk/tools/emu_ops.py` (`k14_checks`, `k11_checks`), `docs/specs/K11-jiffydos.md`, `docs/manual/04-settings.md`, this spec,
 `TODO.md`.
@@ -9,7 +10,7 @@ CI run (S1-S3), the board test (S4), step 2 (#49, the file selector) with the SD
 **Source (read only):** TRX64-Ultimate `integration`, PR #50 (merged 2026-12-17, 4f002b6), code commit befb7cbf, spec
 `docs/specs/U45-rom-rows-own-folder.md` (D1-D7). Sent by TRX64U-FW on 2026-12-17.
 
-Open (one line, as in the TODO table): CI run; board test (S4); step 2 with the SDK's text write (#49)
+Open (one line, as in the TODO table): board test (S4); step 2 with the SDK's text write (#49)
 
 ## 1. Origin
 
@@ -56,6 +57,11 @@ stays a 1541: the 1581 row is checked as the value it stores).
 
 ## 5. History
 
+- **2026-12-17:** CI run 50151057548 (3ca014b) green: lint tree and core:trx64uk, the app's build, the emulator test (S1-S3): every `k14`
+  line ok (the eight lists, "Kernal ROM" and "ROM for 1541 mode" by bare name, F3 "Set as 1541 ROM" refusing the 8 KB file and the
+  73-character path, keeping the path, the drive running it, F3 "Set as 1581 ROM" refusing 16 KB and keeping the 32 KB file's path) and
+  every `k11` line ok (the JiffyDOS KERNAL by bare name, F3 storing its path); the list 403 lines, 0 not in the golden (S2). Pre-release
+  `uk-main-3ca014b2`.
 - **2026-12-17:** step 1 built. `trx64u_ops.cc` as TRX64-Ultimate's befb7cbf (`rom_dir`, `rom_path`, `load_rom` with the path,
   `rom_choices` with the note "!No roms folder", `fx_roms`, `roms_and_drive`, `rom_keep`, `jiffy_store`, `fx_romset`), and `drive_rom_row`
   and `rom_store` for our 1541 / 1581 table. `emu_ops.py`: their `Bench`, `k11_files` with the roms folder, their checks as `k14_checks` with

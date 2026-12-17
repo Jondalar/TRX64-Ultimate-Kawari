@@ -24,4 +24,4 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 | K11 | 🔨 | JiffyDOS: the switch "ROM set" (Standard / JiffyDOS) with the person's own KERNAL and drive ROMs (MultiCore T185's form) | board test with Alex's kit (S5, S6) | [K11](docs/specs/K11-jiffydos.md) |
 | K12 | 🔨 | A fork's pull request builds no gateware: the maintainer pushes its commit to a branch here, whose run builds it (port of TRX64-Ultimate U43) | first fork PR (S4) | [K12](docs/specs/K12-fork-prs-one-path.md) |
 | K13 | 🔨 | Turbo: one write to $DF01 starts one REU transfer, not two (port of TRX64-Ultimate PR #45, issue #43) | board test (S3) | [K13](docs/specs/K13-reu-one-start-turbo.md) |
-| K14 | 🔨 | ROM rows: the core's own roms folder, not /flash/roms; F3 stores the path (port of TRX64-Ultimate U45 step 1, #48) | CI run; board test (S4); step 2 with the SDK's text write (#49) | [K14](docs/specs/K14-rom-rows-own-folder.md) |
+| K14 | 🔨 | ROM rows: the core's own roms folder, not /flash/roms; F3 stores the path (port of TRX64-Ultimate U45 step 1, #48) | board test (S4); step 2 with the SDK's text write (#49) | [K14](docs/specs/K14-rom-rows-own-folder.md) |
