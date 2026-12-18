@@ -6,7 +6,8 @@ name: Registry entry
 # pre-release or a draft). The release must hold trx64uk.cor and a SHA256SUMS that lists it; release-repository and project are this repository
 # (the workflow's defaults). workflow_dispatch with a tag publishes an existing release (again): v0.3.1, whose entry first pointed at the CI
 # pre-release. Secrets by name: `secrets: inherit` does not reach a workflow of another owner. The repository's allowed actions must list the
-# workflow at this commit (a new pin needs its entry there first, else every run of this file fails at startup).
+# workflow at this commit (a new pin needs its entry there first, else every run of this file fails at startup). The input `listed` (registry
+# T239.4.6) is not passed: a core it does not name is stable, and trx64uk is stable (K10 §2).
 on:
   release:
     types: [published]
@@ -26,7 +27,7 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' || !github.event.release.prerelease }}
     permissions:
       contents: read
-    uses: trx64-mc/registry/.github/workflows/publish-entry.yml@d7420ea10abfd76618462859371049f34ea980a4
+    uses: trx64-mc/registry/.github/workflows/publish-entry.yml@2a65fdb24316138cc145cf82806926863e7ccc28
     with:
       release: ${{ github.event.release.tag_name || inputs.tag }}
       maintainer: Jondalar
