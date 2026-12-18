@@ -31,8 +31,10 @@ repository, not at the CI pre-release in the builds repository.
 - The tag pipeline no longer calls the registry (the job `registry` and the job `prerelease`'s output `tag` are gone).
 - `ci/lint.sh` tree, check "workflow": a job-level `uses:` must exist as a file only when it is local (`./`); a workflow of another repository
   is checked by `tools/check_workflows.py` rule 4 (pinned by a full commit SHA).
-- The repository allows only listed actions: the workflow at its pinned commit must be in the list (Settings, Actions, General) before the pin
-  lands, or GitHub refuses every run of the file at startup (`startup_failure`). The pins 5663938d, d7420ea1 and 2a65fdb2 are listed.
+- The repository allows only listed actions: the workflow at its pinned commit, and every action that workflow's own `uses:` lines name at
+  their commits, must be in the list (Settings, Actions, General) before the pin lands. GitHub refuses a run of the file at startup
+  (`startup_failure`) when the workflow is missing, and the publish call when one of its actions is. The pins 5663938d, d7420ea1 and 2a65fdb2
+  are listed; for 2a65fdb2 also actions/checkout@3d3c42e5, actions/download-artifact@9000827c and actions/upload-artifact@cf430e03.
 - `listed` (MultiCore T239.4.6 D1, D2, 2026-12-18): an entry is `hidden`, `test` or `stable`; the board's F5 Download lists stable always,
   test only with "Show test entries" (F8 tab 4), hidden never. trx64uk is `stable` (Alex, 2026-12-18: "stable"). A core the call does not
   name in its input `listed` (`<id>=<value> ...`) is stable, so the call passes no `listed`, and the entry stays byte for byte as before
@@ -41,8 +43,9 @@ repository, not at the CI pre-release in the builds repository.
 ## 3. Status and history (newest first)
 
 - 2026-12-18: pin d7420ea1 -> 2a65fdb2 (registry PR #36: the inputs `listed` and `cor-artifact`, `release` no longer required; our
-  inputs and secrets unchanged), Alex's go; 2a65fdb2 added to the allowed-actions list first (10 patterns). Unproven until the next published
-  release.
+  inputs and secrets unchanged), Alex's go; 2a65fdb2 added to the allowed-actions list first. The three actions 2a65fdb2 itself uses
+  (checkout 3d3c42e5, download-artifact 9000827c, upload-artifact cf430e03) were missing, and the publish call at the next release would
+  have been refused; MultiCore added them (13 patterns). Unproven until the next published release.
 - 2026-12-18: `listed` (MultiCore T239.4.6): trx64uk is `stable` (Alex). Nothing changed in `registry.yml`; the pin moves when the registry
   declares the input (§2).
 - 2026-12-14: main run 49401726988 green (pre-release `uk-main-03172802`, version `0.3.2-dev+03172802`). Dispatch of `registry.yml` with tag
