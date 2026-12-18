@@ -1,13 +1,13 @@
 # K10 — A trx64uk release goes into the core registry (trx64-mc/registry publish-entry.yml, MultiCore T239.4.5)
 
-**Status:** 🔨 on `main` (0317280): `registry.yml` on the published release; the dispatch for v0.3.1 re-pointed the entry (registry PR #11); open: the first run started by a published release (v0.3.2).
+**Status:** 🔨 on `main` (0317280): `registry.yml` on the published release; the dispatch for v0.3.1 re-pointed the entry (registry PR #11); open: the first run started by a published release (v0.3.2); the pin to the registry commit that declares `listed` (§2).
 **Repo:** TRX64-Ultimate-Kawari: `.github/workflows/registry.yml` (new), `.github/workflows/pipeline.yml` (the tag job gone, header),
 `ci/prerelease.sh` (its output gone), `ci/lint.sh` (workflow check: only a local `uses:` must be a file), `tools/release_trx64uk.sh` (comments).
 **Number:** K10 (registry: the TODO table in `TODO.md`).
 **Source (read only):** trx64-mc/registry `.github/workflows/publish-entry.yml` at d7420ea10abfd76618462859371049f34ea980a4 (refuses a
 pre-release or a draft; before it 5663938db2bca7f919bdd478a17dfcc7d7abed52, PR #6); the calls as MultiCore sent them, 2026-12-14.
 
-Open (one line, as in the TODO table): the first run started by a published release (v0.3.2)
+Open (one line, as in the TODO table): the first run started by a published release (v0.3.2); the pin to the registry commit that declares `listed`
 
 ## 1. Origin
 
@@ -33,9 +33,16 @@ repository, not at the CI pre-release in the builds repository.
   is checked by `tools/check_workflows.py` rule 4 (pinned by a full commit SHA).
 - The repository allows only listed actions: the workflow at its pinned commit must be in the list (Settings, Actions, General) before the pin
   lands, or GitHub refuses every run of the file at startup (`startup_failure`). Both pins (5663938d, d7420ea1) are listed.
+- `listed` (MultiCore T239.4.6 D1, D2, 2026-12-18): an entry is `hidden`, `test` or `stable`; the board's F5 Download lists stable always,
+  test only with "Show test entries" (F8 tab 4), hidden never. trx64uk is `stable` (Alex, 2026-12-18: "stable"). A core the call does not
+  name in its input `listed` (`<id>=<value> ...`) is stable, so the call passes no `listed`. Open: MultiCore sends the registry commit that
+  declares the input; the pin moves to it (its entry in the allowed-actions list first). Until then the call stays as it is: GitHub
+  refuses an input the called workflow does not declare.
 
 ## 3. Status and history (newest first)
 
+- 2026-12-18: `listed` (MultiCore T239.4.6): trx64uk is `stable` (Alex). Nothing changed in `registry.yml`; the pin moves when the registry
+  declares the input (§2).
 - 2026-12-14: main run 49401726988 green (pre-release `uk-main-03172802`, version `0.3.2-dev+03172802`). Dispatch of `registry.yml` with tag
   v0.3.1 (run 49401768580) green: the app opened trx64-mc/registry#11 (`entry-v0.3.1-cores-1`), merged by the registry itself; the entry's url
   is now `https://github.com/Jondalar/TRX64-Ultimate-Kawari/releases/download/v0.3.1/trx64uk.cor` (same SHA-256 93b9c825...). The trigger by
