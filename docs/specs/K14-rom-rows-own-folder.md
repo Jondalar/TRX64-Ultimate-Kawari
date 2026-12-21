@@ -2,7 +2,7 @@
 
 **Status:** 🔨 step 1 built 2026-12-17 on `main` 3ca014b (TRX64-Ultimate's U45 step 1, their PR #50, issue #48), our 1581 rows on top;
 CI run 50151057548 green. Step 2 built 2026-12-21 (their PR #51, issue #49: the eight rows are file rows) on the SDK 0.7.0 of
-`trx64-mc/sdk-foundation`; packed and the emulator test green locally (S1-S3), the CI run pending; open: the board test (S4).
+`trx64-mc/sdk-foundation`, `main` b01e154: CI run 50747265521 green (S1-S3), pre-release `uk-main-b01e154a`; open: the board test (S4).
 **Repo:** TRX64-Ultimate-Kawari: `software/trx64uk/base/trx64u_ops.cc`, `menu.toml` and `desc.toml` (comments); step 2 also
 `trx64u_ops.h`, `lib_trx64u.cc`, `c64core.cc`/`.h` (`c64.set_rom` gone), `setlists.py`, `ops_trx64u.txt`, `software/trx64uk/sdk.pin` and
 `fetch_sdk.sh` (the SDK's repository), `.github/workflows/matrix.yml` (the token of the SDK fetch), `software/trx64uk/tools/emu_ops.py`
@@ -68,6 +68,9 @@ stays a 1541: the 1581 row is checked as the value it stores).
 
 ## 5. History
 
+- **2026-12-21:** CI run 50747265521 (b01e154) green: lint tree, core:trx64uk and bits (the SDK fetched from the foundation with the run's
+  token), the app's build and pack, the emulator test: no `k14` or `k11` line wrong, the list 396 lines, none missing, none extra (S2).
+  Pre-release `uk-main-b01e154a`. Vivado skipped (gateware key unchanged).
 - **2026-12-21:** step 2 built (Alex: SDK 0.7.0 of the foundation, then step 2: "Ja"). TRX64-Ultimate's PR #51 by hand (`patch` took 18 of
   41 hunks; our 1581 rows and K names): `rom_row` and the eight operations, `rom_read_checked` with `vec`, `ROM_ROW_TEXT_MAX` 127, the pick
   lists and `rom_keep` / `rom_store` / `jiffy_store` / `fx_jiffy_file` / `c64_set_rom` gone, `menu.toml` file rows and F3 bindings,
