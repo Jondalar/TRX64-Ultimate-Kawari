@@ -85,7 +85,7 @@ Origin, version and licence of every gateware block in the bitstreams: [PROVENAN
   branch `trx64/main`) is no longer in this tree (U20 A5, D13): the Gitea branch
   `gideon-app` pins it as the submodule `software/ultimate-app` and builds it by hand;
   its `ultimate.bin` was what `tools/trxdbg.sh riscv` loaded over JTAG (gone, K1 D8). This tree's application side
-  is `software/trx64uk` (`trx64uk.cor`, built against MultiCore's SDK, `software/trx64uk/README.md`).
+  is `software/trx64uk` (`trx64uk.cor`, built against the TRX64 SDK of `trx64-mc/sdk-foundation`, `software/trx64uk/README.md`).
 - `roms/`: the stock C64 and 1541-II ROMs (Commodore/Cloanto) for the simulations only,
   not tracked (U20 D14): `ci/roms.py fetch` puts them there from the pins of `ci/roms.txt`
   (`roms/README.md`); no bitstream contains them. On the board the Ultimate app loads

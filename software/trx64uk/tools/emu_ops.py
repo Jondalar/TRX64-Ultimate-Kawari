@@ -23,15 +23,17 @@ The run, in a work directory made for it (--work: a new or empty directory, else
    runs as a copy with record 3's heap word and an app.bin as an .app of record 3 (no symbols, no hooks): the emulator runs the
    image the bundle carries.
  - The stick: cores/<id>.cor, and the core folder's ROMs cores/<id>/roms/{basic,kernal,chars,1541-ii}.bin from the emulator's ROM
-   folder (copied into the work directory), with the three JiffyDOS test ROMs beside them (K14: a bare name is read there). The SD
+   folder (copied into the work directory), with the three JiffyDOS test ROMs beside them (K14: a bare name is read there); k11/ holds
+   the test ROMs, files of a wrong size or reset vector, two long folders and three .cfg files of the ROM row checks (K14). The SD
    card: an empty FAT volume, built by a first short ue2emu run with --usb-dir (ue2emu builds a volume from a directory only for a
    stick; --sd takes an image).
  - ue2emu headless at full speed, the hand-over page naming /Usb0/cores/<id>.cor: the application reads records 6, 7 and 8 from
    there. The control port (docs/specs/S08) and the forward of the guest's TCP 80 (REST) are on free ports of 127.0.0.1.
  - It waits for READY. from the C64 the application started (wait_ready: ue2emu's C64 shows READY. before the core's start) and
    prints the screen with the times of the steps; exports the list (when the service asks for a token, as it does when the core
-   folder exists, POST /v1/ui/grant gets one); runs the ROM row checks (K14, k14_checks: the rows' lists name the files of the core's own
-   roms folder, a bare name is read there, F3 "Set as 1541 / 1581 ROM" stores the file's path) and the JiffyDOS checks (K11, k11_checks:
+   folder exists, POST /v1/ui/grant gets one); runs the ROM row checks (K14 step 2, k14_checks: the eight file rows set by path through
+   REST, a wrong file refused, "" back to the built-in ROM, a bare name read in the core's own roms folder, F3 is the row's operation)
+   and the JiffyDOS checks (K11, k11_checks:
    test ROMs made from the emulator's own on the stick's k11/ and in the roms folder, the ROM set across menu Resets, the C64 reading the
    KERNAL and the drive's ROM back); a failure is exit 2; ends ue2emu
    (control `quit`, then its process group) and prints the lines of its log that show the start: the image, the hand-over, the
@@ -523,8 +525,8 @@ def k11_sum(data):
 
 def k11_files(roms, stick, own):
     """The test ROMs on the stick (/Usb0/k11/) and the same three in the core's own roms folder `own` (K14: a bare name is read there), and on the stick a
-    32 KB file for F3 "Set as 1581 ROM" (K14: the stock 1541-II ROM twice; only its size is checked, the drive is not a 1581 in this test); the stock bytes
-    at the two marker places."""
+    32 KB file for the 1581 rows (K14: the stock 1541-II ROM twice; its size and reset vector are checked, the drive is not a 1581 in this test); the stock
+    bytes at the two marker places."""
     k = open(os.path.join(roms, "kernal.901227-03.bin"), "rb").read()
     d = open(os.path.join(roms, "1541-ii.bin"), "rb").read()
     ko, do = K11_KAT - 0xE000, K11_DAT - (0x10000 - len(d))
@@ -594,6 +596,19 @@ class Bench:
         self.basic("run")
         return self.mem(832)
 
+    def basic_rom(self):
+        self.basic("fori=0to3:poke828+i,peek(%d+i):next" % K14_BAT)
+        return self.mem(828)
+
+    def char_rom(self):
+        """The character ROM lies under the I/O area: a program banks it in with the CIA's timer interrupt stopped and out again (lines 1 and 3)."""
+        self.basic("new")
+        self.basic("1poke56334,peek(56334)and254:poke1,peek(1)and251")
+        self.basic("2fori=0to3:poke828+i,peek(%d+i):next" % K14_CAT)
+        self.basic("3poke1,peek(1)or4:poke56334,peek(56334)or1")
+        self.basic("run")
+        return self.mem(828)
+
     def note(self):
         return self.state("c64.jiffy")
 
@@ -626,64 +641,131 @@ class Bench:
         raise Failed("%s: no start screen after the reset:\n%s" % (self.tag, "\n".join("  |" + l for l in screen if l.strip())))
 
 
-# ---- K14 (TRX64-Ultimate's U45 step 1): the ROM rows read the core's own roms folder, F3 stores a path (docs/specs/K14-rom-rows-own-folder.md S3) ----
+# ---- K14: the ROM rows (docs/specs/K14-rom-rows-own-folder.md S3; step 1 D1, D4; step 2, TRX64-Ultimate's U45 D2, D3, D4) ----------------------------
 # The emulator starts the core from its .cor (the hand-over names /Usb0/cores/<id>.cor), so the core has its own roms folder, /Usb0/cores/<id>/roms: the
-# start's four ROMs and k11's three test files. A core without a .cor (no roms folder) is not started by this test.
-K14_LONG = "a-folder-whose-name-makes-the-path-longer-than-a-row"       # the stick's k11/<this>/jd1541.bin: a path of more than 63 characters
-K14_LISTS = (("c64.roms_kernal", ("", "Built-in"), (8192,)), ("c64.roms_basic", ("", "Built-in"), (8192,)), ("c64.roms_char", ("", "Built-in"), (4096,)),
-             ("drive.roms_1541", ("1541.rom", "Built-in"), (16384, 32768)), ("drive.roms_1581", ("1581.rom", "Built-in"), (32768,)),
-             ("c64.roms_jiffy", ("", "None"), (8192,)), ("drive.roms_jiffy1541", ("", "None"), (16384, 32768)),
-             ("drive.roms_jiffy1581", ("", "None"), (32768,)))
+# start's four ROMs and k11's three test files. A core without a .cor (no roms folder) is not started by this test. The stick's k11/ holds, beside k11's
+# files: a BASIC and a character ROM with a marker (the BASIC's filler at $BF53, the last glyph rows of the character ROM), a 1541 and a 1581 ROM without
+# their reset vector, jd1541.bin in a folder whose path is longer than REST settings.set takes (63) and in one below it longer than a row keeps (127), and
+# three .cfg.
+K14_LONG = "a-folder-whose-name-makes-the-path-longer-than-a-row"                   # k11/<this>/jd1541.bin: 73 characters
+K14_LONGER = "and-a-second-folder-whose-name-takes-the-path-past-what-a-row-keeps"   # k11/<long>/<this>/jd1541.bin: 141 characters
+K14_BAT, K14_BMARK = 0xBF53, b"K14B"
+K14_CAT, K14_CMARK = 0xDFFC, b"K14C"
+K14_CFG = {"old.cfg": "ROM for 1541 mode=jd1541.bin\nKernal ROM=jk.bin\n",       # bare names, as a .cfg from before step 2 holds them
+           "std.cfg": "ROM for 1541 mode=1541.rom\nROM for 1581 mode=1581.rom\n",   # the drive rows' defaults before step 2
+           "bad.cfg": "JiffyDOS Kernal=/Usb0/k11/jkbad.bin\n"}                     # a KERNAL without reset vector (k11_checks S4)
 
 
-def k14_lists(own):
-    """What each ROM row's list has to offer (trx64u_ops.cc rom_choices): its first row, then the files of the own roms folder of the role's sizes by name."""
-    files = [(n, os.path.getsize(os.path.join(own, n))) for n in os.listdir(own)]
-    return {state: (first, {n for n, z in files if z in sizes} - {first[0]}) for state, first, sizes in K14_LISTS}
+def k14_files(roms, stick):
+    """The files of the ROM row checks in the stick's k11/ (after k11_files); the stock BASIC and character ROM bytes at the two marker places."""
+    b = open(os.path.join(roms, "basic.901226-01.bin"), "rb").read()
+    c = open(os.path.join(roms, "characters.901225-01.bin"), "rb").read()
+    d = open(os.path.join(roms, "1541-ii.bin"), "rb").read()
+    bo, co = K14_BAT - 0xA000, K14_CAT - 0xD000
+    if len(b) != 8192 or len(c) != 4096 or b[bo:bo + 4] != b"\xaa" * 4:
+        raise Failed("k14: the BASIC's marker place is no filler, or the character ROM is not 4 KB")
+    k11 = os.path.join(stick, K11_DIR)
+    longer = os.path.join(k11, K14_LONG, K14_LONGER)
+    os.makedirs(longer)
+    r = open(os.path.join(k11, "r1581.bin"), "rb").read()
+    for where, data in ((os.path.join(k11, "k14b.bin"), b[:bo] + K14_BMARK + b[bo + 4:]), (os.path.join(k11, "k14c.bin"), c[:co] + K14_CMARK + c[co + 4:]),
+                        (os.path.join(k11, "jd1541bad.bin"), d[:-4] + b"\0\0" + d[-2:]), (os.path.join(k11, "r1581bad.bin"), r[:-4] + b"\0\0" + r[-2:]),
+                        (os.path.join(longer, "jd1541.bin"), open(os.path.join(k11, "jd1541.bin"), "rb").read())):
+        with open(where, "wb") as f:
+            f.write(data)
+    for name, text in K14_CFG.items():
+        with open(os.path.join(k11, name), "w") as f:
+            f.write("[C64 Settings]\n" + text)
+    return b[bo:bo + 4], c[co:co + 4]
 
 
-def k14_checks(rest, ctl, own, stock_k, stock_d):
-    """S3: each row's list names the own folder's files of its size, by name; a bare name is read from that folder ("Kernal ROM" at once, "ROM for 1541
-    mode" at the drive's next reset); F3 "Set as 1541 ROM" stores the file's path (nothing copied) and refuses a file of a wrong size or a path the row
-    cannot take, the row unchanged; F3 "Set as 1581 ROM" refuses a 16 KB file and stores a 32 KB file's path. The JiffyDOS rows' bare names and F3 are
-    in k11_checks."""
+# the eight rows: key, operation (F3's "Set as ..." too), a file of the wrong size; then the files of a bad reset vector; then a file each row takes
+K14_ROWS = (("Kernal ROM", "c64.set_kernal_rom", "k14c.bin"), ("Basic ROM", "c64.set_basic_rom", "k14c.bin"), ("Char ROM", "c64.set_char_rom", "jk.bin"),
+            ("ROM for 1541 mode", "drive.set_1541_rom", "jk.bin"), ("ROM for 1581 mode", "drive.set_1581_rom", "jd1541.bin"),
+            ("JiffyDOS Kernal", "c64.set_jiffy_kernal", "jd1541.bin"), ("JiffyDOS 1541 ROM", "drive.set_jiffy_rom", "jk.bin"),
+            ("JiffyDOS 1581 ROM", "drive.set_jiffy_rom1581", "jd1541.bin"))
+K14_NOVEC = (("Kernal ROM", "jkbad.bin"), ("ROM for 1541 mode", "jd1541bad.bin"), ("ROM for 1581 mode", "r1581bad.bin"), ("JiffyDOS Kernal", "jkbad.bin"),
+             ("JiffyDOS 1541 ROM", "jd1541bad.bin"), ("JiffyDOS 1581 ROM", "r1581bad.bin"))
+K14_GOOD = (("Kernal ROM", "jk.bin"), ("Basic ROM", "k14b.bin"), ("Char ROM", "k14c.bin"), ("ROM for 1541 mode", "jd1541.bin"), ("ROM for 1581 mode", "r1581.bin"),
+            ("JiffyDOS Kernal", "jk.bin"), ("JiffyDOS 1541 ROM", "jd1541.bin"), ("JiffyDOS 1581 ROM", "r1581.bin"))
+
+
+def k14_checks(rest, ctl, stock):
+    """S3 (step 2): the eight rows are file rows, empty at the start; each set by path through REST settings.set (the row's operation) is kept and reads
+    back as the path, a file of the wrong size or (KERNAL, drive ROM) without reset vector is refused with the row unchanged; Kernal, Basic and Char
+    act at once, the 1541 at the drive's next reset (ue2emu's drive takes a ROM only then), the 1581 rows are read back as rows only (the drive is no
+    1581 here), the JiffyDOS rows at the next reset (k11_checks); "" (No file) clears a row and the built-in ROM runs again. D1: a bare name, through
+    the operation and from a .cfg ("Load settings" keeps the text without the operation), is read in the own roms folder. D4: F3's operation is the
+    row's, which keeps up to 127 characters (REST settings.set 63). stock: the stock bytes at the markers: KERNAL, drive ROM, BASIC, character ROM."""
     b = Bench(rest, ctl, "k14")
-    for state, (first, names) in sorted(k14_lists(own).items()):
-        rows = [l.split("\t") for l in b.state(state).splitlines() if l.strip()]
-        b.expect("D1 %s: the first row" % state, tuple(rows[0][:2]) if rows else None, first)
-        b.expect("D1 %s: the own roms folder's files" % state, sorted(r[0] for r in rows[1:]), sorted(names))
-    b.op("settings.set", key="Kernal ROM", value="jk.bin")
-    b.expect("D1 Kernal ROM jk.bin (a bare name): its marker at once", b.kernal(), K11_KMARK)
-    b.op("settings.set", key="Kernal ROM", value="")
-    b.expect("D1 Kernal ROM empty: the built-in KERNAL at once", b.kernal(), stock_k)
-    b.op("settings.set", key="ROM for 1541 mode", value="jd1541.bin")
-    b.drive_reset()
-    b.expect("D1 ROM for 1541 mode jd1541.bin (a bare name): its marker", b.drive(), K11_DMARK)
-    b.op("settings.set", key="ROM for 1541 mode", value="1541.rom")
-    b.drive_reset()
-    b.expect("D1 ROM for 1541 mode 1541.rom: the built-in ROM", b.drive(), stock_d)
+    stock_k, stock_d, stock_b, stock_c = stock
     usb = "/Usb0/%s/" % K11_DIR
-    b.op("drive.set_rom_store", want_ok=False, path=usb + "jk.bin")
-    b.expect("D4 F3 Set as 1541 ROM refuses an 8 KB file, the row unchanged", b.setting("ROM for 1541 mode"), "1541.rom")
-    long_path = usb + K14_LONG + "/jd1541.bin"
-    msg = b.op("drive.set_rom_store", want_ok=False, path=long_path).get("msg", "")
-    b.expect("D4 F3 refuses a path of %d characters, the row unchanged" % len(long_path), (b.setting("ROM for 1541 mode"), "63 characters" in msg),
-             ("1541.rom", True))
-    msg = b.op("drive.set_rom_store", path=usb + "jd1541.bin").get("msg", "")
-    b.expect("D4 F3 Set as 1541 ROM: the row holds the file's path", b.setting("ROM for 1541 mode"), usb + "jd1541.bin")
-    b.expect("D4 F3 Set as 1541 ROM: nothing copied (the message)", msg, "jd1541.bin is the ROM for 1541 mode")
+    for key, _, _ in K14_ROWS:
+        b.expect("D2 %s: empty at the start (a file row has no default)" % key, b.setting(key), "")
+    for key, _, wrong in K14_ROWS:
+        msg = b.op("settings.set", want_ok=False, key=key, value=usb + wrong).get("msg", "")
+        b.expect("D3 %s: %s (wrong size) refused, the row unchanged" % (key, wrong), (b.setting(key), "bytes, not" in msg), ("", True))
+    for key, bad in K14_NOVEC:
+        msg = b.op("settings.set", want_ok=False, key=key, value=usb + bad).get("msg", "")
+        b.expect("D3 %s: %s (no reset vector) refused, the row unchanged" % (key, bad), (b.setting(key), "reset vector" in msg), ("", True))
+    for key, name in K14_GOOD:
+        msg = b.op("settings.set", key=key, value=usb + name).get("msg", "")
+        b.expect("D3 %s set by path: kept, the text is the path" % key, (b.setting(key), msg.startswith("%s is the %s" % (name, key))), (usb + name, True))
+    b.expect("D3 Kernal ROM: its marker at once", b.kernal(), K11_KMARK)
+    b.expect("D3 Basic ROM: its marker at once", b.basic_rom(), K14_BMARK)
+    b.expect("D3 Char ROM: its marker at once", b.char_rom(), K14_CMARK)
+    b.drive_reset()
+    b.expect("D3 ROM for 1541 mode: its marker (the drive's next reset)", b.drive(), K11_DMARK)
+    for key, _, _ in K14_ROWS:
+        b.op("settings.set", key=key, value="")
+        b.expect("D2 %s: \"\" (No file) clears the row" % key, b.setting(key), "")
+    b.expect("D2 Kernal ROM empty: the built-in KERNAL at once", b.kernal(), stock_k)
+    b.expect("D2 Basic ROM empty: the built-in BASIC at once", b.basic_rom(), stock_b)
+    b.expect("D2 Char ROM empty: the built-in character ROM at once", b.char_rom(), stock_c)
+    b.drive_reset()
+    b.expect("D2 ROM for 1541 mode empty: the built-in drive ROM", b.drive(), stock_d)
+    b.op("settings.set", key="Kernal ROM", value="jk.bin")
+    b.expect("D1 Kernal ROM jk.bin (a bare name, the operation): kept as it is, its marker", (b.setting("Kernal ROM"), b.kernal()), ("jk.bin", K11_KMARK))
+    b.op("settings.set", key="Kernal ROM", value="")
+    b.op("settings.load_file", path=usb + "old.cfg")
+    b.expect("D1 old.cfg (Load settings): the rows hold the bare names", (b.setting("ROM for 1541 mode"), b.setting("Kernal ROM")), ("jd1541.bin", "jk.bin"))
+    b.drive_reset()
+    b.expect("D1 old.cfg: ROM for 1541 mode jd1541.bin read in the roms folder", b.drive(), K11_DMARK)
+    b.expect("D1 old.cfg: Kernal ROM before the reset (no operation ran)", b.kernal(), stock_k)
+    b.reset()
+    b.expect("D1 old.cfg: Kernal ROM jk.bin read in the roms folder at the reset", b.kernal(), K11_KMARK)
+    b.op("settings.load_file", path=usb + "std.cfg")
+    b.drive_reset()
+    b.expect("D1 std.cfg: ROM for 1541 mode 1541.rom (the old default) is the built-in ROM", (b.setting("ROM for 1541 mode"), b.drive()), ("1541.rom", stock_d))
+    b.expect("D1 std.cfg: ROM for 1581 mode holds 1581.rom (the old default)", b.setting("ROM for 1581 mode"), "1581.rom")
+    for key in ("Kernal ROM", "ROM for 1541 mode", "ROM for 1581 mode"):
+        b.op("settings.set", key=key, value="")
+    b.expect("D1 Kernal ROM empty again: the built-in KERNAL", b.kernal(), stock_k)
+    b.op("drive.set_1541_rom", want_ok=False, path=usb + "jk.bin")
+    b.expect("D4 F3 Set as 1541 ROM refuses an 8 KB file, the row unchanged", b.setting("ROM for 1541 mode"), "")
+    b.op("drive.set_1581_rom", want_ok=False, path=usb + "jd1541.bin")
+    b.expect("D4 F3 Set as 1581 ROM refuses a 16 KB file, the row unchanged", b.setting("ROM for 1581 mode"), "")
+    msg = b.op("drive.set_1581_rom", path=usb + "r1581.bin").get("msg", "")
+    b.expect("D4 F3 Set as 1581 ROM: the row holds the file's path", (b.setting("ROM for 1581 mode"), msg.startswith("r1581.bin is the ROM for 1581 mode")),
+             (usb + "r1581.bin", True))
+    b.op("drive.set_1581_rom", path="")
+    long_path, longer_path = usb + K14_LONG + "/jd1541.bin", usb + K14_LONG + "/" + K14_LONGER + "/jd1541.bin"
+    msg = b.op("settings.set", want_ok=False, key="ROM for 1541 mode", value=long_path).get("msg", "")
+    b.expect("D4 REST settings.set refuses a path of %d characters (63)" % len(long_path), (b.setting("ROM for 1541 mode"), "too long" in msg), ("", True))
+    msg = b.op("drive.set_1541_rom", path=long_path).get("msg", "")
+    b.expect("D4 F3 Set as 1541 ROM keeps a path of %d characters" % len(long_path), (b.setting("ROM for 1541 mode"), msg.startswith("jd1541.bin is the ROM for 1541 mode")),
+             (long_path, True))
+    msg = b.op("drive.set_1541_rom", want_ok=False, path=longer_path).get("msg", "")
+    b.expect("D4 F3 refuses a path of %d characters, the row unchanged" % len(longer_path), (b.setting("ROM for 1541 mode"), "127 characters" in msg),
+             (long_path, True))
     b.drive_reset()
     b.expect("D4 F3 Set as 1541 ROM: the file's marker", b.drive(), K11_DMARK)
-    b.op("settings.set", key="ROM for 1541 mode", value="1541.rom")
+    b.op("c64.set_kernal_rom", path=usb + "jk.bin")
+    b.expect("D4 F3 Set as Kernal ROM: the row holds the path, the marker at once", (b.setting("Kernal ROM"), b.kernal()), (usb + "jk.bin", K11_KMARK))
+    b.op("c64.set_kernal_rom", path="")
+    b.op("drive.set_1541_rom", path="")
     b.drive_reset()
-    b.expect("D4 back to 1541.rom: the built-in ROM", b.drive(), stock_d)
-    b.op("drive.set_rom_store1581", want_ok=False, path=usb + "jd1541.bin")
-    b.expect("D4 F3 Set as 1581 ROM refuses a 16 KB file, the row unchanged", b.setting("ROM for 1581 mode"), "1581.rom")
-    msg = b.op("drive.set_rom_store1581", path=usb + "r1581.bin").get("msg", "")
-    b.expect("D4 F3 Set as 1581 ROM: the row holds the file's path", b.setting("ROM for 1581 mode"), usb + "r1581.bin")
-    b.expect("D4 F3 Set as 1581 ROM: nothing copied (the message)", msg, "r1581.bin is the ROM for 1581 mode")
-    b.op("settings.set", key="ROM for 1581 mode", value="1581.rom")
-    b.expect("D4 back to 1581.rom: the row", b.setting("ROM for 1581 mode"), "1581.rom")
+    b.expect("D4 both rows empty again: the built-in ROMs", (b.kernal(), b.drive()), (stock_k, stock_d))
 
 
 # ---- K11: JiffyDOS, the ROM set (continued) -----------------------------------------------------------------------------------------------------
@@ -691,7 +773,8 @@ def k11_checks(rest, ctl, stock_k, stock_d):
     """S1-S4 and the moment (Alex 2026-12-16, T185 D3): a choice changes nothing until the menu's Reset (machine.cold_reset), not even when another
     row's live apply runs in between; after it the set runs. Standard runs the stock ROMs, JiffyDOS both files, a refused KERNAL leaves the stock
     one with the note, F3's operation refuses it, back to Standard (at the reset) the stock ROMs again. K14: the KERNAL file by its bare name in the
-    core's own roms folder, the 1541 file by its path on the stick; F3 stores the path."""
+    core's own roms folder, the 1541 file by its path on the stick; F3 stores the path. Since K14 step 2 the row's operation refuses a KERNAL without
+    reset vector, so it reaches the row from a .cfg ("Load settings" keeps the text without the operation), and the reset's check refuses it."""
     b = Bench(rest, ctl, "k11")
     op, kernal, drive, note, expect, reset = b.op, b.kernal, b.drive, b.note, b.expect, b.reset
     usb = "/Usb0/%s/" % K11_DIR
@@ -702,8 +785,8 @@ def k11_checks(rest, ctl, stock_k, stock_d):
     msg = op("settings.set", key="ROM Set", value="JiffyDOS").get("msg", "")
     expect("D3 ROM set JiffyDOS: the message names the reset", msg.endswith("(takes effect at the next reset)"), True)
     expect("D3 before the reset: KERNAL stock", kernal(), stock_k)
-    op("c64.fx_roms", value=0)                                      # the live apply of "Kernal ROM" / "Basic ROM" / "Char ROM"
-    op("drive.fx_misc", value=0)                                    # and of the drive rows
+    op("settings.set", key="Kernal ROM", value="")                  # the operation of "Kernal ROM" (K14 step 2: it puts the machine's ROMs)
+    op("drive.fx_misc", value=0)                                    # and the live apply of the drive rows
     expect("D3 another row's apply before the reset: KERNAL stock", kernal(), stock_k)
     expect("D3 before the reset: drive ROM stock (M-R)", drive(), stock_d)
     expect("D3 before the reset: the row In use", note(), "JiffyDOS at the next reset")
@@ -711,7 +794,10 @@ def k11_checks(rest, ctl, stock_k, stock_d):
     expect("S2 JiffyDOS after the reset: the KERNAL marker (by bare name)", kernal(), K11_KMARK)
     expect("S3 JiffyDOS after the reset: the 1541 file's marker (M-R)", drive(), K11_DMARK)
     expect("S3 the row In use", note(), "Kernal JiffyDOS, 1541 JiffyDOS, 1581 stock")
-    op("settings.set", key="JiffyDOS Kernal", value=usb + "jkbad.bin")
+    op("settings.set", want_ok=False, key="JiffyDOS Kernal", value=usb + "jkbad.bin")
+    expect("K14 the row's operation refuses a KERNAL without reset vector", b.setting("JiffyDOS Kernal"), "jk.bin")
+    op("settings.load_file", path=usb + "bad.cfg")
+    expect("K14 bad.cfg (Load settings): the row holds the file", b.setting("JiffyDOS Kernal"), usb + "jkbad.bin")
     expect("D3 another KERNAL file, before the reset: the marker still", kernal(), K11_KMARK)
     expect("D3 the row In use: new files at the next reset", note().endswith("; new files at the next reset"), True)
     reset()
@@ -754,6 +840,7 @@ def run(args, work, state):
     with open(os.path.join(stick, "cores", cid + ".cor"), "wb") as f:      # the bytes checked above, whatever the file holds by now
         f.write(cor)
     stock_k, stock_d = k11_files(roms, stick, core)
+    stock_b, stock_c = k14_files(roms, stick)
 
     base = [args.ue2emu, "run"] + BOARD + ["--firmware", image, "--roms", roms, "--c64-roms", roms]
     sd = make_sd(base, work)
@@ -777,7 +864,7 @@ def run(args, work, state):
     rest = Rest(rest_port, deadline)
     state["lines"], state["ops"], state["states"] = export(rest)
     say("the list, %.1f s after ue2emu's start" % (time.time() - t0))
-    k14_checks(rest, ctl, core, stock_k, stock_d)
+    k14_checks(rest, ctl, (stock_k, stock_d, stock_b, stock_c))
     say("k14: ROM row checks done, %.1f s after ue2emu's start" % (time.time() - t0))
     k11_checks(rest, ctl, stock_k, stock_d)
     say("k11: JiffyDOS checks done, %.1f s after ue2emu's start" % (time.time() - t0))

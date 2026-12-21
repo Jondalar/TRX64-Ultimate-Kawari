@@ -28,6 +28,9 @@ TREX CRT is an asset of the `fw-<branch>-<sha8>` pre-release beside `trx64uk.cor
 
 ## State
 
+Pinned now: the SDK 0.7.0 of `trx64-mc/sdk-foundation` (base 4.5, the release `sdk-0.7.0`, K14 step 2; MultiCore publishes no SDK release since
+their T334); `sdk.pin` names what each pin since 0.6.3 brought. The rest of this section is the cut to base 4.0.
+
 Base 4.0 (MultiCore T239.3 P2-6, D57, D58; our P2-5, one joint cut, 2026-11-26): built on MultiCore's SDK 0.6.0 (base 4.0, the release
 `sdk-0.6.0-b3f13bfc`; since U23 `sdk-0.6.0-bbf383ec`, the same API headers: the 576p menu canvas 720 x 540, the menu opaque, the cartridge's
 write-back with the flash held only for the copy, T154 D6): the app links
@@ -99,11 +102,11 @@ the online search is ours (U20 D22: `apps/online`, linked against this SDK's `on
 
 ## Packing trx64uk.cor
 
-1. The SDK: `./fetch_sdk.sh --release` takes the pinned tarball from MultiCore's SDK release (`sdk.pin` `sdk_release`, U20 D11; the CI of
-   GitHub and of Gitea both fetch it so),
-   `./fetch_sdk.sh --download` from our Gitea registry when `sdk.pin` names an `sdk_package` (TREX generic `trx64-sdk/<version>-<commit8>`; the
-   0.6.0 pin names none: there is no registry copy of it, and the script says so), `./fetch_sdk.sh <tarball>` a local file
-   (MultiCore's `.ci/sdk/` holds them). A new pin: fetch the SDK of a MultiCore release, put its sha256 and hashes into `sdk.pin`, and compare
+1. The SDK: `./fetch_sdk.sh --release` takes the pinned tarball from the SDK's release (`sdk.pin` `sdk_release` of `sdk_repository`, since
+   0.7.0 `trx64-mc/sdk-foundation`; U20 D11; the CI of GitHub and of Gitea both fetch it so; `GH_TOKEN` only lifts the API's rate limit),
+   `./fetch_sdk.sh --download` from our Gitea registry when `sdk.pin` names an `sdk_package` (TREX generic `trx64-sdk/<version>-<commit8>`; no
+   pin since 0.6.0 names one: there is no registry copy of them, and the script says so), `./fetch_sdk.sh <tarball>` a local file.
+   A new pin: fetch the SDK of a foundation release, put its sha256 and the hashes of its `VERSION` into `sdk.pin`, and compare
    `app/toml_b.toml`'s entries of the shared libraries with the package's `libs/shared.toml`.
 2. The bitstream: `c64_kawari.bit` of our CI package `<branch>-<commit8>`:
    `curl -o c64_kawari.bit $GITEA_URL/api/packages/TREX/generic/trx64-ultimate/<branch>-<commit8>/c64_kawari.bit` (`GITEA_URL`: our

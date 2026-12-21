@@ -25,7 +25,7 @@
 #  - ci/sims.txt: every bench's script exists; ci/sims.red: every known red bench is in ci/sims.txt and has a reason
 # core:trx64uk:
 #  - software/trx64uk (U18): the pinned SDK's reverse lint (rtl_check.py lint-src) on our libraries' sources and uci/; the SDK from SDK_FETCH
-#    (fetch_sdk.sh: --release, the default, MultiCore's release in the builds repository; --download, our Gitea registry, for a pin with sdk_package)
+#    (fetch_sdk.sh: --release, the default, the release sdk.pin names (sdk_repository, else the builds repository); --download, our Gitea registry, for a pin with sdk_package)
 #  - c64_kawari's TOML A against designs/c64_kawari (the same SDK's rtl_check.py check)
 #  - tools/kw_image.py writes the checked-in Kawari image (designs/c64_kawari/mem/kw_image.mem) and the app's copy (base/kw_factory.h) byte for byte
 set -uo pipefail

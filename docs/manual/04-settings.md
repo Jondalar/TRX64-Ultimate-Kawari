@@ -90,14 +90,14 @@ not per source: the larger of the two sets one volume for the whole speaker. The
 
 | Item | Values | Default | Effect |
 |---|---|---|---|
-| Kernal ROM, BASIC ROM, Character ROM | a file of the core's `roms` folder (beside the `.cor`: `<folder>/trx64uk/roms`), or a path; empty = the built-in ROM | empty | The C64's ROMs |
+| Kernal ROM, BASIC ROM, Character ROM | a file: RETURN opens the file selector, "No file" clears the row (F3 "Set as ..." on a file does the same); the file is checked (size, a KERNAL's reset vector) and its path kept, nothing copied; empty = the built-in ROM | empty | The C64's ROMs, at once |
 | Cartridge | a `.crt`, empty = none | empty | Cartridge image loaded at start and reset |
 | Save Changed Cartridge | Off, Ask, Auto | Ask | Writes flash and EEPROM changes of a cartridge image back to its file ([5.](05-cartridges.md)) |
 | RAM Expansion Unit | Disabled, Enabled, GeoRAM Mode | Disabled | The REU. **While the REU is on, the Timewarp ring is off**. GeoRAM Mode: **no effect in this version** (no GeoRAM, the REU stays off) |
 | Size | 128 KB ... 16 MB | 2 MB | REU size |
 | Command Interface | Disabled, Enabled | Disabled | The Ultimate Command Interface at $DF1C |
 | Ultimate Audio | Disabled, Enabled | Disabled | The sampler at $DF20-$DFFF |
-| Drive A: ROM for 1541 mode | a file | 1541.rom | The drive ROM. The 1571 and 1581 entries are greyed: the drive is a 1541 only |
+| Drive A: ROM for 1541 mode, ROM for 1581 mode | a file, as the Kernal ROM (16 or 32 KB for the 1541, 32 KB for the 1581); empty = the built-in ROM | empty | The drive ROM of each type, at once (the 1581's while a `.d81` is in) |
 
 ### Cartridge and ROM Settings
 
@@ -217,7 +217,7 @@ the list). Each item exists for engine 1 and engine 2.
 | Drive | Disabled, Enabled | Enabled | Drive power |
 | Drive Type | 1541 | 1541 | 1571 and 1581 are not available |
 | Drive Bus ID | 8 ... 11 | 8 | Device number |
-| ROM for 1541 mode | a file | 1541.rom | Drive ROM |
+| ROM for 1541 mode, ROM for 1581 mode | a file (see above); empty = the built-in ROM | empty | Drive ROM of each type |
 | Extra RAM | Disabled, Enabled | Disabled | Extra RAM in the drive |
 | Disk swap delay | 100 ... 1000 ms | 100 ms | Pause when swapping disks |
 | Resets when C64 resets | No, Yes | Yes | |

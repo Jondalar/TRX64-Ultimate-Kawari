@@ -4,8 +4,9 @@
 #   software/trx64uk/fetch_sdk.sh <path to the tarball sdk.pin names>
 #   software/trx64uk/fetch_sdk.sh --download      (our registry's copy, sdk.pin's sdk_package; the server is GITEA_URL,
 #                                                  which CI sets to its own server, else the url: of the tea login)
-#   software/trx64uk/fetch_sdk.sh --release       (the release sdk.pin's sdk_release of the builds repository, U20 D11: tools/builds.sh fetch checks
-#                                                  the asset against the SHA-256 GitHub lists and the release's SHA256SUMS; GitHub's runners and Gitea's CI)
+#   software/trx64uk/fetch_sdk.sh --release       (the release sdk.pin's sdk_release of sdk.pin's sdk_repository, else of the builds repository, U20
+#                                                  D11: tools/builds.sh fetch checks the asset against the SHA-256 GitHub lists and the release's
+#                                                  SHA256SUMS; GitHub's runners and Gitea's CI; GH_TOKEN, when set, only lifts the API's rate limit)
 # The tarball is checked against its sha256 in sdk.pin first; a different file is refused. It unpacks to trx64-sdk-<sdk_version>/
 # whatever its own name (some dev builds carry their commit in it, 0.3.0 and the 0.4.x do not); its VERSION must match the pin (build.sh --check).
 # Only the tarball: the online sub-app is built here from apps/online (build.sh, U20 D22), no longer taken from the SDK's release.
@@ -38,7 +39,9 @@ elif [ "$TAR" = --release ]; then
     TAR="$HERE/.sdk/release/$(pin sdk_tarball)"
     # a tarball the job's cache restored with the pinned hash is not fetched again (the checks below run on it as on a download)
     if ! { [ -f "$TAR" ] && [ "$(sha "$TAR")" = "$SUM" ]; }; then
-        bash "$HERE/../../tools/builds.sh" fetch "$REL" "$(pin sdk_tarball)" "$TAR" || {
+        # sdk_repository (since 0.7.0 trx64-mc/sdk-foundation, MultiCore T334) is the repository tools/builds.py reads (its MC_BUILDS_REPO)
+        REPO="$(pin sdk_repository)"
+        MC_BUILDS_REPO="${REPO:-${MC_BUILDS_REPO:-}}" bash "$HERE/../../tools/builds.sh" fetch "$REL" "$(pin sdk_tarball)" "$TAR" || {
             echo "fetch_sdk.sh: cannot fetch $(pin sdk_tarball) of the release $REL" >&2; exit 1; }
     fi
 fi

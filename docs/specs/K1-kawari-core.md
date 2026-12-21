@@ -333,7 +333,7 @@ copies of MultiCore's `cores/c64u` Gideon files, the 1571 removed there). Read f
 | WD177x, .d81 | none | at 0x10021800 (`drive_wd`, map `wd177x`), interrupt on ITU high 1 (Gideon's map; the library polls); `side` (+0x6) | `ultimate_sys.vhd`, `gateware/c64_kawari.toml` |
 | capability word | 0x25E40202 | 0x25E40A02 (b11 CAPAB_MM_DRIVE) | `top.v` |
 | 1581 ROM | none | `[[rom]]` "1581 drive" (`1581.rom`, `1581.bin`, `dos1581.rom`, 32 KB, `drive.put_rom1581`; never in the bitstream or the repository), the row "ROM for 1581 mode", "Set as 1581 ROM" on a 32 KB `.rom`; both ROM rows put through their own type's put op (before: `drive.set_rom`, the type the drive had at that moment) | `desc.toml`, `menu.toml`, `trx64u_ops.cc` |
-| .d81 in the menu | none | Mount disk, Mount read only, Run disk, Browse; inside the image Mount & run, Real run; drive A's media `.d64,.g64,.d81`; "Create blank D81" | `menu.toml`, `ops_trx64u.txt` (`drive.set_rom_store1581`, `drive.roms_1581`) |
+| .d81 in the menu | none | Mount disk, Mount read only, Run disk, Browse; inside the image Mount & run, Real run; drive A's media `.d64,.g64,.d81`; "Create blank D81" | `menu.toml`, `ops_trx64u.txt` (`drive.set_1581_rom`, K14 step 2) |
 
 Cost: ~+430 LUT, an upper bound: c64scpu's drive 2,140 LUT (synthesis, MultiCore `cores/c64scpu/trial/reports/build_trial_S2/
 utilization_hier_synth.rpt`) against ours 1,712 (routed); floppy sound stays off (`g_audio` false), which c64scpu's figure includes.
@@ -648,6 +648,9 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   49540968586: everything green but the emulator's ops check: the new base exports 15 lines the golden lacked and 5 changed (`board.power_cycle`,
   `board.power_off`, `mouse.mode`, `avcolour.apply`, `drive.put_rom1571`, `drive.create`/`drive.save` with d71/g71, `sectors.*` unit 0-2,
   states `drive.suggest.*71`, `hw.drive_a`). `base/ops_trx64u.txt` is that run's list (artifact `emu-trx64uk`).
+- 2026-12-21: SDK 0.7.0 of `trx64-mc/sdk-foundation` (base 4.5, commit e626fd47; MultiCore T334 D2/D3: the SDK moved there, MultiCore
+  publishes none any more), with K14 step 2 (Alex: "Ja"). `sdk.pin` names the repository (`sdk_repository`), `fetch_sdk.sh --release`
+  reads it. What 0.6.4-0.7.0 change for us: `sdk.pin`'s header; the golden gains the base's `config.load_job` only.
 - 2026-12-15: the install documents say MultiCore only (TRX64-Ultimate issue 40; Alex via MultiCore; wording from TRX64U-FW's PR #41
   there, core name `trx64uk`, MultiCore manual 11.3): `INSTALL.md` rewritten (MultiCore's installer for the first installation, copy
   `trx64uk.cor` to `/SD/cores/`, `.txu` + U for MultiCore, R for the way back; no `.cfw` of this repository), `CONTRIBUTING.md`

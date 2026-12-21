@@ -5,7 +5,7 @@ run-name: "matrix @${{ github.event.pull_request.head.sha || github.sha }}"
 # push (tree), the bitstream (bits:c64_kawari: the entry c64uk-<key>, every designs/*/build.tcl, built by the builder), the core (core:trx64uk: our
 # libraries linked with MultiCore's SDK into trx64uk.cor). The thirteen steps from left to right (1 lint, 2 unit tests, 3 what has changed, 4 comparison,
 # 5 what must be in it, 6 build, 7 complete and fits, 8-10 tests, 11 package, 12 emulator tests, 13 deliver); a lane leaves a step empty when it does
-# not have it (ci/lane.sh names which). No SDK lane (we take MultiCore's SDK by its pin, sdk.pin sdk_release, D11), no host lane, no DFX lanes.
+# not have it (ci/lane.sh names which). No SDK lane (we take the SDK by its pin, sdk.pin sdk_release of sdk_repository, D11), no host lane, no DFX lanes.
 # ci/dispatch.py decides what this push has to do; ci/lane.sh runs one step of one lane. Called by pipeline.yml, whose runs the builder serves.
 # K2 (docs/specs/K2-vivado-hetzner-switch.md, TRX64-Ultimate's U27): where Vivado runs is the repository variable VIVADO_HOST (builder, the default,
 # or hetzner; the workflow "Vivado: Builder oder Hetzner" sets it). With hetzner the builder's work order is empty and the jobs hz_start, hz_vivado
@@ -414,6 +414,8 @@ jobs:
           path: software/trx64uk/.sdk/release
           key: sdk-release-${{ hashFiles('software/trx64uk/sdk.pin') }}
       - name: Lint
+        env:
+          GH_TOKEN: ${{ github.token }}   # fetch_sdk.sh --release reads the SDK repository's API: without a token the runner's shared limit answers 403 (TRX64-Ultimate run 50311584089)
         run: ci/lint.sh "$GROUP"
 
   # the bitstream lane, step 2: the benches of ci/sims.txt, on demand only ("[sims]", the dispatch input, integration, tags). K7 (TRX64-Ultimate
@@ -594,6 +596,8 @@ jobs:
       - name: 3 What has changed
         run: ci/lane.sh "$LANE" changed
       - name: 6 Build (the SDK of the pinned release, our libraries and the sub-apps trex_crt and online)
+        env:
+          GH_TOKEN: ${{ github.token }}   # fetch_sdk.sh --release: the SDK repository's API, as the Lint step
         run: ci/lane.sh "$LANE" build
       - name: 11 Package (the app linked with the TOML A and B, symbol check, the .cor with this commit's bitstream, its ops and heap checks)
         run: ci/lane.sh "$LANE" package

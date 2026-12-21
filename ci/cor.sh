@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Stage `cor`: the large core of this commit's CI package, trx64uk.cor (U18): the package's c64_kawari.bit, the pinned TRX64 SDK from
-# MultiCore's release in the builds repository (software/trx64uk/sdk.pin, fetch_sdk.sh --release) and our libraries, TOMLs, icon and files (software/trx64uk/pack_cor.sh:
+# the SDK's release (software/trx64uk/sdk.pin sdk_release of sdk_repository, fetch_sdk.sh --release) and our libraries, TOMLs, icon and files (software/trx64uk/pack_cor.sh:
 # the app linked from the SDK with c64_kawari's TOML A and our TOML B, the SDK's symbol check, the heap of word 0 checked against the
 # image) make trx64u_<commit8>.cor. It goes into the same package version (<branch>-<commit8> and <branch>-latest of trx64-ultimate)
 # with its SHA256SUMS extended. Runs in u64-build-env:ci after `package`, on every branch that has software/trx64uk; on any other it
