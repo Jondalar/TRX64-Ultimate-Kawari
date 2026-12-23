@@ -57,7 +57,7 @@
 --     uci_unit.vhd at 0x10044000-0x10045FFF, in the C64's clock (c64_clock)
 --     with its slot side on the C64 bus (uci_*, c64_core.v); its interrupt is
 --     ITU irq_in(4) as in ultimate_logic_32.
---   - Drive A (drive_unit: Gideon's mm_drive, a 1541 or a 1581) at 0x10020000,
+--   - Drive A (drive_unit: Gideon's mm_drive, a 1541, a 1571 or a 1581) at 0x10020000,
 --     its memory on a DDR2 port of its own (drv_mem_*, mig_arb client 2 in
 --     top.v), its WD177x interrupt ITU high interrupt 1; its serial bus pins go
 --     to iec_bus.v in top.v. Drive B and the IEC processor (0x10028000) are not.

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 --------------------------------------------------------------------------------
--- drive_mem: between Gideon's mm_drive (the 1541 or the 1581) and its own
+-- drive_mem: between Gideon's mm_drive (the 1541, the 1571 or the 1581) and its own
 -- DDR2 port (mig_arb client 2, a toggle handshake into ui_clk).
 --
 -- Everything is in DDR2, as in Gideon's design: the drive's 64 K image at

@@ -29,7 +29,7 @@ Timewarp ring) to make that room, and TRX64 Ultimate stays as it is.
 - **Kawari's settings in the core's own settings file** (`trx64uk.cfg`): the Kawari utility (its EEPROM, emulated) and the core menu's
   page Kawari (F5 Video) edit the same values. Four chip models (6567R8, 6569R3, 6567R56A, 6569R1); the chip sets the video standard.
 - **The joystick ports' POT lines**: paddles and a 1351 mouse in either port; a USB mouse acts as a 1351 in port 1.
-- **The rest of TRX64 Ultimate's C64**: drive (a 1541 or a 1581), cartridge port, REU, UCI, the SID sockets and the turbo (its registers
+- **The rest of TRX64 Ultimate's C64**: drive (a 1541, a 1571 or a 1581, K15), cartridge port, REU, UCI, the SID sockets and the turbo (its registers
   give way to Kawari's while a program has Kawari unlocked). Left out: the monitor, the Timewarp ring and the UDP video/audio streams.
 
 ## Status
