@@ -71,6 +71,7 @@ pixlayer: designs/c64_kawari/sim/pixlayer/run.sh designs/c64_kawari/sim/pixlayer
 still60: designs/c64_kawari/sim/pixlayer/run_still.sh designs/c64_kawari/sim/pixlayer/tb_still.v designs/c64_kawari/sim/pixlayer/tgl_client.v designs/c64_kawari/pix_layer.v @mig
 
 drive_mem: designs/c64_kawari/sim/drive_mem designs/c64_kawari/drive_mem.vhd @mig @gideon
+drive1571: designs/c64_kawari/sim/drive1571 designs/c64_kawari/mm_drive designs/c64_kawari/pseudo_dpram_8x32_x7.vhd @gideon
 uci: designs/c64_kawari/sim/uci/run.sh designs/c64_kawari/sim/uci/tb_uci.vhd designs/c64_kawari/uci_unit.vhd @gideon
 uci_core: designs/c64_kawari/sim/uci designs/c64_kawari/uci_unit.vhd @vcore @gideon
 flash_gate: designs/c64_kawari/sim/flash_gate designs/c64_kawari/flash_gate.vhd designs/c64_kawari/bootrom_pkg.vhd designs/c64_kawari/sim/usb/tl_string_util_pkg.vhd tools/flashgate_test.py tools/flashgate @cache @gideon

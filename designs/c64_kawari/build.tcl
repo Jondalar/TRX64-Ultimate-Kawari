@@ -131,8 +131,8 @@ read_verilog bling_io.v case_leds.v reu_ddr_map.v ui_buttons.v
 # U29: pot_pins (PADDLE_DIS / PADDLE_ADJ) lives in the file whose pot_port the core reads ($trxsid/rtl, core_read)
 read_verilog $trxsid/rtl/pot_port.v
 # Gideon's RISC-V and the blocks around it (vendor/gideon), our boot ROM package
-# for his bootrom_8k, his multi-mode drive (mm_drive/: MultiCore's copy, a 1541
-# or a 1581; drive_unit.vhd, drive_mem.vhd), his command interface (the UCI,
+# for his bootrom_8k, his multi-mode drive (mm_drive/: MultiCore's cbm_drive, a 1541,
+# a 1571 or a 1581, K15; drive_unit.vhd, drive_mem.vhd), his command interface (the UCI,
 # uci_unit.vhd), and ultimate_sys.vhd that puts them together.
 set g ../../vendor/gideon/fpga
 # mm_drive/cia_registers.vhd uses his tl_string_util_pkg (hstr in its reports). A line of its own: the benches that take

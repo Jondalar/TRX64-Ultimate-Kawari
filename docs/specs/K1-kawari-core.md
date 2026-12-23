@@ -651,6 +651,8 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
 - 2026-12-21: SDK 0.7.0 of `trx64-mc/sdk-foundation` (base 4.5, commit e626fd47; MultiCore T334 D2/D3: the SDK moved there, MultiCore
   publishes none any more), with K14 step 2 (Alex: "Ja"). `sdk.pin` names the repository (`sdk_repository`), `fetch_sdk.sh --release`
   reads it. What 0.6.4-0.7.0 change for us: `sdk.pin`'s header; the golden gains the base's `config.load_job` only.
+- 2026-12-23: SDK 0.7.5 of `trx64-mc/sdk-foundation` (commit ee5c8b1c, base 4.5, API headers as 0.7.0's) for K15: the drive library's "Drive
+  model" (`drive.set_model`, MultiCore T332 D3). The golden gains `drive.set_model` and K15's two row operations.
 - 2026-12-15: the install documents say MultiCore only (TRX64-Ultimate issue 40; Alex via MultiCore; wording from TRX64U-FW's PR #41
   there, core name `trx64uk`, MultiCore manual 11.3): `INSTALL.md` rewritten (MultiCore's installer for the first installation, copy
   `trx64uk.cor` to `/SD/cores/`, `.txu` + U for MultiCore, R for the way back; no `.cfw` of this repository), `CONTRIBUTING.md`

@@ -287,7 +287,7 @@ begin
         mode            => mode,
         write_prot_n    => write_prot_n,
         step            => step,
-        side            => '0', -- c64u: single-sided GCR only, side 1 was the 1571's (T103 Q3)
+        side            => side,
         rate_ctrl       => rate_ctrl,
         byte_ready      => byte_ready,
         sync            => sync,

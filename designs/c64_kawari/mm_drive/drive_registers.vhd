@@ -88,9 +88,7 @@ begin
                     force_ready_i <= io_req.data(1);
                 when c_drvreg_drivetype =>
                     if g_multi_mode then
-                        -- c64u: no 1571 (T103 Q3). A write of 1 (1571) selects the 1541, 3 the 1581;
-                        -- bit 0 stays 0: mm_drive_cpu has only the 1541 and the 1581.
-                        drive_type_i <= io_req.data(1) & '0';
+                        drive_type_i <= io_req.data(1 downto 0);
                     end if;
                 when c_drvreg_sound =>
                     do_snd_insert <= io_req.data(0);

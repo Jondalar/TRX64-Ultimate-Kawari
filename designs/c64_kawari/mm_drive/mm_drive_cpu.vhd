@@ -20,7 +20,7 @@ port (
     tick_4MHz   : in  std_logic;
 
     -- Drive Type
-    drive_type  : in  natural range 0 to 2 := 0; -- 0 = 1541, 2 = 1581; c64u: no 1571 (T103 Q3), 1 selects the 1541
+    drive_type  : in  natural range 0 to 2 := 0; -- 0 = 1541, 1 = 1571, 2 = 1581
 
     -- serial bus pins
     atn_o       : out std_logic; -- open drain
@@ -216,8 +216,7 @@ architecture structural of mm_drive_cpu is
     end record;
 
     type t_drive_mode_bundles is array(natural range <>) of t_drive_mode_bundle;
-    -- c64u: m(0) = 1541, m(1) = 1581; Gideon's 1571 bundle is removed (T103 Q3)
-    signal m    : t_drive_mode_bundles(0 to 1);
+    signal m    : t_drive_mode_bundles(0 to 2);
     signal mm   : t_drive_mode_bundle;
 
 begin
@@ -401,7 +400,7 @@ begin
         motor_en     => mm.motor_sound_on,
         stepper_en   => mm.wd_stepper,
         cur_track    => track,
-        step         => m(1).step,
+        step         => m(2).step,
 
         mem_req      => mem_req_disk,
         mem_resp     => mem_resp_disk,
@@ -442,7 +441,7 @@ begin
                     end if;
                 elsif ext_sel = '1' then -- RAM ONLY!
                     if extra_ram = '0' then
-                        if drive_type /= 2 then
+                        if (drive_type = 0) or (drive_type = 1) then
                             mem_addr(14 downto 11) <= "0000"; -- 2K RAM
                         else
                             mem_addr(14 downto 13) <= "00"; -- 8K RAM 
@@ -479,7 +478,7 @@ begin
 
 
     -- Select drive type
-    mm <= m(1) when drive_type = 2 else m(0);
+    mm <= m(drive_type);
 
     -- True for all drives
     via1_ren <= mm.via1_sel and not cpu_write;
@@ -519,12 +518,19 @@ begin
     m(0).cia_sel  <= '0';
     m(0).wd_sel   <= '0';
     
+    -- Address decoding 1571
+    m(1).via1_sel <= '1' when cpu_addr(15 downto 10)="000110" else '0';
+    m(1).via2_sel <= '1' when cpu_addr(15 downto 10)="000111" else '0';
+    m(1).open_sel <= '1' when (cpu_addr(15 downto 11)="00001" or cpu_addr(15 downto 11) = "00010") and extra_ram = '0' else '0';
+    m(1).cia_sel  <= '1' when cpu_addr(15 downto 14)="01" else '0';
+    m(1).wd_sel   <= '1' when cpu_addr(15 downto 13)="001" else '0';
+
     -- Address decoding 1581
-    m(1).via1_sel <= '0';
-    m(1).via2_sel <= '0';
-    m(1).open_sel <= '1' when cpu_addr(15 downto 13)="001" and extra_ram = '0' else '0'; -- 2000
-    m(1).cia_sel  <= '1' when cpu_addr(15 downto 13)="010" else '0'; -- 4000
-    m(1).wd_sel   <= '1' when cpu_addr(15 downto 13)="011" else '0'; -- 6000
+    m(2).via1_sel <= '0';
+    m(2).via2_sel <= '0';
+    m(2).open_sel <= '1' when cpu_addr(15 downto 13)="001" and extra_ram = '0' else '0'; -- 2000
+    m(2).cia_sel  <= '1' when cpu_addr(15 downto 13)="010" else '0'; -- 4000
+    m(2).wd_sel   <= '1' when cpu_addr(15 downto 13)="011" else '0'; -- 6000
 
     -- Control signals 1541
     m(0).side         <= '0';
@@ -537,11 +543,20 @@ begin
     m(0).cia_flag_i   <= '1';
     m(0).power_led    <= '1';
     
+    -- Control signals 1571
+    m(1).side         <= m(1).via1_port_a_i(2);
+    m(1).two_MHz      <= m(1).via1_port_a_i(5);
+    m(1).fast_ser_dir <= m(1).via1_port_a_i(1);
+    m(1).soe          <= via2_ca2_i;
+    m(1).cia_port_a_i <= cia_port_a_o or not cia_port_a_t; -- CIA ports are not used
+    -- m(1).cia_port_b_i <= cia_port_b_o or not cia_port_b_t; -- CIA ports are not used
+    m(1).power_led    <= '1';
+    
     -- Control signals 1581
-    m(1).side         <= m(1).cia_port_a_i(0);
-    m(1).two_MHz      <= '1';
-    m(1).fast_ser_dir <= m(1).cia_port_b_i(5);
-    m(1).soe          <= '0';
+    m(2).side         <= m(2).cia_port_a_i(0);
+    m(2).two_MHz      <= '1';
+    m(2).fast_ser_dir <= m(2).cia_port_b_i(5);
+    m(2).soe          <= '0';
 
 -----------------------------------------
 -- 1581 section
@@ -551,49 +566,49 @@ begin
         signal my_data_out  : std_logic;
         signal clock_out    : std_logic;
     begin
-        m(1).cia_port_b_i(7) <= not atn_i;    -- assume that this signal (from 74LS14) wins
-        m(1).cia_port_b_i(6) <= (cia_port_b_o(6) or not cia_port_b_t(6)) and write_prot_n; 
-        m(1).cia_port_b_i(5) <= (cia_port_b_o(5) or not cia_port_b_t(5));
-        m(1).cia_port_b_i(4) <= (cia_port_b_o(4) or not cia_port_b_t(4));
-        m(1).cia_port_b_i(3) <= (cia_port_b_o(3) or not cia_port_b_t(3));
-        m(1).cia_port_b_i(2) <= not clk_i;    -- assume that this signal (from 74LS14) wins
-        m(1).cia_port_b_i(1) <= (cia_port_b_o(1) or not cia_port_b_t(1));
-        m(1).cia_port_b_i(0) <= not data_i;
+        m(2).cia_port_b_i(7) <= not atn_i;    -- assume that this signal (from 74LS14) wins
+        m(2).cia_port_b_i(6) <= (cia_port_b_o(6) or not cia_port_b_t(6)) and write_prot_n; 
+        m(2).cia_port_b_i(5) <= (cia_port_b_o(5) or not cia_port_b_t(5));
+        m(2).cia_port_b_i(4) <= (cia_port_b_o(4) or not cia_port_b_t(4));
+        m(2).cia_port_b_i(3) <= (cia_port_b_o(3) or not cia_port_b_t(3));
+        m(2).cia_port_b_i(2) <= not clk_i;    -- assume that this signal (from 74LS14) wins
+        m(2).cia_port_b_i(1) <= (cia_port_b_o(1) or not cia_port_b_t(1));
+        m(2).cia_port_b_i(0) <= not data_i;
     
-        m(1).cia_port_a_i(7) <= (cia_port_a_o(7) or not cia_port_a_t(7)) and disk_change_n;
-        m(1).cia_port_a_i(6) <= (cia_port_a_o(6) or not cia_port_a_t(6));
-        m(1).cia_port_a_i(5) <= (cia_port_a_o(5) or not cia_port_a_t(5));
-        m(1).cia_port_a_i(4) <= (cia_port_a_o(4) or not cia_port_a_t(4)) and drive_address(1);   
-        m(1).cia_port_a_i(3) <= (cia_port_a_o(3) or not cia_port_a_t(3)) and drive_address(0);   
-        m(1).cia_port_a_i(2) <= (cia_port_a_o(2) or not cia_port_a_t(2));
-        m(1).cia_port_a_i(1) <= (cia_port_a_o(1) or not cia_port_a_t(1)) and rdy_n;
-        m(1).cia_port_a_i(0) <= (cia_port_a_o(0) or not cia_port_a_t(0)); 
+        m(2).cia_port_a_i(7) <= (cia_port_a_o(7) or not cia_port_a_t(7)) and disk_change_n;
+        m(2).cia_port_a_i(6) <= (cia_port_a_o(6) or not cia_port_a_t(6));
+        m(2).cia_port_a_i(5) <= (cia_port_a_o(5) or not cia_port_a_t(5));
+        m(2).cia_port_a_i(4) <= (cia_port_a_o(4) or not cia_port_a_t(4)) and drive_address(1);   
+        m(2).cia_port_a_i(3) <= (cia_port_a_o(3) or not cia_port_a_t(3)) and drive_address(0);   
+        m(2).cia_port_a_i(2) <= (cia_port_a_o(2) or not cia_port_a_t(2));
+        m(2).cia_port_a_i(1) <= (cia_port_a_o(1) or not cia_port_a_t(1)) and rdy_n;
+        m(2).cia_port_a_i(0) <= (cia_port_a_o(0) or not cia_port_a_t(0)); 
     
-        m(1).cia_flag_i   <= atn_i;  -- active low atn signal
+        m(2).cia_flag_i   <= atn_i;  -- active low atn signal
 
-        m(1).data_o <= not my_data_out and not (atn_ack and not atn_i) and my_fast_data_out;
-        m(1).clk_o  <= not clock_out;
-        m(1).atn_o  <= '1';
+        m(2).data_o <= not my_data_out and not (atn_ack and not atn_i) and my_fast_data_out;
+        m(2).clk_o  <= not clock_out;
+        m(2).atn_o  <= '1';
 
         -- Parallel Cable not defined
-        m(1).par_data_o       <= X"FF";
-        m(1).par_data_t       <= X"00";
-        m(1).par_hsout_o      <= '1';
-        m(1).par_hsout_t      <= '0';
-        m(1).par_hsin_o       <= '1';
-        m(1).par_hsin_t       <= '0';
+        m(2).par_data_o       <= X"FF";
+        m(2).par_data_t       <= X"00";
+        m(2).par_hsout_o      <= '1';
+        m(2).par_hsout_t      <= '0';
+        m(2).par_hsin_o       <= '1';
+        m(2).par_hsin_t       <= '0';
 
         -- write_prot_n_i  <= cia_port_b_i(6);
-        atn_ack         <= m(1).cia_port_b_i(4);
-        clock_out       <= m(1).cia_port_b_i(3);
-        my_data_out     <= m(1).cia_port_b_i(1);
+        atn_ack         <= m(2).cia_port_b_i(4);
+        clock_out       <= m(2).cia_port_b_i(3);
+        my_data_out     <= m(2).cia_port_b_i(1);
         
         --disk_change_n_i     <= cia_port_a_i(7);
-        m(1).act_led        <= m(1).cia_port_a_i(6);
-        m(1).power_led      <= m(1).cia_port_a_i(5);
+        m(2).act_led        <= m(2).cia_port_a_i(6);
+        m(2).power_led      <= m(2).cia_port_a_i(5);
         --drive_address_i(1)  <= cia_port_a_i(4);
         --drive_address_i(0)  <= cia_port_a_i(3);
-        m(1).motor_sound_on <= not m(1).cia_port_a_i(2);
+        m(2).motor_sound_on <= not m(2).cia_port_a_i(2);
         --rdy_n_i             <= cia_port_a_i(1);
         --side_0_i            <= cia_port_a_i(0);
     end block;
@@ -605,9 +620,10 @@ begin
     via2_cb2_i       <= via2_cb2_o or not via2_cb2_t;
     via2_ca2_i       <= via2_ca2_o or not via2_ca2_t;
  
-    -- Via Port A is used in the 1541 for the parallel interface (SpeedDos / DolphinDos)
+    -- Via Port A is used in the 1541 for the parallel interface (SpeedDos / DolphinDos), but in the 1571 some of the pins are connected internally
     m(0).via1_cb1_i       <= par_hsin_i;
     m(1).via1_cb1_i       <= via1_cb1_o or not via1_cb1_t;
+    m(2).via1_cb1_i       <= via1_cb1_o or not via1_cb1_t;
     
     m(0).par_data_o       <= via1_port_a_o;
     m(0).par_data_t       <= via1_port_a_t;
@@ -618,10 +634,20 @@ begin
         
     m(0).via1_port_a_i    <= par_data_i;
 
-    m(1).via1_port_a_i    <= X"FF"; -- Don't care. 
+    m(1).via1_port_a_i(7) <= (via1_port_a_o(7) or not via1_port_a_t(7)) and so_n; -- Byte ready in schematic. Our byte_ready signal is not yet masked with so_e
+    m(1).via1_port_a_i(6) <= (via1_port_a_o(6) or not via1_port_a_t(6)); -- ATN OUT (not connected)
+    m(1).via1_port_a_i(5) <= (via1_port_a_o(5) or not via1_port_a_t(5)); -- 2 MHz mode
+    m(1).via1_port_a_i(4) <= (via1_port_a_o(4) or not via1_port_a_t(4));
+    m(1).via1_port_a_i(3) <= (via1_port_a_o(3) or not via1_port_a_t(3));
+    m(1).via1_port_a_i(2) <= (via1_port_a_o(2) or not via1_port_a_t(2)); -- SIDE
+    m(1).via1_port_a_i(1) <= (via1_port_a_o(1) or not via1_port_a_t(1)); -- SER_DIR
+    m(1).via1_port_a_i(0) <= not track_0; -- assuming that the LS14 always wins
+
+    m(2).via1_port_a_i    <= X"FF"; -- Don't care. 
     
     m(0).via1_ca2_i  <= par_hsout_i;
-    m(1).via1_ca2_i  <= '1';
+    m(1).via1_ca2_i  <= write_prot_n;    -- only in 1571
+    m(2).via1_ca2_i  <= '1';
 
     -- Do the same for VIA 2. Port A should read the pin, Port B reads the output internally, so for port B only actual input signals should be connected    
     via2_port_b_i(7) <= sync;
@@ -633,7 +659,7 @@ begin
     via2_port_b_i(1) <= '1'; -- Step
     via2_port_b_i(0) <= '1'; -- Step   
     
-    b1541: block
+    b1541_1571: block
         signal atn_ack          : std_logic;
         signal my_clk_out       : std_logic;
         signal my_data_out      : std_logic;
@@ -647,6 +673,11 @@ begin
         m(0).clk_o  <= not my_clk_out;
         m(0).atn_o  <= '1';
 
+        -- Serial bus pins 1571
+        m(1).data_o <= not my_data_out and my_fast_data_out and (not (atn_ack xor (not atn_i)));
+        m(1).clk_o  <= not my_clk_out;
+        m(1).atn_o  <= '1';
+
         -- Because Port B reads its own output when set to output, we do not need to consider the direction here
         via1_port_b_i(7) <= not atn_i;
         via1_port_b_i(6) <= drive_address(1); -- drive select
@@ -656,25 +687,43 @@ begin
         via1_port_b_i(2) <= not (clk_i and not my_clk_out);
         via1_port_b_i(1) <= '1'; -- data out  - PUP
         via1_port_b_i(0) <= not (data_i and not my_data_out and (not (atn_ack xor (not atn_i))));
+
+        -- Parallel Cable connects to 6526 port B on a 1571
+        m(1).cia_port_b_i     <= par_data_i;
+        m(1).cia_flag_i       <= par_hsin_i;
+        
+        m(1).par_data_o       <= cia_port_b_o;
+        m(1).par_data_t       <= cia_port_b_t;
+        m(1).par_hsout_o      <= cia_pc_o;
+        m(1).par_hsout_t      <= '1'; -- PC is always output
+        m(1).par_hsin_o       <= '1';
+        m(1).par_hsin_t       <= '0'; -- FLAG is always input
     end block;
 
     m(0).act_led  <= (via2_port_b_o(3) or not via2_port_b_t(3));
+    m(1).act_led  <= (via2_port_b_o(3) or not via2_port_b_t(3));
     m(0).motor_on <= (via2_port_b_o(2) or not via2_port_b_t(2));
-    m(1).motor_on <= '0'; -- disable memory access to GCR memory
+    m(1).motor_on <= (via2_port_b_o(2) or not via2_port_b_t(2));
+    m(2).motor_on <= '0'; -- disable memory access to GCR memory
     m(0).motor_sound_on <= m(0).motor_on;
+    m(1).motor_sound_on <= m(1).motor_on;
     m(0).step(0)        <= via2_port_b_o(0) or not via2_port_b_t(0);
     m(0).step(1)        <= via2_port_b_o(1) or not via2_port_b_t(1);
+    m(1).step(0)        <= via2_port_b_o(0) or not via2_port_b_t(0);
+    m(1).step(1)        <= via2_port_b_o(1) or not via2_port_b_t(1);
     m(0).wd_stepper     <= '0';
-    m(1).wd_stepper     <= '1';
+    m(1).wd_stepper     <= '0';
+    m(2).wd_stepper     <= '1';
     m(0).stepper_en     <= m(0).motor_on;
-    m(1).stepper_en     <= '1';
+    m(1).stepper_en     <= m(1).motor_on;
+    m(2).stepper_en     <= '1';
         
     mode         <= via2_cb2_i; -- don't care for 1581
     rate_ctrl(0) <= via2_port_b_o(5) or not via2_port_b_t(5); -- don't care for 1581
     rate_ctrl(1) <= via2_port_b_o(6) or not via2_port_b_t(6); -- don't care for 1581
     so_n         <= byte_ready or not mm.soe; -- soe will be '0' for 1581
 
-    -- This applies to the 1581
+    -- This applies to 1571 and 1581
     -- my_fast_data_out and fast_clk_o will be '1' for 1541, because fast_ser_dir is defined as '0' for 1541.
     my_fast_data_out  <= (cia_sp_o or not cia_sp_t) or not mm.fast_ser_dir; -- active low!
     cia_sp_i          <= (cia_sp_o or not cia_sp_t) when mm.fast_ser_dir = '1' else

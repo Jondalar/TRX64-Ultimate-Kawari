@@ -25,9 +25,11 @@ int op_set_basic_rom(CoreCtx *c, const OpArgs &a, OpOut &o);
 int op_set_char_rom(CoreCtx *c, const OpArgs &a, OpOut &o);
 int op_set_1541_rom(CoreCtx *c, const OpArgs &a, OpOut &o);
 int op_set_1581_rom(CoreCtx *c, const OpArgs &a, OpOut &o);
+int op_set_1571_rom(CoreCtx *c, const OpArgs &a, OpOut &o);
 int op_set_jiffy_kernal(CoreCtx *c, const OpArgs &a, OpOut &o);
 int op_set_jiffy_rom(CoreCtx *c, const OpArgs &a, OpOut &o);
 int op_set_jiffy_rom1581(CoreCtx *c, const OpArgs &a, OpOut &o);
+int op_set_jiffy_rom1571(CoreCtx *c, const OpArgs &a, OpOut &o);
 int fx_romset(CoreCtx *c, const OpArgs &a, OpOut &o);              // K11: the apply of "ROM Set"
 int op_unlink(CoreCtx *c, const OpArgs &a, OpOut &o);
 int op_load_kernal(CoreCtx *c, const OpArgs &a, OpOut &o);

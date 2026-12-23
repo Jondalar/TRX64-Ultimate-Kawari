@@ -1,7 +1,11 @@
 # The TRX64 SDK that software/trx64uk builds against (U18). fetch_sdk.sh checks the tarball against this file and
 # unpacks it into software/trx64uk/.sdk/ (not in git).
-# RELEASE: 0.7.0 (base 4.5, ABI major 4), the GitHub release sdk_release `sdk-0.7.0` of the repository sdk_repository, trx64-mc/sdk-foundation (2026-12-20,
-# commit e626fd47): the SDK moved there from MultiCore's builds repository (MultiCore T334 D2, D3; MultiCore publishes no SDK release any more). For trx64uk
+# RELEASE: 0.7.5 (base 4.5, ABI major 4), the GitHub release sdk_release `sdk-0.7.5` of the repository sdk_repository, trx64-mc/sdk-foundation (2026-12-22,
+# commit ee5c8b1c), for K15: the drive library's "Drive model" (drive.set_model: Auto, 1541, 1571, 1581; MultiCore T332 D3) and the 1571 where the
+# gateware takes a 1 in the drive type register. Since 0.7.0: 0.7.1 the trap entry's targets beside the start-up code (large apps link again); 0.7.2 the
+# token file read off the UI task; 0.7.3 the harness packs a core with a hooks library with its TOML B's libraries; 0.7.4 an XInput pad plugged in before
+# the start is claimed. API headers as 0.7.0's.
+# Before it: 0.7.0 (base 4.5), the release `sdk-0.7.0` of trx64-mc/sdk-foundation (2026-12-20, commit e626fd47): the SDK moved there from MultiCore's builds repository (MultiCore T334 D2, D3; MultiCore publishes no SDK release any more). For trx64uk
 # since 0.6.3: 0.6.4 the base's operation config.load_job (T312); 0.6.5 the base's rows "ROM <role>" for desc.toml's [[rom]] (T311: in no tab of our
 # menu; a choice set through REST or a .cfg is what the start and machine.put_builtin_rom put) and the host's "Joystick in menus" (T287, Off by default:
 # the menu reads no joystick line); 0.6.6 SvcSettings::set_text (T323, base 4.3: a file row's operation keeps the path it is given, K14 step 2); 0.6.7
@@ -31,15 +35,15 @@
 # our Gitea registry (U20: Gitea is the archive; a registry upload is Alex's), so the pin names no sdk_package and --download refuses.
 # build.sh checks the unpacked VERSION against source_commit and the hashes below. The SDK ships no app image (since 0.4.0): the app is linked
 # here from the base archive (pack_cor.sh), and base_archive_sha256 is the hash of its lib/libtrxbase.a as VERSION names it.
-sdk_version=0.7.0
-sdk_tarball=trx64-sdk-0.7.0.tar.gz
-sdk_tarball_sha256=dd0d2c1c3254c20186f7b1a78b7e673f418b81fa52b5d542d5f9c6b386b3fe3d
+sdk_version=0.7.5
+sdk_tarball=trx64-sdk-0.7.5.tar.gz
+sdk_tarball_sha256=ee41eafcbc6d5050b9a2d755d7726c42a27424831825481349f9685015f62fc4
 source_branch=main
-source_commit=e626fd47
+source_commit=ee5c8b1c
 base_api=4.5
 abi_major=4
 api_headers_sha256=b06c3e04388750757aded47aac3501f5d76aee67d854bd65317487944b888e7b
-base_archive_sha256=2eb11d83e8c1053b1a473fd725f4801fb31ce3f39f0a6adb6d987d5ca896286d
+base_archive_sha256=baed017f69961ee576071039add4f85fc4f5a2c707a723107bff89081ab79d19
 # The online search is no sub-app any more (base 4.0, D58): apps/online is linked into the app from app/toml_b.toml. The release's unzip.u2a is not taken.
-sdk_release=sdk-0.7.0
+sdk_release=sdk-0.7.5
 sdk_repository=trx64-mc/sdk-foundation

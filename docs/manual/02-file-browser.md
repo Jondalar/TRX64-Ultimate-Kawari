@@ -39,7 +39,7 @@ Entries added by installed apps follow at the end ([8. Apps](08-apps.md)).
 
 ## Per file type
 
-**Disk images (.d64, .g64)**
+**Disk images (.d64, .g64, .d71, .g71, .d81)**
 
 ![Context menu of a D64](img/context-d64.png)
 
@@ -55,8 +55,9 @@ The Commodore look shows Run Disk first. Disk images open like folders (cursor r
 their files; a program inside offers **Mount & Run** (mount, then load over DMA and run) and
 **Real Run** (mount, then a real `LOAD` over the serial bus and run).
 
-`.d71`, `.d81` and `.dnp` cannot be mounted: the drive is a 1541 only. `.g71` mounts as a 1541
-disk.
+Drive A is a 1541, a 1571 or a 1581 (Drive model, [4.](04-settings.md)): under Auto a `.d71` or `.g71` makes it a 1571, a
+`.d81` a 1581. `.g64` and `.g71` offer no read-only mount, Browse or the files inside; a `.d81` no unlinked mount. A `.dnp` is
+for the GEOS RAM drives only (Load into MP3 Drv).
 
 **Programs (.prg, .p00)**
 

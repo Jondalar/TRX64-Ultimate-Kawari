@@ -24,24 +24,26 @@ The run, in a work directory made for it (--work: a new or empty directory, else
    image the bundle carries.
  - The stick: cores/<id>.cor, and the core folder's ROMs cores/<id>/roms/{basic,kernal,chars,1541-ii}.bin from the emulator's ROM
    folder (copied into the work directory), with the three JiffyDOS test ROMs beside them (K14: a bare name is read there); k11/ holds
-   the test ROMs, files of a wrong size or reset vector, two long folders and three .cfg files of the ROM row checks (K14). The SD
+   the test ROMs, files of a wrong size or reset vector, two long folders and three .cfg files of the ROM row checks (K14); k15/ the
+   emulator's 1571 ROM, a two-sided .d71 and a REU with a GEOS 1571 RAM drive (K15). The SD
    card: an empty FAT volume, built by a first short ue2emu run with --usb-dir (ue2emu builds a volume from a directory only for a
    stick; --sd takes an image).
  - ue2emu headless at full speed, the hand-over page naming /Usb0/cores/<id>.cor: the application reads records 6, 7 and 8 from
    there. The control port (docs/specs/S08) and the forward of the guest's TCP 80 (REST) are on free ports of 127.0.0.1.
  - It waits for READY. from the C64 the application started (wait_ready: ue2emu's C64 shows READY. before the core's start) and
    prints the screen with the times of the steps; exports the list (when the service asks for a token, as it does when the core
-   folder exists, POST /v1/ui/grant gets one); runs the ROM row checks (K14 step 2, k14_checks: the eight file rows set by path through
+   folder exists, POST /v1/ui/grant gets one); runs the ROM row checks (K14 step 2, k14_checks: the ten file rows (K15: the 1571's two) set by path through
    REST, a wrong file refused, "" back to the built-in ROM, a bare name read in the core's own roms folder, F3 is the row's operation)
    and the JiffyDOS checks (K11, k11_checks:
    test ROMs made from the emulator's own on the stick's k11/ and in the roms folder, the ROM set across menu Resets, the C64 reading the
-   KERNAL and the drive's ROM back); a failure is exit 2; ends ue2emu
+   KERNAL and the drive's ROM back) and the 1571 checks (K15, k15_checks: the drive model and the .d71 refused on ue2emu's 1541-only drive,
+   the 1571 ROM row, the GEOS 1571 RAM drive's two sides); a failure is exit 2; ends ue2emu
    (control `quit`, then its process group) and prints the lines of its log that show the start: the image, the hand-over, the
    core identified, the libraries loaded, the menu's refusals, the files written, a halt, the time emulated.
  - It writes the list to --out (else stdout). --check compares the list with the golden as sets of lines (blank and # lines of the
    golden left out, as descrec.py's load_ops does).
 Everything but the list goes to stderr. Exit 0: done (and the list equals the golden); 1: the list differs from the golden; 2: no
-list, a ROM row or a JiffyDOS check failed (the reason, and the end of ue2emu's log).
+list, a ROM row, a JiffyDOS or a 1571 check failed (the reason, and the end of ue2emu's log).
 Defaults: --ue2emu $UE2EMU, else ~/Development/u64-emulator/target/release/ue2emu; --roms $UE2EMU_ROMS, else
 ~/Development/u64-emulator/firmware/1541ultimate/roms; --timeout 300, the seconds from ue2emu's start to the exported list (ue2emu
 gets --max-seconds of that plus 60, so it ends by itself when this script cannot end it).
@@ -562,10 +564,10 @@ class Bench:
     def __init__(self, rest, ctl, tag):
         self.rest, self.ctl, self.tag = rest, ctl, tag
 
-    def op(self, name, want_ok=True, **a):
-        j = self.rest.post("/v1/ops/%s?%s" % (name, urllib.parse.urlencode(a)))
+    def op(self, op_name, want_ok=True, **a):                       # op_name: the operations' own argument "name" goes in **a
+        j = self.rest.post("/v1/ops/%s?%s" % (op_name, urllib.parse.urlencode(a)))
         if bool(j.get("code", 0) == 0) != want_ok:
-            raise Failed("%s: %s %s: %s (wanted %s)" % (self.tag, name, a, j, "success" if want_ok else "a refusal"))
+            raise Failed("%s: %s %s: %s (wanted %s)" % (self.tag, op_name, a, j, "success" if want_ok else "a refusal"))
         return j
 
     def setting(self, key):
@@ -679,22 +681,26 @@ def k14_files(roms, stick):
     return b[bo:bo + 4], c[co:co + 4]
 
 
-# the eight rows: key, operation (F3's "Set as ..." too), a file of the wrong size; then the files of a bad reset vector; then a file each row takes
+# the ten rows (K15: the 1571's two): key, operation (F3's "Set as ..." too), a file of the wrong size; then the files of a bad reset vector; then a file each
+# row takes
 K14_ROWS = (("Kernal ROM", "c64.set_kernal_rom", "k14c.bin"), ("Basic ROM", "c64.set_basic_rom", "k14c.bin"), ("Char ROM", "c64.set_char_rom", "jk.bin"),
             ("ROM for 1541 mode", "drive.set_1541_rom", "jk.bin"), ("ROM for 1581 mode", "drive.set_1581_rom", "jd1541.bin"),
             ("JiffyDOS Kernal", "c64.set_jiffy_kernal", "jd1541.bin"), ("JiffyDOS 1541 ROM", "drive.set_jiffy_rom", "jk.bin"),
-            ("JiffyDOS 1581 ROM", "drive.set_jiffy_rom1581", "jd1541.bin"))
+            ("JiffyDOS 1581 ROM", "drive.set_jiffy_rom1581", "jd1541.bin"), ("ROM for 1571 mode", "drive.set_1571_rom", "jd1541.bin"),
+            ("JiffyDOS 1571 ROM", "drive.set_jiffy_rom1571", "jd1541.bin"))
 K14_NOVEC = (("Kernal ROM", "jkbad.bin"), ("ROM for 1541 mode", "jd1541bad.bin"), ("ROM for 1581 mode", "r1581bad.bin"), ("JiffyDOS Kernal", "jkbad.bin"),
-             ("JiffyDOS 1541 ROM", "jd1541bad.bin"), ("JiffyDOS 1581 ROM", "r1581bad.bin"))
+             ("JiffyDOS 1541 ROM", "jd1541bad.bin"), ("JiffyDOS 1581 ROM", "r1581bad.bin"), ("ROM for 1571 mode", "r1581bad.bin"),
+             ("JiffyDOS 1571 ROM", "r1581bad.bin"))
 K14_GOOD = (("Kernal ROM", "jk.bin"), ("Basic ROM", "k14b.bin"), ("Char ROM", "k14c.bin"), ("ROM for 1541 mode", "jd1541.bin"), ("ROM for 1581 mode", "r1581.bin"),
-            ("JiffyDOS Kernal", "jk.bin"), ("JiffyDOS 1541 ROM", "jd1541.bin"), ("JiffyDOS 1581 ROM", "r1581.bin"))
+            ("JiffyDOS Kernal", "jk.bin"), ("JiffyDOS 1541 ROM", "jd1541.bin"), ("JiffyDOS 1581 ROM", "r1581.bin"), ("ROM for 1571 mode", "r1581.bin"),
+            ("JiffyDOS 1571 ROM", "r1581.bin"))
 
 
 def k14_checks(rest, ctl, stock):
-    """S3 (step 2): the eight rows are file rows, empty at the start; each set by path through REST settings.set (the row's operation) is kept and reads
+    """S3 (step 2): the ten rows (K15: with the 1571's) are file rows, empty at the start; each set by path through REST settings.set (the row's operation) is kept and reads
     back as the path, a file of the wrong size or (KERNAL, drive ROM) without reset vector is refused with the row unchanged; Kernal, Basic and Char
-    act at once, the 1541 at the drive's next reset (ue2emu's drive takes a ROM only then), the 1581 rows are read back as rows only (the drive is no
-    1581 here), the JiffyDOS rows at the next reset (k11_checks); "" (No file) clears a row and the built-in ROM runs again. D1: a bare name, through
+    act at once, the 1541 at the drive's next reset (ue2emu's drive takes a ROM only then), the 1571 and 1581 rows are read back as rows only (the drive
+    is neither here), the JiffyDOS rows at the next reset (k11_checks); "" (No file) clears a row and the built-in ROM runs again. D1: a bare name, through
     the operation and from a .cfg ("Load settings" keeps the text without the operation), is read in the own roms folder. D4: F3's operation is the
     row's, which keeps up to 127 characters (REST settings.set 63). stock: the stock bytes at the markers: KERNAL, drive ROM, BASIC, character ROM."""
     b = Bench(rest, ctl, "k14")
@@ -768,6 +774,85 @@ def k14_checks(rest, ctl, stock):
     b.expect("D4 both rows empty again: the built-in ROMs", (b.kernal(), b.drive()), (stock_k, stock_d))
 
 
+# ---- K15: the 1571 (drive model, its disks, the GEOS 1571 RAM drive) ------------------------------------------------------------------------------
+# ue2emu runs with --trx-io (BOARD), where its drive type register takes no write and reads 0 (ue2-core devices/drives.rs, S43): the drive library finds a
+# 1541 only (d1541_drive.cc attach: neither multi_ nor can_1571), as on a gateware before K1.8. So what runs here is the app's side that needs no 1571: the
+# row "Drive model" and the library's refusal on such a gateware, the 1571 ROM row, Create blank D71 and a .d71 refused with the reason, and the GEOS RAM
+# drive of type $82 with its two sides apart. That the 1571 runs is the gateware bench's (designs/c64_kawari/sim/drive1571) and the board's (K15 S1-S3).
+K15_DIR = "k15"
+K15_SIDE = 174848                                                   # one side of a .d71 (683 blocks)
+K15_SIDE1_AT = 700 * 256                                            # where a 1571 RAM drive keeps side 1 (Gideon's filetype_d64.cc loadMP3_st)
+K15_BANK = 2                                                        # the RAM drive's first bank ($7DC7): REU byte 0x20000
+
+
+def k15_files(roms, stick):
+    """k15/: 1571.bin (the emulator's 1571 ROM), side2.d71 (two sides of different bytes) and geos1571.reu (a REU whose GEOS RAM drive A is a 1571 at bank 2:
+    type $82 at $BB0E, $02 at $7DC7). Returns the .d71's bytes."""
+    d = os.path.join(stick, K15_DIR)
+    os.makedirs(d)
+    shutil.copyfile(os.path.join(roms, "1571.bin"), os.path.join(d, "1571.bin"))
+    img = bytes(i % 251 for i in range(K15_SIDE)) + bytes((i % 241) ^ 0x5A for i in range(K15_SIDE))
+    with open(os.path.join(d, "side2.d71"), "wb") as f:
+        f.write(img)
+    reu = bytearray((K15_BANK << 16) + K15_SIDE1_AT + K15_SIDE)       # zeros over the drive's place too, so each load of it clears what was there
+    reu[0x7DC7] = K15_BANK
+    reu[0xBB0E] = 0x82
+    with open(os.path.join(d, "geos1571.reu"), "wb") as f:
+        f.write(reu)
+    return img
+
+
+def k15_reu(b, at, n=8):
+    """n bytes of the REU at `at`, as the C64 sees them: its REU's DMA ($DF01-$DF0A, REU to C64, immediate) into $033C, then read from there."""
+    b.basic("1poke57090,60:poke57091,3:poke57092,%d:poke57093,%d:poke57094,%d" % (at & 0xFF, (at >> 8) & 0xFF, at >> 16))
+    b.basic("2poke57095,%d:poke57096,0:poke57098,0:poke57089,145" % n)
+    b.basic("run")
+    return base64.b64decode(b.op("machine.read_mem", address=828, length=n).get("data", ""))
+
+
+def k15_checks(rest, ctl, stick, img):
+    """S1 "Drive model" is Auto, drive A the 1541; on ue2emu's 1541-only drive 1571 is refused with the reason and the drive stays; S2 the 1571 ROM row (F3's
+    operation) keeps the path; S3 Create blank D71 and a .d71 to mount, both needing a 1571, are refused with the reason; S6 the GEOS 1571 RAM drive:
+    the menu sees its type, a .d71 goes in with side 1 at 700 blocks (read back through the C64's REU DMA), Save MP3 writes both sides in order (saved to
+    the medium the menu saves to, cleared, loaded again, read back)."""
+    b = Bench(rest, ctl, "k15")
+    usb = "/Usb0/%s/" % K15_DIR
+    b.expect("S1 Drive model: Auto at the start", b.setting("Drive model"), "Auto")
+    b.expect("S1 Auto without a disk: drive A is the 1541", b.state("hw.drive_a"), "1541")
+    b.op("settings.set", key="Drive model", value="1571")          # REST answers "<label>: <value>" (settings_ops.cc); the apply's message is its op's
+    msg = b.op("drive.set_model", value=2).get("msg", "")
+    b.expect("S1 Drive model 1571 on a drive without it (ue2emu): the library says so, drive A stays the 1541",
+             (msg, b.state("hw.drive_a")), ("This gateware has no 1571.", "1541"))
+    b.op("settings.set", key="Drive model", value="Auto")
+    msg = b.op("drive.set_1571_rom", path=usb + "1571.bin").get("msg", "")
+    b.expect("S2 F3 Set as 1571 ROM: the row holds the path", (b.setting("ROM for 1571 mode"), msg.startswith("1571.bin is the ROM for 1571 mode")),
+             (usb + "1571.bin", True))
+    msg = b.op("drive.create", want_ok=False, path=usb + "blank.d71", format="d71", name="").get("msg", "")
+    b.expect("S3 Create blank D71 on a 1541-only drive: refused with the reason, no file",
+             ("needs the 1571" in msg, os.path.exists(os.path.join(stick, K15_DIR, "blank.d71"))), (True, False))
+    msg = b.op("drive.mount", want_ok=False, slot="iec:drive_a", path=usb + "side2.d71", mode="rw").get("msg", "")
+    b.expect("S3 Mount a .d71 on a drive without the 1571: refused (the library's \"no disk image\"), drive A the 1541",
+             (msg, b.state("hw.drive_a")), ("side2.d71 is no disk image (.d64, .g64 or .d81).", "1541"))
+    b.op("reu.load", path=usb + "geos1571.reu")
+    b.expect("S6 GEOS RAM drive A of type $82: the menu sees a 1571", b.state("reu.mp3.a"), "1571")
+    msg = b.op("reu.load_mp3", path=usb + "side2.d71", drive=0).get("msg", "")
+    b.expect("S6 Load into MP3 drv A: both sides", msg.startswith("Bytes loaded: %d " % (2 * K15_SIDE)), True)
+    b.op("settings.set", key="RAM Expansion Unit", value="Enabled")
+    at = K15_BANK << 16
+    want = (img[:8], img[K15_SIDE:K15_SIDE + 8], bytes(8))
+    b.expect("S6 the REU (the C64's DMA): side 0 at the drive's bank, side 1 at 700 blocks after it, nothing between",
+             (k15_reu(b, at), k15_reu(b, at + K15_SIDE1_AT), k15_reu(b, at + K15_SIDE)), want)
+    msg = b.op("machine.save_mp3", drive=0, name="k15mp3").get("msg", "")
+    saved = re.match(r"Saved (\S+) \(", msg)
+    b.expect("S6 Save MP3 drv A: a .d71 of both sides", (saved is not None and saved.group(1).endswith("/k15mp3.d71"), "(342 KB)" in msg), (True, True))
+    b.op("reu.load", path=usb + "geos1571.reu")                      # the drive's place cleared, the file back in
+    b.op("reu.load_mp3", path=saved.group(1), drive=0)
+    b.expect("S6 the saved .d71 loaded again: side 0 and side 1 in their places (save took both sides in order)",
+             (k15_reu(b, at), k15_reu(b, at + K15_SIDE1_AT), k15_reu(b, at + K15_SIDE)), want)
+    b.op("settings.set", key="RAM Expansion Unit", value="Disabled")
+    b.op("drive.set_1571_rom", path="")
+
+
 # ---- K11: JiffyDOS, the ROM set (continued) -----------------------------------------------------------------------------------------------------
 def k11_checks(rest, ctl, stock_k, stock_d):
     """S1-S4 and the moment (Alex 2026-12-16, T185 D3): a choice changes nothing until the menu's Reset (machine.cold_reset), not even when another
@@ -793,7 +878,7 @@ def k11_checks(rest, ctl, stock_k, stock_d):
     reset()
     expect("S2 JiffyDOS after the reset: the KERNAL marker (by bare name)", kernal(), K11_KMARK)
     expect("S3 JiffyDOS after the reset: the 1541 file's marker (M-R)", drive(), K11_DMARK)
-    expect("S3 the row In use", note(), "Kernal JiffyDOS, 1541 JiffyDOS, 1581 stock")
+    expect("S3 the row In use", note(), "Kernal JiffyDOS, 1541 JiffyDOS, 1571 stock, 1581 stock")
     op("settings.set", want_ok=False, key="JiffyDOS Kernal", value=usb + "jkbad.bin")
     expect("K14 the row's operation refuses a KERNAL without reset vector", b.setting("JiffyDOS Kernal"), "jk.bin")
     op("settings.load_file", path=usb + "bad.cfg")
@@ -841,6 +926,7 @@ def run(args, work, state):
         f.write(cor)
     stock_k, stock_d = k11_files(roms, stick, core)
     stock_b, stock_c = k14_files(roms, stick)
+    img71 = k15_files(roms, stick)
 
     base = [args.ue2emu, "run"] + BOARD + ["--firmware", image, "--roms", roms, "--c64-roms", roms]
     sd = make_sd(base, work)
@@ -868,6 +954,8 @@ def run(args, work, state):
     say("k14: ROM row checks done, %.1f s after ue2emu's start" % (time.time() - t0))
     k11_checks(rest, ctl, stock_k, stock_d)
     say("k11: JiffyDOS checks done, %.1f s after ue2emu's start" % (time.time() - t0))
+    k15_checks(rest, ctl, stick, img71)
+    say("k15: 1571 checks done, %.1f s after ue2emu's start" % (time.time() - t0))
 
 
 def finish(state):

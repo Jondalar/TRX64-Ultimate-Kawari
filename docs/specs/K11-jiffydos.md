@@ -31,7 +31,8 @@ gateware (its own 6502 and VIAs on the IEC bus), JiffyDOS needs ATN, CLOCK and D
   (`menu.toml`): **"ROM set"** (Standard / JiffyDOS, default Standard, `when = "reset"`, apply `c64.fx_romset`), **"JiffyDOS Kernal"** (8 KB),
   **"JiffyDOS 1541 ROM"** (16 or 32 KB) and **"JiffyDOS 1581 ROM"** (32 KB). Since K14 step 2 the three are file rows (the file selector, "No
   file" = empty; their operations `c64.set_jiffy_kernal`, `drive.set_jiffy_rom`, `drive.set_jiffy_rom1581` check the file and keep its path);
-  before, texts with the pick lists `c64.roms_jiffy`, `drive.roms_jiffy1541`, `drive.roms_jiffy1581`.
+  before, texts with the pick lists `c64.roms_jiffy`, `drive.roms_jiffy1541`, `drive.roms_jiffy1581`. Since K15 a fourth, **"JiffyDOS 1571 ROM"**
+  (32 KB, `drive.set_jiffy_rom1571`), for drive A as a 1571.
 - **When (D1):** every choice takes effect at the next reset. "ROM set" is `when = "reset"`: the base shows its ring beside the name and the
   legend "A ring beside a name: the value is used from the next reset" (`menuctl.cc` `row_reset`, T187 D9), says "(takes effect at the next
   reset)" when it is set, and runs its apply at the start and at the menu's Reset with the machine held (`boot.cc` `boot_cold_reset`,
@@ -40,7 +41,7 @@ gateware (its own 6502 and VIAs on the IEC bus), JiffyDOS needs ATN, CLOCK and D
   into the machine (K14 step 2; before, texts whose apply `c64.fx_jiffy_file` did nothing). A warm reset and the C64's own reset button
   change nothing.
 - The row **"In use"** (state `c64.jiffy`), hidden while Standard is in force and chosen (`hide` on `c64.jiffy_std`, no hint, T185 D5): per
-  role "JiffyDOS", "stock" (no file selected) or "stock (refused)", e.g. `Kernal JiffyDOS, 1541 JiffyDOS, 1581 stock`, then what the next
+  role "JiffyDOS", "stock" (no file selected) or "stock (refused)", e.g. `Kernal JiffyDOS, 1541 JiffyDOS, 1571 stock, 1581 stock` (the 1571 since K15), then what the next
   reset changes ("; Standard at the next reset", "; new files at the next reset"; "JiffyDOS at the next reset" while Standard is in force).
   It is there because the base drops an apply's message (`ops_set`); the reason of a refusal goes to the log (`[k11] ...`).
 - F3: "Set as JiffyDOS Kernal" (key J, a `.bin` of 8 KB and a `.64c`), "Set as JiffyDOS 1541 ROM" (key Y, a `.bin` / `.rom` of 16 or 32 KB),
@@ -48,6 +49,7 @@ gateware (its own 6502 and VIAs on the IEC bus), JiffyDOS needs ATN, CLOCK and D
   checked, copied into `/flash/roms` and its name stored in the row (`jiffy_store`; where `/flash` is not writable its own path is stored);
   it runs from the next reset. Since K14 (2026-12-17): nothing is copied, the row stores the file's path, and a bare name is a file of the
   core's own roms folder. Since K14 step 2: F3's operation is the row's own, so a KERNAL without reset vector is refused there too.
+  Since K15: "Set as JiffyDOS 1571 ROM" (key X, a `.bin` / `.rom`, no size_in as the 1581's).
 - Standard is the default and stays it until the person changes it (Alex, MultiCore T185 D4: "NEVER JiffyDOS or the like as the default at
   boot ... only 'stock'"). No hint while the set is Standard (T185 D5).
 - `fx_roms`: the KERNAL is the "JiffyDOS Kernal" file when the set is JiffyDOS and the file passes the check, else what "Kernal ROM" says.

@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 --------------------------------------------------------------------------------
 -- drive_unit: drive A of the Ultimate app (0x10020000): Gideon's multi-mode
--- drive (mm_drive, MultiCore's copy in mm_drive/ without the 1571) as a 1541
--- or a 1581, as the app writes the drive type register (+0x0D: 0 the 1541,
--- 2 the 1581; drive_registers.vhd reads a 1 as the 1541). The 1541 is a 6502
--- with two VIAs and the GCR head on the app's track images in DDR2; the 1581
+-- drive (mm_drive, in mm_drive/ the files of MultiCore's cores/common/cbm_drive,
+-- K15) as a 1541, a 1571 or a 1581, as the app writes the drive type register
+-- (+0x0D: 0 the 1541, 1 the 1571, 2 the 1581). The 1541 is a 6502 with two VIAs
+-- and the GCR head on the app's track images in DDR2; the 1571 the same with
+-- both sides, 2 MHz and the CIA's fast serial (no SRQ line here); the 1581
 -- the 6502 at 2 MHz with the CIA and the WD177x (+0x1800), whose commands
 -- the app serves by DMA into a buffer of its own (irq: one waits). Registers,
 -- parameter RAM and dirty flags as before; drive_mem in front of its memory
