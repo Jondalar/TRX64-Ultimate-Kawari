@@ -1,8 +1,7 @@
 # K8 — Kawari on upstream's main after v1.20 (b1ee5d7): our patch series rebased one by one
 
-**Status:** 🔨 built 2026-12-09 on `main` (no release, Alex): the 29 patches rebased onto Kawari's `main` b1ee5d7 (080102c); run
+**Status:** ✅ done, board tests ok (Alex, 2026-12-27); built 2026-12-09 on `main` (no release, Alex): the 29 patches rebased onto Kawari's `main` b1ee5d7 (080102c); run
 48405069964 green: bitstream `c64uk-9df5a7f148bc6f88` (28,700 LUT, 88.0 %; WNS +0.017 ns), the benches, pre-release `uk-main-080102ce`.
-The board test is open (§5).
 **Repo:** TRX64-Ultimate-Kawari: `cores/icepi/vicii-kawari/hdl` (`addressgen.v`, `colorreg.v`, `common.vh`, `hires_addressgen.v`,
 `pixel_sequencer.v`, `registers_common.vi`, `registers_ram.vi`, `sprites.v`, `vicii.v`, `videoram.v`), `patches-b1ee5d7/` (new, in place of
 `patches-v1.20/`), `PORT.md`; `cores/icepi/vicii_kawari.v`, `vicii_kawari.vh`, `ORIGIN.md` (comments); the bench
@@ -11,7 +10,7 @@ The board test is open (§5).
 **Source (read only):** github.com/randyrossi/vicii-kawari `main` b1ee5d705e8d9233fdaa4455e3b01d90f7f19b0d (2026-12-09); m1nl's fork
 `main` (0ca04f4, nothing newer).
 
-Open (one line, as in the TODO table): board: enhanced sprites, port auto-increment (#45), unlock
+Open (one line, as in the TODO table): none
 
 ## 1. Origin
 
@@ -63,11 +62,12 @@ Not run here: the benches on verilator (the whole core; CI), Vivado. No bench sh
 
 ## 5. Open
 
-- Board (Alex): enhanced sprites (Randy's `enhspr`), a colour write through a port with auto-increment (#45), unlock / lock / unlock (#49).
 - Randy's final 1.20 release: the series moves onto it the same way (a K8 history entry, or a new K number, Alex).
 
 ## 6. Status and history
 
+- 2026-12-27: board (Alex): tested several times with Randy's programs, Impossible Mission Kawari played. Asked whether the open board
+  points (enhanced sprites, #45, unlock) can be ticked off: "Alles ok, abhaken."
 - 2026-12-09: Randy Rossi's note, Alex's go (§1). Series rebased onto b1ee5d7, checked locally (§4).
 - 2026-12-09: pushed (080102c, `[sims]`). Run 48405069964 green. Vivado on Hetzner: `c64uk-9df5a7f148bc6f88`, 28,700 LUT (88.04 %; the
   last figure before, K4's, 28,784), WNS +0.017 ns after post-route `phys_opt_design` (K6's build +0.164 ns). Benches: 10 ran (the others

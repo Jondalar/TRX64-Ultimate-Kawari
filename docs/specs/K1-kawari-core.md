@@ -2,9 +2,9 @@
 
 **Status:** BUILDING, 2026-12-02. Decided: D1-D26 (§2). Open: Q1-Q11 (§3) as far as §2 has not decided them, one at a time with Alex. Built: the repository (D1-D3), K1.1 the
 rename, K1.2 in part (the entry `c64uk-<key>`, `ci/pkg.env`), K1.3's application part and its gateware cut (D7/D8; the build's numbers not
-yet); K1.4 Kawari v1.20 with its extensions (board test open); K1.5 Kawari's picture (benches and synthesis, not on the board); D20 the UDP streams out (benches and synthesis; Q10, Q11 open); K1.6
-the settings: the gateware (bench) and the app (local compile; not yet built by the CI, not on the board); K1.8 all of Kawari's scope
-(D23) and the 1581 (D24): written, not yet built by the CI, not on the board.
+yet); K1.4 Kawari v1.20 with its extensions (on the board); K1.5 Kawari's picture (on the board); D20 the UDP streams out (benches and synthesis; Q10, Q11 open); K1.6
+the settings: the gateware and the app (on the board); K1.8 all of Kawari's scope (D23, on the board)
+and the 1581 (D24, its board test open). Board: Alex, 2026-12-27 (§5).
 **Repo:** Jondalar/TRX64-Ultimate-Kawari (this one). Base: Jondalar/TRX64-Ultimate, branch `u24-c64re` (7f1ceeb, SDK 0.6.1; its fixes up
 to 8438e6f taken over, SDK 0.6.2).
 **Number:** K1 (registry: the TODO table in `TODO.md`; this repository counts K numbers, TRX64-Ultimate's U and T numbers stay theirs).
@@ -193,7 +193,7 @@ TRX64_Ultimate_Kawari oder so"*. The job as handed over: [docs/handover/HANDOVER
 - **K1.4 Kawari v1.20 (U25 A, Q6), then its extensions (U25 B, D2 there).** Built in full, measured against the room K1.3 made.
 - **K1.5 Kawari's picture (Q4, D15, D16; below)**, **K1.6 the settings (Q3; below: the gateware and the app built, not yet by the CI)**, **K1.7 the identity (D6), done 2026-11-29**.
 - **K1.8 all of Kawari's scope (D23) and the 1581 (D24)**: below.
-- **K1.9 Board** (Alex): U25 §5 B6 and S1; the board tests of K1.5, K1.6 and K1.8.
+- **K1.9 Board** (Alex): U25 §5 B6 and S1; the board tests of K1.5, K1.6 and K1.8: ok (Alex, 2026-12-27); the 1581's is open.
 
 ### K1.5 Kawari's picture (D15, D16)
 
@@ -223,8 +223,8 @@ Kawari is built with HAVE_EEPROM: at each restart it reads its settings from an 
 pass in reset that takes the chip model, a pass that writes every byte into its overlay registers, 4.2 ms each), and a register the C64
 writes with the persist flag becomes one WRITE. `cores/icepi/kw_eeprom.v` answers those commands from a 1 KiB image in LUT RAM, in the
 C64's clock before the machine pause's gate; the app reaches the image through `trx_io` page 9. Built: the gateware (patch 0027,
-`kw_eeprom.v`, the wiring, the TOML A block `kawari_eeprom`, the bench `kw_eeprom`) and the app's part (`base/kwcfg.cc`, below; 2026-11-30,
-not yet built by the CI, not on the board).
+`kw_eeprom.v`, the wiring, the TOML A block `kawari_eeprom`, the bench `kw_eeprom`) and the app's part (`base/kwcfg.cc`, below; 2026-11-30;
+on the board: Alex, 2026-12-27).
 
 | part | built | detail |
 |---|---|---|
@@ -675,3 +675,5 @@ caps (25E40202) and the user manual (release 0.3.1: "1541 only") follow with the
   byte after `STA $00`/`STA $01`, not the CPU's; turbo printed. Run 49113293814 green: bitstream `c64uk-6cc400dcfd44a494`
   (28,675 LUT, 87.96 %; WNS +0.009 ns), turbo bench PASS with `port01`'s 1 MHz check (the printed bytes stay in the runner's
   bench log), pre-release `uk-main-8012854b`. Board: open.
+- 2026-12-27: board (Alex): the core tested several times with Randy's programs, Impossible Mission Kawari played. Asked whether K1.5, K1.6
+  and K1.8 can be ticked off: "Alles ok, abhaken." The 1581, D26 and issue 1 were not part of the question and stay open.
