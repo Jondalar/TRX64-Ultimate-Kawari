@@ -27,8 +27,8 @@ sys.path.insert(0, HERE)
 import code_hash  # noqa: E402  (K5: the normaliser of the keys decides "changed" too)
 STEPS = ["Lint", "Unit tests", "What has changed?", "Comparison", "What must be in it", "Build", "Complete and fits", "Tests: mock bitstream -> service",
          "Tests: service -> UI", "Tests: service -> API", "Package", "Emulator tests", "Deliver"]
-BITS = ["c64_kawari"]      # one bitstream lane: the entry c64uk-<key> of ci/keys.sh (every designs/*/build.tcl; c64_kawari is the one the core packs)
-CORES = ["trx64uk"]        # one core lane: software/trx64uk, packed with the bitstream into trx64uk.cor
+BITS = ["c64_kawari"]      # one bitstream lane: the two entries of ci/keys.sh, one per FPGA (every designs/*/build.tcl; c64_kawari is the one the core packs)
+CORES = ["trx64uk"]        # one core lane: software/trx64uk, packed with the bitstreams into trx64uk.cor and trx64uk_100T.cor
 SIMS_GROUPS = 3           # K7 (TRX64-Ultimate U34): runners for the short benches (a long one has its own; scaler took 64 min in run 47684539183)
 
 
@@ -66,7 +66,7 @@ def matrix(sims, runners):
     """The rows of this run: (lane, {step number: what runs there})."""
     rows = [("Every push (tree)", {1: "tree checks", 3: "dispatcher"})]
     for b in BITS:
-        rows.append(("Bitstream " + b, {1: "lint", 2: "sims (%d runners, beside Vivado)" % runners if b in sims else "sims on demand", 3: "key", 6: "Vivado (builder)", 7: "report",
+        rows.append(("Bitstream " + b, {1: "lint", 2: "sims (%d runners, beside Vivado)" % runners if b in sims else "sims on demand", 3: "key", 6: "Vivado (XC7A50T, XC7A100T)", 7: "report",
                                         11: "keep", 13: "to the lanes"}))
     for c in CORES:
         rows.append((c, {1: "lint (reverse lint)", 3: "changed", 6: "build (SDK release, libraries)",

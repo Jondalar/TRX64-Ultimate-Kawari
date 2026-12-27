@@ -19,10 +19,13 @@ takes such a release as it takes the builder's.
 The files of an entry come from a machine that ran the commit's code, so nothing is taken before it passed: plain files with names GitHub keeps,
 no link, no directory; `key` is the entry's key and `from` this commit's abbreviated hash (git's --short=8; each with a newline, as
 ci/bitstream.sh writes them);
-one non-empty <design>.bit per designs/*/build.tcl and no other bitstream; wns.txt one line per design, a number not below zero or `none`.
+one non-empty <design>.bit per designs/*/build.tcl and no other bitstream (K16: <design>_100t.bit in an entry c64uk_100t-<key>), its IDCODE
+that entry's FPGA; wns.txt one line per design, a number not below zero or `none`.
 The release is made as a draft, every upload's digest compared with the file, SHA256SUMS last, then published (a published release is immutable).
 A release that is published already (the builder, or an earlier run) is left as it is; when publishing fails and the release is found published
 afterwards, that one stands. Any other failure deletes the draft.
+K16: an entry of --entries with no directory in DIR is one whose build failed: it is named and left out, so the other part's bitstream is
+published and not built again (the run is red at the bitstream lane, which misses it). No directory at all is an error.
 """
 import argparse
 import glob
@@ -41,7 +44,8 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import publish_release as pr  # noqa: E402  (the API client and the upload of the uk- pre-release, one source)
 
-ENTRY = re.compile(r"^(c64uk)-([0-9a-f]{16})$")
+ENTRY = re.compile(r"^(c64uk(?:_100t)?)-([0-9a-f]{16})$")
+IDCODES = {"c64uk": 0x0362C093, "c64uk_100t": 0x03631093}      # XC7A50T, XC7A100T
 NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$")
 REPORT_SUFFIXES = (".rpt", ".log", ".log.gz", ".steps.txt")
 BODY = "Cache entry `%s`, built from `%s` of the source repository.\n\nSHA256SUMS lists every asset; GitHub shows the same digests."
@@ -71,6 +75,14 @@ def designs():
     return sorted(os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(ROOT, "designs", "*", "build.tcl")))
 
 
+def idcode(path):
+    """The value of the first IDCODE write (type 1, one word) behind the sync word of a 7-series .bit, or None."""
+    data = open(path, "rb").read(1 << 20)
+    p = data.find(b"\xaa\x99\x55\x66")
+    q = data.find(b"\x30\x01\x80\x01", p) if p >= 0 else -1
+    return int.from_bytes(data[q + 4:q + 8], "big") if q >= 0 else None
+
+
 def collect(entry, d, sha, names):
     """(assets [(name, path)], reports [path]) of DIR/<entry>, after the checks of the header."""
     if os.path.islink(d) or not os.path.isdir(d):
@@ -86,7 +98,9 @@ def collect(entry, d, sha, names):
         if st.st_size > pr.MAX_ASSET:
             raise BitsError("%s: %s is larger than %d MiB" % (entry, n, pr.MAX_ASSET >> 20))
         files[n] = p
-    key = ENTRY.match(entry).group(2)
+    kind, key = ENTRY.match(entry).groups()
+    if kind.endswith("_100t"):
+        names = [n + "_100t" for n in names]
     if open(files.get("key", os.devnull)).read() != key + "\n":
         raise BitsError("%s: its file key is not %s" % (entry, key))
     fr = open(files.get("from", os.devnull)).read()
@@ -98,6 +112,9 @@ def collect(entry, d, sha, names):
     for n in names:
         if os.path.getsize(files[n + ".bit"]) == 0:
             raise BitsError("%s: %s.bit is empty" % (entry, n))
+        got = idcode(files[n + ".bit"])
+        if got is None or got & 0x0FFFFFFF != IDCODES[kind]:                       # the top 4 bits are the silicon's version
+            raise BitsError("%s: %s.bit has IDCODE %s, not %08x" % (entry, n, "none" if got is None else "%08x" % got, IDCODES[kind]))
     wns = {}
     for line in open(files.get("wns.txt", os.devnull)):
         m = re.match(r"^([A-Za-z0-9_]+) (none|-?[0-9]+(\.[0-9]+)?)$", line.rstrip("\n"))
@@ -225,6 +242,13 @@ def main(argv=None):
     for e in entries:
         if not isinstance(e, str) or not ENTRY.match(e) or e not in ours:
             raise BitsError("%r is not an entry of this tree (ci/keys.sh: %s)" % (str(e)[:60], " ".join(ours)))
+    built = [e for e in entries if os.path.lexists(os.path.join(a.dir, e))]
+    if not built:
+        raise BitsError("%s holds none of the entries %s" % (a.dir, " ".join(entries)))
+    for e in entries:
+        if e not in built:
+            print("publish_bits: %s was not built: left out" % e)
+    for e in built:
         assets, reports, wns = collect(e, os.path.join(a.dir, e), a.sha, names)
         print("publish_bits: %s from %s: %s; WNS %s" % (e, a.sha[:8], ", ".join(n for n, _ in assets), ", ".join("%s %s" % kv for kv in sorted(wns.items()))))
         publish(api, repo, prefix + "bit-" + e, e, a.sha, assets, reports)

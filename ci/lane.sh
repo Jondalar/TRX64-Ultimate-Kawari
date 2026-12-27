@@ -6,7 +6,8 @@
 # lane and the lanes that need it.
 #
 #   ci/lane.sh <lane> <step>
-#     bits:c64_kawari   key | fetch | report     (the entry c64uk-<key> of ci/keys.sh: the builder builds a missing key, ci/fetch_bits.sh restores it)
+#     bits:c64_kawari   key | fetch | report     (the entries of ci/keys.sh, c64uk-<key> for the XC7A50T and c64uk_100t-<key> for the XC7A100T, K16:
+#                       Vivado has built a missing one, ci/fetch_bits.sh restores them)
 #     core:trx64uk      changed | build | package | deliver | emu
 #   The tree lane has step 1 only (ci/lint.sh tree, its own job).
 #
@@ -33,9 +34,10 @@ differs() {   # differs <base> <pathspec>... : yes or no, by code (K5: ci/code_h
   out="$(cd "$ROOT" && python3 -I "$CI_CODE/ci/code_hash.py" changed "$1" HEAD -- "${@:2}")" || die "ci/code_hash.py changed $1 HEAD failed"
   if [ -n "$out" ]; then echo yes; else echo no; fi
 }
-entry() {   # the one entry of ci/keys.sh (an assignment in the caller: a failure ends the step)
-  local e; e="$("$CI_CODE/ci/fetch_bits.sh" --names)"
-  [[ "$e" =~ ^c64uk-[0-9a-f]{16}$ ]] || die "ci/keys.sh printed '$e', not one entry c64uk-<key>"
+entry() {   # entry c64uk|c64uk_100t: that entry of ci/keys.sh (an assignment in the caller: a failure ends the step)
+  local all e; all="$("$CI_CODE/ci/fetch_bits.sh" --names)"
+  e="$(awk -v p="$1-" 'index($0, p) == 1' <<< "$all")"
+  [[ "$e" =~ ^$1-[0-9a-f]{16}$ ]] || die "ci/keys.sh printed '$all', not one entry $1-<key>"
   printf '%s\n' "$e"
 }
 
@@ -44,22 +46,26 @@ bits:c64_kawari)
   case "$step" in
     # 3: the content key (ci/keys.sh: the cache entry and the name of its release)
     key)
-      e="$(entry)"
-      say "$e, release ${BUILDS_TAG_PREFIX}bit-$e in $MC_BUILDS_REPO" ;;
-    # 6, 11: the entry from the builds repository (the builder built a missing one on the dispatcher's work order; this job waited at `bitstreams`)
+      for t in c64uk c64uk_100t; do
+        e="$(entry "$t")"
+        say "$e, release ${BUILDS_TAG_PREFIX}bit-$e in $MC_BUILDS_REPO"
+      done ;;
+    # 6, 11: the entries from the builds repository
     fetch) "$CI_CODE/ci/fetch_bits.sh" ;;
-    # 7: what the builder reported: the commit it built from, WNS per design (wns.txt), the timing verdict and the LUTs of c64_kawari
+    # 7: what each build reported: the commit it built from, WNS per design (wns.txt), the timing verdict and the LUTs of c64_kawari
     report)
-      e="$(entry)"; d="${CI_BIT_CACHE:?CI_BIT_CACHE}/$e"
-      [ -f "$d/DONE" ] || die "no restored entry $d (step fetch)"
-      [ -s "$d/c64_kawari.bit" ] || die "$e holds no c64_kawari.bit"
-      say "$e: built from $(cat "$d/from" 2>/dev/null || echo ?)"
-      [ ! -f "$d/wns.txt" ] || sed 's/^/    WNS (ns) /' "$d/wns.txt"
-      # awk, not grep | head: a report without such a line is no failure (MultiCore run 45476822869: grep's exit 1 ended the step under pipefail)
-      for f in "$d"/c64_kawari.timing.rpt "$d"/c64_kawari.utilization.rpt; do
-        [ -f "$f" ] || continue
-        awk -v n="${f##*/}" '/All user specified timing constraints are met|Timing constraints are not met/ { print "    " n ": " $0 }
-                              /^\| Slice LUTs/ && !l { gsub(/[ ]+/, " "); print "    " n ": " $0; l = 1 }' "$f"
+      for t in c64uk c64uk_100t; do
+        e="$(entry "$t")"; d="${CI_BIT_CACHE:?CI_BIT_CACHE}/$e"; n="c64_kawari${t#c64uk}"
+        [ -f "$d/DONE" ] || die "no restored entry $d (step fetch)"
+        [ -s "$d/$n.bit" ] || die "$e holds no $n.bit"
+        say "$e: built from $(cat "$d/from" 2>/dev/null || echo ?)"
+        [ ! -f "$d/wns.txt" ] || sed 's/^/    WNS (ns) /' "$d/wns.txt"
+        # awk, not grep | head: a report without such a line is no failure (MultiCore run 45476822869: grep's exit 1 ended the step under pipefail)
+        for f in "$d/$n.timing.rpt" "$d/$n.utilization.rpt"; do
+          [ -f "$f" ] || continue
+          awk -v n="${f##*/}" '/All user specified timing constraints are met|Timing constraints are not met/ { print "    " n ": " $0 }
+                                /^\| Slice LUTs/ && !l { gsub(/[ ]+/, " "); print "    " n ": " $0; l = 1 }' "$f"
+        done
       done ;;
     *) die "the bitstream lane has no step $step" ;;
   esac ;;
@@ -87,18 +93,22 @@ core:trx64uk)
       sh "$T/build.sh" ;;
     # 11 (with 5 and 7): the app linked from the SDK with the TOML A and B, the symbol check, the .cor with this commit's bitstream, its ops and heap checks
     package)
-      e="$(entry)"; bit="${CI_BIT_CACHE:?CI_BIT_CACHE}/$e/c64_kawari.bit"
-      [ -s "$bit" ] || die "no $e/c64_kawari.bit among the restored bitstreams (the lane bits:c64_kawari)"
       ver="$(cor_version)" || die "no version for the .cor (K9)"
-      say "$e/c64_kawari.bit, version $ver"
-      sh "$T/pack_cor.sh" --no-build --bit "$bit" --bit-commit "$(git -C "$ROOT" rev-parse --short=8 HEAD)" --version "$ver" --out "$out/cor/trx64uk.cor" ;;
-    # 13: the .cor, the sub-app it carries (U20 D22: the fw- pre-release ships it beside it, checked to be the bytes in the .cor's record 8),
+      for t in c64uk c64uk_100t; do
+        e="$(entry "$t")"; bit="${CI_BIT_CACHE:?CI_BIT_CACHE}/$e/c64_kawari${t#c64uk}.bit"; cor=trx64uk.cor fpga=xc7a50t
+        [ "$t" = c64uk ] || { cor=trx64uk_100T.cor fpga=xc7a100t; }
+        [ -s "$bit" ] || die "no $e/${bit##*/} among the restored bitstreams (the lane bits:c64_kawari)"
+        say "$cor: $e/${bit##*/}, version $ver"
+        sh "$T/pack_cor.sh" --no-build --bit "$bit" --bit-commit "$(git -C "$ROOT" rev-parse --short=8 HEAD)" --version "$ver" --fpga "$fpga" --out "$out/cor/$cor"
+      done
+      python3 -I "$T/tools/cor_part.py" same-core "$out/cor/trx64uk.cor" "$out/cor/trx64uk_100T.cor" ;;
+    # 13: the .cor of each FPGA (K16: the same core), the sub-app they carry (U20 D22: the fw- pre-release ships it beside it, checked to be the bytes in the .cor's record 8),
     # the app's ELF (the emulator's symbols) and deliver.json (what ci/prerelease.sh puts into manifest.json)
     deliver)
-      [ -s "$out/cor/trx64uk.cor" ] || die "no trx64uk.cor (step package)"
-      e="$(entry)"
+      for f in trx64uk.cor trx64uk_100T.cor; do [ -s "$out/cor/$f" ] || die "no $f (step package)"; done
+      e="$(entry c64uk)"; e100="$(entry c64uk_100t)"
       rm -rf "$d"; mkdir -p "$d"
-      cp "$out/cor/trx64uk.cor" "$d/trx64uk.cor"
+      cp "$out/cor/trx64uk.cor" "$out/cor/trx64uk_100T.cor" "$d/"
       cp "$T/build/trex_crt/trex_crt.u2a" "$d/"
       python3 -I - "$T/tools" "$d" <<'PY' || die "the sub-app is not the one trx64uk.cor carries"
 import os, sys
@@ -115,15 +125,17 @@ PY
       pin() { sed -n "s/^$1=//p" "$T/sdk.pin"; }
       ver="$(cor_version)" || die "no version for deliver.json (K9)"
       python3 -I - "$d/deliver.json" "$(git -C "$ROOT" rev-parse HEAD)" "$ver" "$e" "${BUILDS_TAG_PREFIX}bit-$e" \
-        "$(sha256sum "${CI_BIT_CACHE:?}/$e/c64_kawari.bit" | cut -d' ' -f1)" "$(pin sdk_version)" "$(pin source_commit)" "$(pin sdk_release)" "$(pin sdk_tarball_sha256)" <<'PY'
+        "$(sha256sum "${CI_BIT_CACHE:?}/$e/c64_kawari.bit" | cut -d' ' -f1)" "$(pin sdk_version)" "$(pin source_commit)" "$(pin sdk_release)" "$(pin sdk_tarball_sha256)" \
+        "$e100" "${BUILDS_TAG_PREFIX}bit-$e100" "$(sha256sum "${CI_BIT_CACHE:?}/$e100/c64_kawari_100t.bit" | cut -d' ' -f1)" <<'PY'
 import json, sys
-out, commit, ver, entry, tag, bitsha, sdkv, sdkc, sdkr, sdks = sys.argv[1:]
+out, commit, ver, entry, tag, bitsha, sdkv, sdkc, sdkr, sdks, entry100, tag100, bitsha100 = sys.argv[1:]
 json.dump({"commit": commit, "version": ver, "bitstream": {"entry": entry, "release": tag, "c64_kawari.bit": bitsha},
+           "bitstream_100t": {"entry": entry100, "release": tag100, "c64_kawari_100t.bit": bitsha100},
            "sdk": {"version": sdkv, "commit": sdkc, "release": sdkr, "tarball_sha256": sdks}}, open(out, "w"), indent=2, sort_keys=True)
 PY
-      (cd "$d" && sha256sum trx64uk.cor trex_crt.u2a trx64uk.elf deliver.json | tee SHA256SUMS) ;;
+      (cd "$d" && sha256sum trx64uk.cor trx64uk_100T.cor trex_crt.u2a trx64uk.elf deliver.json | tee SHA256SUMS) ;;
     # 12: the .cor in ue2emu with its own app (software/trx64uk/tools/emu_ops.py: READY., the operations and states the running app registers against
-    # base/ops_trx64u.txt, both ways)
+    # base/ops_trx64u.txt, both ways). The XC7A100T's .cor holds the same app byte for byte (step package, same-core), so it is not run again
     emu)
       [ -s "$d/trx64uk.cor" ] && [ -s "$d/trx64uk.elf" ] || die "no trx64uk.cor and trx64uk.elf (artifact deliver-trx64uk)"
       (cd "$d" && sha256sum -c --quiet SHA256SUMS) || die "the artifact deliver-trx64uk does not match its SHA256SUMS"

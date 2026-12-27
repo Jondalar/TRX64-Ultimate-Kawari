@@ -15,7 +15,7 @@
 
 - Every push runs the pipeline of `.gitea/workflows/pipeline.yml` on Gitea's runners, one stage after the other
   (`docs/specs/T31-ci-pipeline.md`): lint, the XC7A50T bitstream (`designs/c64_kawari`, the only design since K1 D12), package, then sims and cor (`trx64uk.cor`).
-  The 100T (Elite II) stage `bit-ue2` is commented out in `pipeline.yml` since 2026-10-16 (no Elite II at home).
+  The GitHub pipeline builds the XC7A100T beside it (`docs/specs/K16-both-parts.md`).
   A push that changes nothing that goes into a bitstream gets the last good one (`ci/bitstream.sh`). The stages are
   `ci/*.sh`; `ci/lint.sh` and `ci/sims.sh` run the same way on the Mac. The result is the generic package
   `trx64-ultimate` (`<branch>-<sha>` and `<branch>-latest`): bitstreams, reports, `manifest.json`, `trx64u_<sha>.cor`.

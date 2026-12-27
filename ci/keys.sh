@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# U20 A7 (MultiCore's ci/keys.sh form): the cache entry names of this tree's gateware, one per line. One entry today:
+# U20 A7 (MultiCore's ci/keys.sh form): the cache entry names of this tree's gateware, one per line, the XC7A50T's first:
 #   c64uk-<K>    every designs/*/build.tcl for the XC7A50T (ci/bitstream.sh c64u), K = gateware_key of ci/lib.sh
+#   c64uk_100t-<K>  the same designs for the XC7A100T (ci/bitstream.sh c64u_100t, K16); the part is in the key's text, so the two keys differ
 # The name is the directory ci/bitstream.sh keeps in its bitstream cache and, with $BUILDS_TAG_PREFIX "bit-" in front (ci/pkg.env), the tag of the
-# builder's release. Build options come from ci/vivado.env, the part from the c64u branch of ci/bitstream.sh: nothing is read from the caller's
+# builder's release. Build options come from ci/vivado.env, the parts from the branches c64u and c64u_100t of ci/bitstream.sh: nothing is read from the caller's
 # environment, so every caller gets the same names.
 #   ci/keys.sh [--env FILE] [--data DIR]
 #     --env FILE   replaces ci/vivado.env (tests)
@@ -47,8 +48,10 @@ vivado_env_load() {
 }
 vivado_env_load "$envfile"
 
-part="$(sed -n 's/^  c64u) part=\([^;]*\);.*/\1/p' "$ROOT/ci/bitstream.sh")"
-[ -n "$part" ] || { echo "ci/keys.sh: no c64u part in ci/bitstream.sh" >&2; exit 1; }
-key="$(gateware_key "$part")"
-[[ "$key" =~ ^[0-9a-f]{16}$ ]] || { echo "ci/keys.sh: gateware_key gave '$key'" >&2; exit 1; }
-echo "c64uk-$key"
+for b in c64u c64u_100t; do
+  part="$(sed -n "s/^  $b) part=\([^;]*\);.*/\1/p" "$ROOT/ci/bitstream.sh")"
+  [ -n "$part" ] || { echo "ci/keys.sh: no $b part in ci/bitstream.sh" >&2; exit 1; }
+  key="$(gateware_key "$part")"
+  [[ "$key" =~ ^[0-9a-f]{16}$ ]] || { echo "ci/keys.sh: gateware_key gave '$key'" >&2; exit 1; }
+  echo "${b/c64u/c64uk}-$key"
+done

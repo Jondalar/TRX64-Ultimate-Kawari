@@ -9,7 +9,7 @@
 # ultimate.elf, the manifest's "version" and "app_commit") left with the
 # submodule (U20 A5, D13): the Gitea branch gideon-app packs them.
 #
-# The 100T bitstream is not part of this: stage bit-ue2 added its own files (_100t)
+# The 100T bitstream is not part of this
 # to the same package versions; that stage is commented out since 2026-10-16.
 #
 #   PACKAGE_TOKEN=... ci/package.sh

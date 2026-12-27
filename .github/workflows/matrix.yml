@@ -7,8 +7,8 @@ run-name: "matrix @${{ github.event.pull_request.head.sha || github.sha }}"
 # 5 what must be in it, 6 build, 7 complete and fits, 8-10 tests, 11 package, 12 emulator tests, 13 deliver); a lane leaves a step empty when it does
 # not have it (ci/lane.sh names which). No SDK lane (we take the SDK by its pin, sdk.pin sdk_release of sdk_repository, D11), no host lane, no DFX lanes.
 # ci/dispatch.py decides what this push has to do; ci/lane.sh runs one step of one lane. Called by pipeline.yml, whose runs the builder serves.
-# K2 (docs/specs/K2-vivado-hetzner-switch.md, TRX64-Ultimate's U27): where Vivado runs is the repository variable VIVADO_HOST (builder, the default,
-# or hetzner; the workflow "Vivado: Builder oder Hetzner" sets it). With hetzner the builder's work order is empty and the jobs hz_start, hz_vivado
+# K2 (docs/specs/K2-vivado-hetzner-switch.md, TRX64-Ultimate's U27): where Vivado runs is the repository variable VIVADO_HOST (hetzner, the default
+# since K16, or builder; the workflow "Vivado: Builder oder Hetzner" sets it). With hetzner the builder's work order is empty and the jobs hz_start, hz_vivado
 # and hz_publish build the missing entries on the repository's Hetzner server and publish them in the builder's form; the bitstream job then
 # fetches them as always. K12 (docs/specs/K12-fork-prs-one-path.md, TRX64-Ultimate's U43): a fork's pull request builds no gateware anywhere
 # (GitHub gives its run no secret, so no Hetzner, and no fork code on the builder either): lint, sims, and the bitstream, core and emulator lanes
@@ -72,9 +72,9 @@ jobs:
         run: |
           set -eu
           case "$VIVADO_HOST_VAR" in
-            '' | builder) host=builder; why="VIVADO_HOST is ${VIVADO_HOST_VAR:-not set}" ;;
-            hetzner) host=hetzner; why="VIVADO_HOST is hetzner" ;;
-            *) host=builder; why="VIVADO_HOST is '$VIVADO_HOST_VAR', neither builder nor hetzner"; echo "::warning::$why: the builder builds" ;;
+            '' | hetzner) host=hetzner; why="VIVADO_HOST is ${VIVADO_HOST_VAR:-not set}" ;;
+            builder) host=builder; why="VIVADO_HOST is builder" ;;
+            *) host=hetzner; why="VIVADO_HOST is '$VIVADO_HOST_VAR', neither builder nor hetzner"; echo "::warning::$why: Hetzner builds" ;;
           esac
           # K12: a fork's pull request (pipeline.yml runs the matrix for no other pull request) builds no gateware anywhere
           if [ "$EVENT" = pull_request ]; then
@@ -118,7 +118,7 @@ jobs:
               echo "No Vivado in a fork's pull request: $(sed -n 's/^work order: //p' "$CI_HANDOFF/order.out"). The bitstream, core and emulator lanes run"
               echo "once the maintainer has read the change and pushed its commit to a branch of this repository (K12)."
             elif [ "$missing" = true ]; then echo "Vivado builds for this commit: $(sed -n 's/^work order: //p' "$CI_HANDOFF/order.out")"
-            else echo "Vivado is not needed for this commit: $(ci/keys.sh) is released already."; fi
+            else echo "Vivado is not needed for this commit: $(ci/keys.sh | paste -sd ' ' -) are released already."; fi
             echo
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
@@ -166,7 +166,7 @@ jobs:
     timeout-minutes: 25
     env:
       # dedicated vCPUs (TRX64-Ultimate's F-b: CCX23 1.5 times the builder's time, CCX33 1.3 times); CCX23 first: the two repositories' servers
-      # fit the project's 8 dedicated vCPUs
+      # share the project's 16 dedicated vCPUs with the core repositories' (8 until 2026-12)
       EPH_TYPES: ccx23 ccx33
       EPH_LOCATIONS: nbg1 fsn1
       # the server powers itself off this long after boot (the last resort; vivado_server.py takes none within 75 min of it)
@@ -288,8 +288,9 @@ jobs:
     if: ${{ !cancelled() && needs.hz_start.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ['${{ needs.hz_start.outputs.label }}']
     # the builder's Vivado time for c64_kawari is about 11 min (uk-bit-c64uk-3f0f53ad0077c6ea's steps); a CCX23 takes 1.5 times that, the first
-    # build on a server more (TRX64-Ultimate's cache holds none of our out-of-context entries), and a parity build doubles the job
-    timeout-minutes: 120
+    # build on a server more (TRX64-Ultimate's cache holds none of our out-of-context entries), a parity build doubles the job, and the XC7A100T
+    # (K16) takes about as long again as the XC7A50T
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
         with:
@@ -321,9 +322,16 @@ jobs:
             ${{ runner.temp }}/parity.*/tree/designs/*/build/vivado.log
           retention-days: 7
           if-no-files-found: ignore
-      - name: Vivado (every designs/*/build.tcl, in vivado-env:2024.1)
-        run: ci/ephemeral/vivado_build.sh "$RUNNER_TEMP/hetzner-bits"
+      # K16: the missing entries, the XC7A50T's first, then the XC7A100T's, on this one server
+      - name: Vivado (every designs/*/build.tcl for each missing part, in vivado-env:2024.1)
+        env:
+          ENTRIES: ${{ needs.dispatch.outputs.entries }}
+        run: |
+          read -ra entries <<< "$(python3 -I -c 'import json, os; print(" ".join(json.loads(os.environ["ENTRIES"])))')"
+          ci/ephemeral/vivado_build.sh "$RUNNER_TEMP/hetzner-bits" "${entries[@]}"
+      # also when one build failed or the job ran out of time: the finished part is published and not built again
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
+        if: ${{ always() }}
         with:
           name: hetzner-bits
           path: ${{ runner.temp }}/hetzner-bits
@@ -337,8 +345,8 @@ jobs:
         with:
           name: hetzner-vivado-failed
           path: |
-            designs/*/build/vivado.log
-            designs/*/build/*.rpt
+            designs/*/build*/vivado.log
+            designs/*/build*/*.rpt
           retention-days: 7
           if-no-files-found: ignore
 
@@ -347,7 +355,9 @@ jobs:
   hz_publish:
     name: "Vivado on Hetzner: publish (the release in the builds repository)"
     needs: [dispatch, hz_vivado]
-    if: ${{ !cancelled() && needs.hz_vivado.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    # K16: also after a red Vivado job: a failed XC7A100T build does not throw a good XC7A50T bitstream away (the bitstream lane is then red, it
+    # misses the other entry)
+    if: ${{ !cancelled() && (needs.hz_vivado.result == 'success' || needs.hz_vivado.result == 'failure') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -525,7 +535,7 @@ jobs:
         run: |
           set -eu
           ci/lane.sh "$LANE" key
-          echo "entry=$(ci/fetch_bits.sh --names)" >> "$GITHUB_OUTPUT"
+          echo "entry=$(ci/fetch_bits.sh --names | paste -sd _ -)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684   # v4.2.3
         with:
           path: ${{ env.CI_TEMP }}/bit

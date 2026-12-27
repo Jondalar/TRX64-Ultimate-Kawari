@@ -26,3 +26,4 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 | K13 | 🔨 | Turbo: one write to $DF01 starts one REU transfer, not two (port of TRX64-Ultimate PR #45, issue #43) | board test (S3) | [K13](docs/specs/K13-reu-one-start-turbo.md) |
 | K14 | 🔨 | ROM rows: the core's own roms folder, file rows with the file selector; F3 stores the path (port of TRX64-Ultimate U45, #48, #49) | board test (S4) | [K14](docs/specs/K14-rom-rows-own-folder.md) |
 | K15 | 🔨 | Drive A as a 1541, a 1571 or a 1581: MultiCore's cbm_drive, the drive model (SDK 0.7.5), .d71/.g71, the GEOS 1571 RAM drive (T332's form, one drive) | board test (S1-S3) | [K15](docs/specs/K15-drive-1571.md) |
+| K16 | 🔨 | Both FPGA parts, XC7A50T and XC7A100T, in every run and release; Vivado on Hetzner by default | 100T: first Vivado run, board test; merge (Alex); registry pin for two files (§4) | [K16](docs/specs/K16-both-parts.md) |

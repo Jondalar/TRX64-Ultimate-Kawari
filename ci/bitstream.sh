@@ -1,39 +1,29 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Stages `bit-c64u` and `bit-ue2`: Vivado builds, in vivado-env:2024.1.
+# The Vivado builds, in vivado-env:2024.1.
 #
-#   ci/bitstream.sh c64u    every designs/*/build.tcl, XC7A50T (the C64 Ultimate)
-#   ci/bitstream.sh ue2     designs/c64_kawari for the XC7A100T (Ultimate 64 Elite II)
+#   ci/bitstream.sh c64u        every designs/*/build.tcl, XC7A50T
+#   ci/bitstream.sh c64u_100t   the same designs for the XC7A100T (K16); every file name gets _100t
 #
 # A bitstream is built only when something that goes into it changed
 # (gateware_key in lib.sh): a push that only moves the software, the docs, the
 # benches, the CI or the comments of the RTL (K5: the key hashes code only) gets
 # the bitstream of the last good build with the same key from /cache/bit/. A bitstream with failed timing is not a good build: WNS < 0
 # fails the stage and is not cached.
-#
-# bit-ue2 runs after `package`, only when asked for (ci/select.sh ue2: dispatch
-# with ue2 set, tag, release/* branch), and publishes its own files (_100t) into
-# the package versions `package` made. It cleans up the run's hand-over directory.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-board="${1:?c64u or ue2}"
+board="${1:?c64u or c64u_100t}"
 case "$board" in
   c64u) part=xc7a50tfgg484-1; suffix=""; entry=c64uk; designs=("$ROOT"/designs/*/build.tcl) ;;
-  ue2)  part=xc7a100tfgg484-1; suffix="_100t"; entry=ue2; designs=("$ROOT/designs/c64_kawari/build.tcl")
+  c64u_100t) part=xc7a100tfgg484-1; suffix="_100t"; entry=c64uk_100t; designs=("$ROOT"/designs/*/build.tcl)
         export TRX_PART="$part" TRX_BUILD=build_100t ;;
   *) echo "unknown board $board" >&2; exit 2 ;;
 esac
 out="$(stage_dir "bit-$board")"
 
-if [ "$board" = ue2 ] && [ "$("$ROOT/ci/select.sh" ue2)" != yes ]; then
-  echo "bit-ue2 skipped: not asked for (dispatch with ue2, tag or release/* branch; ci/select.sh)"
-  rm -rf "${HANDOFF:?}"
-  exit 0
-fi
-
 key="$(gateware_key "$part")"
-# the entry: c64uk-<key> for the C64U (the builder row "kawari" and ci/keys.sh name it so; TRX64-Ultimate's is c64u-<key>), ue2-<key>
+# the entry: c64uk-<key> for the C64U (the builder row "kawari" and ci/keys.sh name it so; TRX64-Ultimate's is c64u-<key>), c64uk_100t-<key> for the XC7A100T
 cache="${CI_BIT_CACHE:-/cache/bit}/$entry-$key"
 echo "gateware key $key ($part)"
 echo "$key" > "$out/key"
@@ -100,19 +90,4 @@ fi
 ls -l "$out"
 : > "$out/DONE"
 
-if [ "$board" = ue2 ]; then
-  pub="$ROOT/out-ue2"
-  rm -rf "$pub"; mkdir -p "$pub"
-  cp "$out"/*.bit "$out"/*.rpt "$out"/*.gz "$out"/*.steps.txt "$pub/" 2>/dev/null || true
-  python3 - "$out" "$pub" "$key" <<'PY'
-import hashlib, json, os, sys
-src, pub, key = sys.argv[1:]
-wns = dict(l.split() for l in open(os.path.join(src, "wns.txt"))) if os.path.exists(os.path.join(src, "wns.txt")) else {}
-files = {f: hashlib.sha256(open(os.path.join(pub, f), "rb").read()).hexdigest() for f in sorted(os.listdir(pub))}
-json.dump({"part": "xc7a100tfgg484-1", "gateware_key": key, "from": open(os.path.join(src, "from")).read().strip(),
-           "wns_ns": wns, "files": files}, open(os.path.join(pub, "manifest_100t.json"), "w"), indent=2)
-PY
-  publish_files "$pub"
-  rm -rf "${HANDOFF:?}"
-fi
 echo "=== bit-$board done in $(lap)"

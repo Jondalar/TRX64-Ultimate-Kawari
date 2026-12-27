@@ -2,11 +2,11 @@ name: "Vivado: Builder oder Hetzner"
 run-name: "Vivado → ${{ inputs.host }}"
 
 # PROVENANCE: TRX64-Ultimate .github/workflows/vivado-host.yml (branch u27-hetzner, 45ee98e; Alex Damhuis' code in both repositories), K2.
-# Changed here: the comments only.
+# Changed here: the comments and the default (K16: hetzner).
 # K2 D1 (docs/specs/K2-vivado-hetzner-switch.md, K1 D22): the switch, by hand, in the Actions tab ("Vivado: Builder oder Hetzner" → Run workflow →
 # builder or hetzner; its name and texts are German, as Alex reads them, and the same as TRX64-Ultimate's). It writes the repository variable
-# VIVADO_HOST, which the dispatcher of every pipeline run reads (matrix.yml): builder = our builder builds the bitstream (the default, also when
-# the variable is not set), hetzner = a rented Hetzner Cloud server builds it (ci/ephemeral/vivado_server.py). The run after the switch is the
+# VIVADO_HOST, which the dispatcher of every pipeline run reads (matrix.yml): hetzner = a rented Hetzner Cloud server builds the bitstreams
+# (ci/ephemeral/vivado_server.py; the default, also when the variable is not set: Alex, 2026-12-27, K16), builder = our builder does. The run after the switch is the
 # first to use it; a run that is already going keeps its host.
 # Token: an installation token of the GitHub App (EPH_APP_ID, EPH_APP_KEY) on this repository; the App needs the repository permission
 # "Variables: Read and write". GitHub offers workflow_dispatch only for workflows on the default branch: before this file is on main the
@@ -18,9 +18,9 @@ on:
         description: 'Wo Vivado den Bitstream baut: builder = unser Rechner, hetzner = gemieteter Server (ca. EUR 0.14 je angefangene Stunde)'
         type: choice
         options:
-          - builder
           - hetzner
-        default: builder
+          - builder
+        default: hetzner
 
 permissions:
   contents: read
@@ -67,7 +67,7 @@ jobs:
           {
             echo "## Vivado → $HOST"
             echo
-            echo "Vorher: ${BEFORE:-builder (nicht gesetzt)}. Ab dem nächsten Pipeline-Lauf baut $what den Bitstream."
+            echo "Vorher: ${BEFORE:-hetzner (nicht gesetzt)}. Ab dem nächsten Pipeline-Lauf baut $what den Bitstream."
             echo
             echo "Zurück: Actions → Vivado: Builder oder Hetzner → Run workflow."
           } >> "$GITHUB_STEP_SUMMARY"

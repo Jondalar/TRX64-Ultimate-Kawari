@@ -26,7 +26,7 @@ U27's decisions hold here with their numbers (the code's comments name them so):
 
 - **D1 (Alex): the switch, by hand.** A workflow in the Actions tab, **"Vivado: Builder oder Hetzner"** (`vivado-host.yml`, a dropdown
   `builder` / `hetzner`; its name and texts are German, as Alex reads them, and the same as TRX64-Ultimate's). It writes the repository
-  variable `VIVADO_HOST` (unset = `builder`) with an installation token of the App, which needs the repository permission **"Variables: Read
+  variable `VIVADO_HOST` (unset = `hetzner` since [K16](K16-both-parts.md), before that `builder`) with an installation token of the App, which needs the repository permission **"Variables: Read
   and write"** (§7). Every pipeline run says at the top of its summary where Vivado runs and how to switch. The workflow appears in the
   Actions tab only once it is on `main`; until then `gh variable set VIVADO_HOST --body hetzner|builder -R Jondalar/TRX64-Ultimate-Kawari`.
 - **D2 (Alex): a server's life.** Hetzner bills every started hour. A server stays until minute 55 of its current paid hour, counted from its
@@ -65,7 +65,7 @@ This port's own:
 ## 3. Design
 
 **The switch and the summary.** The dispatcher (`matrix.yml` job `dispatch`, step "Where Vivado runs") reads `vars.VIVADO_HOST`: `hetzner`
-or `builder`; any other value is `builder` with a warning. A `pull_request` run (a fork's) is `none` (K12; D4 put it on the builder). Its first summary line: "Vivado:
+or `builder`; unset is `hetzner`, any other value too, with a warning (K16). A `pull_request` run (a fork's) is `none` (K12; D4 put it on the builder). Its first summary line: "Vivado:
 Hetzner (a rented server) (VIVADO_HOST is hetzner) · umschalten: Actions → Vivado: Builder oder Hetzner", then what this commit needs.
 
 **The work order.** `ci/order.py` with `ORDER_HOST=hetzner` writes the builder's `work-order.json` with no entry and no lane (the builder
@@ -204,6 +204,7 @@ keeper at minute 55: one started hour, EUR 0.1378 net.
 
 ## 8. Status and history
 
+- 2026-12-27: Hetzner is the default everywhere, the builder only when named; both FPGA parts on the one server ([K16](K16-both-parts.md)).
 - 2026-12-01: K1 D22 (Alex: "Ja darfst du. Leg los."). Built on branch `k-hetzner` from `main` 07371e1 as a port of TRX64-Ultimate's U27
   (`u27-hetzner` 45ee98e; `git diff f286b9e 45ee98e` read file by file, U27's spec and history read). `ci/ephemeral/test_dryrun.sh` 110
   checks, `tools/check_workflows.py --selftest`, `ci/test_builds.py`, `ci/lint.sh tree`: all pass on the Mac. `VIVADO_HOST` not set.

@@ -5,13 +5,15 @@
 # only).
 #
 # K2: the Vivado build of job hz_vivado (.github/workflows/matrix.yml) on the repository's Hetzner server (ci/ephemeral/user-data-runner.sh), the
-# same build the builder runs for this repository's row: `ci/bitstream.sh c64u` (every designs/*/build.tcl for the XC7A50T: designs/c64_kawari)
+# same build the builder runs for this repository's row: `ci/bitstream.sh c64u` (every designs/*/build.tcl for the XC7A50T: designs/c64_kawari),
+# and `ci/bitstream.sh c64u_100t` for the XC7A100T (K16), one after the other on the one server,
 # in the image vivado-env:2024.1, with the build options of the tree's ci/vivado.env exported, into an empty bitstream cache, so the cache entry
 # c64uk-<key> it leaves is the one the builder would publish. The entry's name (ci/keys.sh) is made in the same image, with the code-hash
 # libraries of ci/ephemeral/codehash.sh (K5).
 #
-#   ci/ephemeral/vivado_build.sh OUT_DIR
-#       this checkout; OUT_DIR/<entry>/ gets the entry (bitstreams, key, from, wns.txt, reports, *.vivado.log.gz, *.steps.txt), the job's
+#   ci/ephemeral/vivado_build.sh OUT_DIR [ENTRY...]
+#       this checkout, the entries named (default: every one of ci/keys.sh), the XC7A50T's first; a failed build does not stop the next one and
+#       makes the exit code 1 at the end (K16); OUT_DIR/<entry>/ gets the entry (bitstreams, key, from, wns.txt, reports, *.vivado.log.gz, *.steps.txt), the job's
 #       summary its WNS and Vivado's time
 #   ci/ephemeral/vivado_build.sh --parity SHA ENTRY OUT_DIR
 #       the environment check: the tree of commit SHA of this repository (fetched by its hash into a repository of its own) is built the same way;
@@ -34,7 +36,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 die() { echo "vivado_build.sh: $*" >&2; exit 1; }
-ENTRY_RE='^c64uk-[0-9a-f]{16}$'
+ENTRY_RE='^c64uk(_100t)?-[0-9a-f]{16}$'
 
 parity="" want=""
 if [ "${1:-}" = --parity ]; then
@@ -42,10 +44,11 @@ if [ "${1:-}" = --parity ]; then
   parity=$2 want=$3
   shift 3
   [[ "$parity" =~ ^[0-9a-f]{40}$ ]] || die "--parity wants a full commit hash, not '$parity'"
-  [[ "$want" =~ $ENTRY_RE ]] || die "--parity wants an entry c64uk-<key>, not '$want'"
+  [[ "$want" =~ ^c64uk-[0-9a-f]{16}$ ]] || die "--parity wants an entry c64uk-<key>, not '$want'"
 fi
-[ $# -eq 1 ] || die "usage: vivado_build.sh OUT_DIR | --parity SHA ENTRY OUT_DIR"
+if [ $# -lt 1 ] || { [ -n "$parity" ] && [ $# -ne 1 ]; }; then die "usage: vivado_build.sh OUT_DIR [ENTRY...] | --parity SHA ENTRY OUT_DIR"; fi
 out=$1
+shift
 
 rec=/etc/gh-ephemeral-image
 [ -r "$rec" ] || die "no $rec: this server was not made from the Vivado snapshot"
@@ -62,12 +65,20 @@ trap 'rm -rf "$ch_dir"' EXIT
 "$HERE/codehash.sh" "$ch_dir" "$image"
 ch=(-v "$ch_dir:/opt/codehash" -e CODE_HASH_LIBS=/opt/codehash -e TREE_SITTER_LANGUAGE_PACK_CACHE_DIR=/opt/codehash/grammars)
 
-# build TREE DEST: ci/bitstream.sh c64u of TREE (a git checkout), the entry into DEST/<entry> and its seconds into DEST/<entry>.seconds;
+# entries TREE: the entries of TREE's ci/keys.sh, one per line
+entries() {
+  local e all
+  all=$(docker run --rm --user "$(id -u):$(id -g)" -v "$1:/w" -w /w "${ch[@]}" "$image" ci/keys.sh)
+  [ -n "$all" ] || die "ci/keys.sh printed no entry"
+  while IFS= read -r e; do [[ "$e" =~ $ENTRY_RE ]] || die "ci/keys.sh printed '$e', not an entry c64uk-<key> or c64uk_100t-<key>"; done <<< "$all"
+  printf '%s\n' "$all"
+}
+
+# build TREE DEST ENTRY: ci/bitstream.sh c64u (c64u_100t for an entry c64uk_100t-<key>) of TREE (a git checkout), the entry into DEST/<entry> and its seconds into DEST/<entry>.seconds;
 # prints the entry's name on stdout, everything else on stderr (the step log)
 build() {
-  local tree=$1 dest=$2 entry line n=0 opts=() logs=() w dpid fpid rc=0 t t0 t1 d threads=${EPH_VIVADO_THREADS:-8}
-  entry=$(docker run --rm --user "$(id -u):$(id -g)" -v "$tree:/w" -w /w "${ch[@]}" "$image" ci/keys.sh)
-  [[ "$entry" =~ $ENTRY_RE ]] || die "ci/keys.sh printed '$entry', not one entry c64uk-<key>"
+  local tree=$1 dest=$2 entry=$3 board=c64u bdir=build line n=0 opts=() logs=() w dpid fpid rc=0 t t0 t1 d threads=${EPH_VIVADO_THREADS:-8}
+  case "$entry" in c64uk_100t-*) board=c64u_100t bdir=build_100t ;; esac
   # the build options of the tree's ci/vivado.env, taken as ci/keys.sh takes them (TRX_*, T79_*, T16_* with a plain value only)
   while IFS= read -r line || [ -n "$line" ]; do
     n=$((n + 1))
@@ -77,13 +88,13 @@ build() {
   done < "$tree/ci/vivado.env"
   w=$(mktemp -d "${RUNNER_TEMP:-/tmp}/hz.XXXXXX")
   mkdir -p "$w/bit" "$w/handoff"
-  rm -rf "$tree"/designs/*/build
-  for t in "$tree"/designs/*/build.tcl; do logs+=("$(dirname "$t")/build/vivado.log"); done
+  rm -rf "${tree:?}"/designs/*/"${bdir:?}"
+  for t in "$tree"/designs/*/build.tcl; do logs+=("$(dirname "$t")/$bdir/vivado.log"); done
   echo "=== $entry: Vivado in $image, $threads threads on $(nproc) cores, TRX_CACHE $cache ($(find "$cache" -mindepth 1 -maxdepth 1 | wc -l) entries)" >&2
   t0=$(date -u +%s)
   docker run --rm --user "$(id -u):$(id -g)" -v "$tree:/w" -v "$cache:/trx-cache" -v "$w:/hz" -w /w ${opts[@]+"${opts[@]}"} "${ch[@]}" \
     -e TRX_VIVADO_THREADS="$threads" -e TRX_CACHE=/trx-cache -e CI_BIT_CACHE=/hz/bit -e CI_HANDOFF=/hz/handoff -e CI_RUN_ID=hz \
-    "$image" ci/bitstream.sh c64u >&2 &
+    "$image" ci/bitstream.sh "$board" >&2 &
   dpid=$!
   python3 -I "$HERE/vivado_follow.py" --pid "$dpid" "${logs[@]}" >&2 &
   fpid=$!
@@ -93,7 +104,7 @@ build() {
   kill "$fpid" 2> /dev/null || true
   wait "$fpid" 2> /dev/null || true
   t1=$(date -u +%s)
-  [ "$rc" = 0 ] || die "ci/bitstream.sh c64u of $entry failed (exit $rc) after $(((t1 - t0) / 60)) min $(((t1 - t0) % 60)) s"
+  [ "$rc" = 0 ] || die "ci/bitstream.sh $board of $entry failed (exit $rc) after $(((t1 - t0) / 60)) min $(((t1 - t0) % 60)) s"
   d="$w/bit/$entry"
   [ -f "$d/DONE" ] || die "ci/bitstream.sh left no entry $entry (its key differs from ci/keys.sh's?): $(ls "$w/bit")"
   mkdir -p "$dest"
@@ -105,19 +116,38 @@ build() {
 }
 
 if [ -z "$parity" ]; then
-  entry=$(build "$ROOT" "$out")
-  s=$(cat "$out/$entry.seconds")
-  rm -f "$out/$entry.seconds"
-  {
-    echo "### Vivado on Hetzner: $entry"
-    echo
-    echo "Built from \`$(cat "$out/$entry/from")\` in $((s / 60)) min $((s % 60)) s (${EPH_VIVADO_THREADS:-8} threads on $(nproc) cores)."
-    echo
-    echo '```'
-    cat "$out/$entry/wns.txt"
-    echo '```'
-  } >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
-  ls -l "$out/$entry"
+  all=$(entries "$ROOT")
+  sel=("$@")
+  [ ${#sel[@]} -gt 0 ] || mapfile -t sel <<< "$all"
+  for e in "${sel[@]}"; do grep -qxF -- "$e" <<< "$all" || die "$e is no entry of this tree (ci/keys.sh: $(tr '\n' ' ' <<< "$all"))"; done
+  bad=()
+  mkdir -p "$out"
+  while IFS= read -r e; do          # in the order of ci/keys.sh: the XC7A50T's first
+    [[ " ${sel[*]} " == *" $e "* ]] || continue
+    # its own shell with -e: `||` would switch it off inside the function; the exit code is read after it
+    set +e
+    (set -e; build "$ROOT" "$out" "$e" > /dev/null < /dev/null)
+    rc=$?
+    set -e
+    if [ "$rc" != 0 ]; then
+      bad+=("$e")
+      echo "### Vivado on Hetzner: $e FAILED (the step log and the artifact hetzner-vivado-failed)" >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
+      continue
+    fi
+    s=$(cat "$out/$e.seconds")
+    rm -f "${out:?}/${e:?}.seconds"
+    {
+      echo "### Vivado on Hetzner: $e"
+      echo
+      echo "Built from \`$(cat "$out/$e/from")\` in $((s / 60)) min $((s % 60)) s (${EPH_VIVADO_THREADS:-8} threads on $(nproc) cores)."
+      echo
+      echo '```'
+      cat "$out/$e/wns.txt"
+      echo '```'
+    } >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
+    ls -l "$out/$e"
+  done <<< "$all"
+  [ ${#bad[@]} -eq 0 ] || die "failed: ${bad[*]}"
   exit 0
 fi
 
@@ -129,8 +159,9 @@ src=$(mktemp -d "${RUNNER_TEMP:-/tmp}/parity.XXXXXX")
 git init --quiet "$src/tree"
 git -C "$src/tree" fetch --quiet --no-tags --depth 1 "$(git -C "$ROOT" remote get-url origin)" "$parity"
 git -C "$src/tree" -c advice.detachedHead=false checkout --quiet --detach "$parity"
-entry=$(build "$src/tree" "$out")
+entry=$(entries "$src/tree" | grep "^c64uk-")
 [ "$entry" = "$want" ] || die "commit $parity is entry $entry, not $want"
+build "$src/tree" "$out" "$entry" > /dev/null
 s=$(cat "$out/$entry.seconds")
 rm -f "$out/$entry.seconds"
 b="$src/builder"
