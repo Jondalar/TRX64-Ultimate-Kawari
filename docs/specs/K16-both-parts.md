@@ -1,10 +1,10 @@
 # K16 — both FPGA parts (XC7A50T and XC7A100T), Vivado on Hetzner by default
 
-**Status:** 🔨 built 2026-12-27 on branch `k16-both-parts`; not on `main`.
+**Status:** 🔨 built 2026-12-27 on branch `k16-both-parts`, run 52189117104 green with both `.cor` files; not on `main`.
 **Repo:** TRX64-Ultimate-Kawari (`ci/`, `ci/ephemeral/`, `.github/workflows`, `software/trx64uk/pack_cor.sh`, `tools/release_trx64uk.sh`).
 **Number:** K16 (registry: the TODO table in `TODO.md`). **Decided by:** [ADR-0072](../adr/0072-both-fpga-parts.md).
 
-Open (one line, as in the TODO table): 100T: first Vivado run, board test; merge (Alex); registry pin for two files (§4)
+Open (one line, as in the TODO table): 100T: board test; merge (Alex); registry pin for two files (§4)
 
 ## 1. Origin
 
@@ -39,13 +39,19 @@ Alex, 2026-12-27, to the MultiCore session, which passed it on: *"ok. FW und Kaw
 
 ## 4. Open
 
-- The first Vivado run of the XC7A100T (timing), and a board test. Without a board, met timing is all there is.
+- A board test of the XC7A100T. Timing is met; no board has run it, and the emulator ran the XC7A50T's file only.
 - **The registry pin.** `registry.yml` calls the registry's workflow at 2a65fdb, which is older than its support for two files (their #118). Before
   the next release the pin has to move, and the repository's allowed actions with it (K10 §2). That is a repository setting: Alex decides.
+  The first commit that takes both files is 7f5718379e6a396ea02e1c0575c48f5a33a84e06; its inputs and the actions it uses are those of 2a65fdb, so
+  the allowed actions need this one entry more.
 - Host 0.4.0 is the first host for the XC7A100T.
 
 ## 5. Status and history
 
+- **2026-12-28:** run 52189117104 (bc98c73) green on a Hetzner server; Vivado's job took 12 min 34 s and built the XC7A100T only (the XC7A50T's entry was
+  released already). `c64uk_100t-8bcab44c0ff02501`: WNS +0.191 ns, WHS +0.051 ns, first pass; 28,923 LUT of 63,400 (45.6 %), 26,659 registers,
+  73.5 of 135 block RAM tiles, 38 DSP; the bitstream is 3,145,610 bytes and ends below the application's address 0x3C0000 (3,932,160).
+  `trx64uk_100T.cor`: 5,009,091 bytes, the same core as `trx64uk.cor` (`same-core`).
 - **2026-12-27:** built. `ci/lint.sh tree`, `ci/test_builds.py` (both parts, a missing part, the wrong part's bitstream, two different cores) and
   `ci/ephemeral/test_dryrun.sh` pass. Local pack trial with the released XC7A50T bitstream, and with a copy whose IDCODE was rewritten for the
   XC7A100T (a trial of the packing only, it runs nowhere): both `.cor` pass the SDK's check, `same-core` holds, and the XC7A50T's bitstream is
