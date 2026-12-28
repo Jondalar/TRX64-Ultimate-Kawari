@@ -1,10 +1,10 @@
 # K16 — both FPGA parts (XC7A50T and XC7A100T), Vivado on Hetzner by default
 
-**Status:** 🔨 built 2026-12-27 on branch `k16-both-parts`, run 52189117104 green with both `.cor` files; not on `main`.
+**Status:** 🔨 built 2026-12-27, run 52189117104 green with both `.cor` files; merged to `main` 2026-12-28 (Alex).
 **Repo:** TRX64-Ultimate-Kawari (`ci/`, `ci/ephemeral/`, `.github/workflows`, `software/trx64uk/pack_cor.sh`, `tools/release_trx64uk.sh`).
 **Number:** K16 (registry: the TODO table in `TODO.md`). **Decided by:** [ADR-0072](../adr/0072-both-fpga-parts.md).
 
-Open (one line, as in the TODO table): 100T: board test; merge (Alex); registry pin for two files (§4)
+Open (one line, as in the TODO table): 100T: board test; registry pin for two files (§4)
 
 ## 1. Origin
 
