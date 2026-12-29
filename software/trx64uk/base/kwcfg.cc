@@ -5,7 +5,7 @@
 // DIRTY, RELOAD: Kawari restarts and reads the image; the C64 stands meanwhile and keeps its state). What this file does with it:
 //   - the settings hold the image (D13): "Kawari Chip", "Kawari Display Flags" and "... 2", and per chip model six texts of hex numbers, the bank of
 //     that chip (empty: the factory settings of Kawari's utility, kw_factory.h). The core starts with the image written from them and Kawari restarted
-//     (kw_init_hook), and so does F8 "Restart core", a cold boot (D26: kw_cold_start); what Kawari writes into the image comes back into them once its
+//     (kw_init_hook), and so does F1 "Restart Core", a cold boot (D26: kw_cold_start); what Kawari writes into the image comes back into them once its
 //     writes stop (kw_service, kw_sync).
 //   - the core menu's page Kawari (D14, menu.toml): the chip, the colour the rows show, and its red, green, blue, luma, phase and amplitude, then the
 //     black level and the burst amplitude, all of the running chip. A row the person changes goes into the settings, the image and at once into Kawari

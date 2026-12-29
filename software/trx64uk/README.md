@@ -14,7 +14,7 @@ no library file: every library is a `[[library]]` of `app/toml_b.toml`, with its
 | `app/` | - | `toml_b.toml`: the TOML B of trx64u's app, the libraries it is linked with: the SDK's shared ones, `uci/` and our four (MultiCore T239.3 D31, D58) |
 | `apps/trex_crt/` | sub-app `trex_crt` | TREX CRT, the cartridge tools (Dump, Inspect, Flash; Write to Cartridge on `.crt`), loaded on demand (D5); the C64's bus and the port through `api->root`'s io group and the driver table (base 4.0) |
 | `apps/online/` | `online`, linked | the online search of Assembly64, CommoServe and Beyond64: the F3 tabs Online (the form) and Results (its menu record `app.toml`, TOML B `menu`), `online.*` and the folder `/Online` (export `online`); began as MultiCore's `t239.3` `6e280710` `apps/online`, ours since U20 D22, reworked on SDK 0.5.0 in U21 (its README) |
-| `tools/` | - | `emu_ops.py`: runs `trx64uk.cor` in ue2emu and exports what the running app registers; `boundary.py` |
+| `tools/` | - | `emu_ops.py`: runs `trx64uk.cor` in ue2emu and exports what the running app registers; `fatwrite.py`, `fatread.py`: the access key into its emulated flash; `cor_part.py`; `boundary.py` |
 
 TREX CRT is MultiCore's port onto ABI 3 (TRX64U-MultiCore `t239.3` `8ff28ba9`, `apps/trex_crt`) of our firmware's
 tool at fork commit `aa2ef5dc` (its README lists what the port changed), moved here by MultiCore T239.3 P2-5 and built
@@ -28,7 +28,7 @@ TREX CRT is an asset of the `fw-<branch>-<sha8>` pre-release beside `trx64uk.cor
 
 ## State
 
-Pinned now: the SDK 0.7.5 of `trx64-mc/sdk-foundation` (base 4.5, the release `sdk-0.7.5`, K15: the drive model; MultiCore publishes no SDK release since
+Pinned now: the SDK 0.10.0 of `trx64-mc/sdk-foundation` (base 4.6, the release `sdk-0.10.0`, K17: the core's web page, one access key; MultiCore publishes no SDK release since
 their T334); `sdk.pin` names what each pin since 0.6.3 brought. The rest of this section is the cut to base 4.0.
 
 Base 4.0 (MultiCore T239.3 P2-6, D57, D58; our P2-5, one joint cut, 2026-11-26): built on MultiCore's SDK 0.6.0 (base 4.0, the release

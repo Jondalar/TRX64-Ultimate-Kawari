@@ -675,7 +675,7 @@ int fx_drive_misc(CoreCtx *, const OpArgs &, OpOut &o)
 }
 
 // F3 on a .bin / .64c of 8 KB: "Load Kernal" - the file goes into the KERNAL window for this session only, nothing is stored, and the machine resets
-// (TRX-Ultimate filetype_bin.cc:95, 242-257: C64_SET_KERNAL, then MENU_C64_RESET). "Reload ROMs, reset" brings the chosen / built-in KERNAL back.
+// (TRX-Ultimate filetype_bin.cc:95, 242-257: C64_SET_KERNAL, then MENU_C64_RESET). "Restart Core" (machine.reload_roms too) brings the chosen / built-in KERNAL back.
 int op_load_kernal(CoreCtx *, const OpArgs &a, OpOut &o)
 {
     uint8_t *buf = (uint8_t *)g_api->mem->malloc(DRV_c64_roms_kernal_COUNT);

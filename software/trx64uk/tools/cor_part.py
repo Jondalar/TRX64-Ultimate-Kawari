@@ -6,7 +6,7 @@
   cor_part.py <the SDK's tools/cor_pack.py> pack-large ... | check FILE
   cor_part.py same-core A.cor B.cor     both hold the same records but the bitstream (5) and the manifest (1), whose fields differ in the FPGA's only
 
-An SDK whose cor_pack knows both parts (cor_pack.PARTS) gets `--fpga xc7a100t`. SDK 0.8.3 and older compare every bitstream with the constant
+An SDK whose cor_pack knows both parts (cor_pack.PARTS) gets `--fpga xc7a100t`. The SDKs without it (0.10.0 is one) compare every bitstream with the constant
 IDCODE_XC7A50T and write "xc7a50t" into the manifest: there the constant is set to the 100T's IDCODE and pack_large's argument fpga to its name, for
 this process only. The 50T never runs through here (pack_cor.sh)."""
 import inspect

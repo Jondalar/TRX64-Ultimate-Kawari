@@ -32,7 +32,7 @@ Alex, 2026-12-27, to the MultiCore session, which passed it on: *"ok. FW und Kaw
   (X0Y0:X0Y2, X1Y1:X1Y2), which both parts have. T53 found the pins of the package the same on both parts.
 - **Build.** `ci/bitstream.sh c64u_100t` writes to `build_100t/`, every file name with `_100t`. `ci/ephemeral/vivado_build.sh OUT ENTRY...` builds
   the missing entries. `ci/publish_bits.py` also compares the IDCODE in each bitstream with its entry's part.
-- **Package.** `pack_cor.sh --fpga xc7a100t` packs through `tools/cor_part.py` (from `trx64-mc/c64scpu`), because SDK 0.7.5's packer knows the
+- **Package.** `pack_cor.sh --fpga xc7a100t` packs through `tools/cor_part.py` (from `trx64-mc/c64scpu`), because the SDK's packer (0.7.5, 0.10.0) knows the
   XC7A50T only. `cor_part.py same-core` requires both files to be equal but for the bitstream (record 5) and what the manifest says about it. The
   emulator runs the XC7A50T's file; the other one holds the same app.
 - **Release.** `ci/prerelease.sh` and `tools/release_trx64uk.sh` need both files; `manifest.json` has `bitstream_100t`.

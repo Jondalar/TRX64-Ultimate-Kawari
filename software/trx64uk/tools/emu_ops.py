@@ -31,8 +31,8 @@ The run, in a work directory made for it (--work: a new or empty directory, else
  - ue2emu headless at full speed, the hand-over page naming /Usb0/cores/<id>.cor: the application reads records 6, 7 and 8 from
    there. The control port (docs/specs/S08) and the forward of the guest's TCP 80 (REST) are on free ports of 127.0.0.1.
  - It waits for READY. from the C64 the application started (wait_ready: ue2emu's C64 shows READY. before the core's start) and
-   prints the screen with the times of the steps; exports the list (when the service asks for a token, as it does when the core
-   folder exists, POST /v1/ui/grant gets one); runs the ROM row checks (K14 step 2, k14_checks: the ten file rows (K15: the 1571's two) set by path through
+   prints the screen with the times of the steps; exports the list with the board's access key (KEY, made up; put_key writes it into the
+   emulated flash as /Flash/trx/ui.token before the start, where the host keeps it); runs the ROM row checks (K14 step 2, k14_checks: the ten file rows (K15: the 1571's two) set by path through
    REST, a wrong file refused, "" back to the built-in ROM, a bare name read in the core's own roms folder, F3 is the row's operation)
    and the JiffyDOS checks (K11, k11_checks:
    test ROMs made from the emulator's own on the stick's k11/ and in the roms folder, the ROM set across menu Resets, the C64 reading the
@@ -78,7 +78,9 @@ ROMS = os.environ.get("UE2EMU_ROMS", os.path.join(HOME, "Development", "u64-emul
 # folder's own chars.bin is not the character ROM but the 2 KiB font ue2emu draws the overlay with
 CORE_ROMS = (("basic.901226-01.bin", "basic.bin"), ("kernal.901227-03.bin", "kernal.bin"),
              ("characters.901225-01.bin", "chars.bin"), ("1541-ii.bin", "1541-ii.bin"))
-BOARD = ["--board", "c64u", "--caps", "25E40202", "--trx-io", "on"]
+CAPS = "25E40202"
+BOARD = ["--board", "c64u", "--caps", CAPS, "--trx-io", "on"]
+KEY = "trx_MadeUpKeyForTheTestsNotARealOne01234"      # the form of the board's access key (SDK 0.10.0): trx_ and 36 letters and digits
 COR_MAGIC = b"TRXCOR01"
 HEAP_MAGIC = b"TRXHEAP:"
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -283,6 +285,19 @@ def make_sd(base, work):
     return sd
 
 
+def put_key(work):
+    """The board's flash with the access key in it: the volume make_sd's run formatted, and KEY as /Flash/trx/ui.token."""
+    flash, key = os.path.join(work, "flash.bin"), os.path.join(work, "ui.token")
+    shutil.copyfile(os.path.join(work, "mk_sd", "flash.bin"), flash)
+    with open(key, "w") as f:
+        f.write(KEY + "\n")
+    r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fatwrite.py"), "put", flash, "trx/ui.token", key,
+                        "--caps", CAPS], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if r.returncode:
+        raise Failed("the access key into the emulated flash: %s" % r.stdout.strip())
+    say("flash: the access key as /Flash/trx/ui.token")
+
+
 class Control:
     """ue2emu's control protocol (S08): a command per line; result lines, then `ok` or `error ...`. A `--- x ---` block (screen,
     c64screen) is read whole, so a screen line that reads ok cannot end the answer."""
@@ -413,13 +428,12 @@ def wait_ready(ctl, proc, log, name, t0, deadline):
 # ---- REST -----------------------------------------------------------------------------------------------------------------------------
 class Rest:
     """The application's REST service on the forwarded TCP 80. No connection yet and 503 "starting" (rest.cc's start gate) are
-    waited out until the deadline; a 401 is answered with a token from POST /v1/ui/grant (busy: 503, waited out too), which the
-    service hands out while no token file exists."""
+    waited out until the deadline. Every request carries the board's access key (put_key)."""
 
     def __init__(self, port, deadline):
         self.base = "http://127.0.0.1:%d" % port
         self.deadline = deadline
-        self.token = None
+        self.token = KEY
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
     def _call(self, method, path):
@@ -443,13 +457,6 @@ class Rest:
 
     def get(self, path):
         status, body = self._until("GET", path)
-        if status == 401 and self.token is None:
-            g, gbody = self._until("POST", "/v1/ui/grant")
-            if g != 200:
-                raise Failed("GET %s asks for a token; POST /v1/ui/grant: %s %s" % (path, g, gbody[:300].decode("utf-8", "replace")))
-            self.token = json.loads(gbody.decode("utf-8"))["token"]
-            say("rest: the service asks for a token; POST /v1/ui/grant gave one")
-            status, body = self._until("GET", path)
         if status != 200:
             raise Failed("GET %s: %s %s" % (path, status, body[:300].decode("utf-8", "replace")))
         return json.loads(body.decode("utf-8"))
@@ -930,6 +937,7 @@ def run(args, work, state):
 
     base = [args.ue2emu, "run"] + BOARD + ["--firmware", image, "--roms", roms, "--c64-roms", roms]
     sd = make_sd(base, work)
+    put_key(work)
 
     ctl_port, rest_port = free_ports(2)
     cmd = base + ["--flash", os.path.join(work, "flash.bin"), "--usb-dir", stick, "--usb-dir-work", os.path.join(work, "usbwork"),

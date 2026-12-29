@@ -54,8 +54,8 @@ gateware (its own 6502 and VIAs on the IEC bus), JiffyDOS needs ATN, CLOCK and D
   boot ... only 'stock'"). No hint while the set is Standard (T185 D5).
 - `fx_roms`: the KERNAL is the "JiffyDOS Kernal" file when the set is JiffyDOS and the file passes the check, else what "Kernal ROM" says.
   BASIC and Char are not touched. `fx_drive_misc` (`drive_jiffy`): per type, the "JiffyDOS <type> ROM" file when the set is JiffyDOS and it
-  passes, else "ROM for <type> mode" (back from a JiffyDOS file that row's file or the built-in one goes in again). "Reload ROMs, reset"
-  (`op_after_roms`) follows the same choice.
+  passes, else "ROM for <type> mode" (back from a JiffyDOS file that row's file or the built-in one goes in again). `machine.reload_roms`
+  (`op_after_roms`; no menu row since K17) follows the same choice.
 - The check of a file (`rom_ok`, `rom_read_checked`): the size; the reset vector (`$FFFC`, the image's last 4 bytes but 2) points into the
   image's place at the top of the 64 KB (`$E000` for 8 KB, `$C000` for 16 KB, `$8000` for 32 KB). A refused file: the normal ROM of that role.
 - The start: the base runs every setting's apply before it releases the machine (`boot.cc` `boot_finish`, `boot_apply_settings`), and after a

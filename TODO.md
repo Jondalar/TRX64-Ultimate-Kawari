@@ -27,3 +27,4 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 | K14 | 🔨 | ROM rows: the core's own roms folder, file rows with the file selector; F3 stores the path (port of TRX64-Ultimate U45, #48, #49) | board test (S4) | [K14](docs/specs/K14-rom-rows-own-folder.md) |
 | K15 | 🔨 | Drive A as a 1541, a 1571 or a 1581: MultiCore's cbm_drive, the drive model (SDK 0.7.5), .d71/.g71, the GEOS 1571 RAM drive (T332's form, one drive) | board test (S1-S3) | [K15](docs/specs/K15-drive-1571.md) |
 | K16 | 🔨 | Both FPGA parts, XC7A50T and XC7A100T, in every run and release; Vivado on Hetzner by default | 100T: board test; registry pin for two files (§4) | [K16](docs/specs/K16-both-parts.md) |
+| K17 | 🔨 | trx64uk on SDK 0.10.0: the core's web page with the board's PIN, one access key, Reset and Restart Core from the base | board test (S1-S3); release (Alex) | [K17](docs/specs/K17-sdk-0.10.md) |

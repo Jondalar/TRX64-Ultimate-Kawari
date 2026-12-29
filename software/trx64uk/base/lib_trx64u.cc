@@ -102,7 +102,7 @@ static int hook_start(char *msg, int msglen)
 }
 
 // init, release, cold_start, media_flush, media_pending and the mount slots: the C64 descriptor's (c64core.cc, from MultiCore's c64.cc, whose
-// descriptor had no warm_reset and no cold_start; cold_start is trx64uk's, K1 D26: F8 "Restart core" a cold boot, Kawari restarted from the settings
+// descriptor had no warm_reset and no cold_start; cold_start is trx64uk's, K1 D26: F1 "Restart Core" a cold boot, Kawari restarted from the settings
 // and drive A reset). warm_reset stays null (a warm reset is a cold one). menu_closed and menu_video are null (core_hooks.h allows it: the base resumes the machine itself, and menu_video
 // served only the Timewarp page, which trx64uk does not have, K1 D7). base_setting_changed is null: the core follows none of the base's settings. It names no "kbd_joystick" cap, so the base
 // has no "Joystick Input" for it, and the bitstream has no paddle swap register (designs/c64_kawari/ultimate_sys.vhd decodes no 0x1A in the C64 I/O page).
