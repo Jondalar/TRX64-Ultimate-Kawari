@@ -37,6 +37,7 @@ form of the old Gitea stage `cor`.
 ## 3. Status and history (newest first)
 
 - 2026-12-29: `version.toml` 0.3.2 -> 0.4.0 for the release v0.4.0 (Alex); 0.3.2 was never released.
+  v0.4.0 is released; the next number is open (Alex sets it).
 - 2026-12-14: `version.toml` raised to 0.3.2 after the release v0.3.1 (Alex: "0.3.2"); every build of `main` now carries `0.3.2-dev+<sha8>`.
 - 2026-12-14: done. Main run 49392276879 green, pre-release `uk-main-dd512bdd` with `0.3.1-dev+dd512bdd`; tag v0.3.1 (run 49393936865) packed
   `0.3.1`, released. Next: raise `version.toml` to the next number (Alex sets it).

@@ -45,6 +45,7 @@ Alex, 2026-12-27, to the MultiCore session, which passed it on: *"ok. FW und Kaw
 
 ## 5. Status and history
 
+- **2026-12-29:** release v0.4.0 holds both files; the registry entry has a `[t50]` and a `[t100]` part (K10 §3). No board has run the XC7A100T file.
 - **2026-12-28:** run 52189117104 (bc98c73) green on a Hetzner server; Vivado's job took 12 min 34 s and built the XC7A100T only (the XC7A50T's entry was
   released already). `c64uk_100t-8bcab44c0ff02501`: WNS +0.191 ns, WHS +0.051 ns, first pass; 28,923 LUT of 63,400 (45.6 %), 26,659 registers,
   73.5 of 135 block RAM tiles, 38 DSP; the bitstream is 3,145,610 bytes and ends below the application's address 0x3C0000 (3,932,160).

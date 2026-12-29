@@ -38,6 +38,6 @@ through `tools/cor_part.py` as before.
 
 ## 6. Status and history
 
-- **2026-12-29:** `main` run 52527549415 (145ab75) green, pre-release `uk-main-145ab757` with both `.cor` files. Release v0.4.0: Alex's go.
+- **2026-12-29:** `main` run 52527549415 (145ab75) green, pre-release `uk-main-145ab757` with both `.cor` files. Release v0.4.0 (02b86f9, tag run 52535782091 green) is published.
 - **2026-12-29:** built. Both `.cor` files pack and pass the SDK's check: 3,821,734 bytes (XC7A50T), 5,129,116 bytes (XC7A100T). ue2emu runs the
   XC7A50T's file: READY., the operations and states equal `base/ops_trx64u.txt` (399 lines), the ROM row, JiffyDOS and 1571 checks pass.
