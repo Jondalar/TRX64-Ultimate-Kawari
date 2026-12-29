@@ -1,13 +1,13 @@
 # K10 — A trx64uk release goes into the core registry (trx64-mc/registry publish-entry.yml, MultiCore T239.4.5)
 
-**Status:** 🔨 on `main` (0317280): `registry.yml` on the published release; the dispatch for v0.3.1 re-pointed the entry (registry PR #11); pinned to 2a65fdb2 (`listed`, §2); open: the first run started by a published release (v0.3.2).
+**Status:** 🔨 on `main` (0317280): `registry.yml` on the published release; the dispatch for v0.3.1 re-pointed the entry (registry PR #11); pinned to 7f571837 (two files per release, §2); open: the first run started by a published release (v0.4.0).
 **Repo:** TRX64-Ultimate-Kawari: `.github/workflows/registry.yml` (new), `.github/workflows/pipeline.yml` (the tag job gone, header),
 `ci/prerelease.sh` (its output gone), `ci/lint.sh` (workflow check: only a local `uses:` must be a file), `tools/release_trx64uk.sh` (comments).
 **Number:** K10 (registry: the TODO table in `TODO.md`).
-**Source (read only):** trx64-mc/registry `.github/workflows/publish-entry.yml` at 2a65fdb24316138cc145cf82806926863e7ccc28 (PR #36, the
-input `listed`; before it d7420ea10abfd76618462859371049f34ea980a4, which refuses a pre-release or a draft, and 5663938db2bca7f919bdd478a17dfcc7d7abed52, PR #6); the calls as MultiCore sent them, 2026-12-14.
+**Source (read only):** trx64-mc/registry `.github/workflows/publish-entry.yml` at 7f5718379e6a396ea02e1c0575c48f5a33a84e06 (PR #118, a
+`.cor` for each FPGA part; before it 2a65fdb24316138cc145cf82806926863e7ccc28, PR #36, the input `listed`; before it d7420ea10abfd76618462859371049f34ea980a4, which refuses a pre-release or a draft, and 5663938db2bca7f919bdd478a17dfcc7d7abed52, PR #6); the calls as MultiCore sent them, 2026-12-14.
 
-Open (one line, as in the TODO table): the first run started by a published release (v0.3.2)
+Open (one line, as in the TODO table): the first run started by a published release (v0.4.0)
 
 ## 1. Origin
 
@@ -33,15 +33,17 @@ repository, not at the CI pre-release in the builds repository.
   is checked by `tools/check_workflows.py` rule 4 (pinned by a full commit SHA).
 - The repository allows only listed actions: the workflow at its pinned commit, and every action that workflow's own `uses:` lines name at
   their commits, must be in the list (Settings, Actions, General) before the pin lands. GitHub refuses a run of the file at startup
-  (`startup_failure`) when the workflow is missing, and the publish call when one of its actions is. The pins 5663938d, d7420ea1 and 2a65fdb2
-  are listed; for 2a65fdb2 also actions/checkout@3d3c42e5, actions/download-artifact@9000827c and actions/upload-artifact@cf430e03.
+  (`startup_failure`) when the workflow is missing, and the publish call when one of its actions is. The pins 5663938d, d7420ea1, 2a65fdb2
+  and 7f571837 are listed; for the last two also actions/checkout@3d3c42e5, actions/download-artifact@9000827c and actions/upload-artifact@cf430e03.
 - `listed` (MultiCore T239.4.6 D1, D2, 2026-12-18): an entry is `hidden`, `test` or `stable`; the board's F5 Download lists stable always,
   test only with "Show test entries" (F8 tab 4), hidden never. trx64uk is `stable` (Alex, 2026-12-18: "stable"). A core the call does not
   name in its input `listed` (`<id>=<value> ...`) is stable, so the call passes no `listed`, and the entry stays byte for byte as before
-  (T239.4.6 S7). The pin is 2a65fdb2, the first registry commit that declares the input (MultiCore, 2026-12-18).
+  (T239.4.6 S7). The first registry commit that declares the input is 2a65fdb2 (MultiCore, 2026-12-18).
 
 ## 3. Status and history (newest first)
 
+- 2026-12-29: pin 2a65fdb2 -> 7f571837 (registry PR #118: the entry carries a t50 and a t100 part), Alex's go; added to the allowed-actions list first.
+  The workflow file is the same byte for byte, so its actions are listed already; what is new is the registry's code at that commit.
 - 2026-12-18: pin d7420ea1 -> 2a65fdb2 (registry PR #36: the inputs `listed` and `cor-artifact`, `release` no longer required; our
   inputs and secrets unchanged), Alex's go; 2a65fdb2 added to the allowed-actions list first. The three actions 2a65fdb2 itself uses
   (checkout 3d3c42e5, download-artifact 9000827c, upload-artifact cf430e03) were missing, and the publish call at the next release would

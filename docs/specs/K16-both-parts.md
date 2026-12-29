@@ -4,7 +4,7 @@
 **Repo:** TRX64-Ultimate-Kawari (`ci/`, `ci/ephemeral/`, `.github/workflows`, `software/trx64uk/pack_cor.sh`, `tools/release_trx64uk.sh`).
 **Number:** K16 (registry: the TODO table in `TODO.md`). **Decided by:** [ADR-0072](../adr/0072-both-fpga-parts.md).
 
-Open (one line, as in the TODO table): 100T: board test; registry pin for two files (§4)
+Open (one line, as in the TODO table): 100T: board test
 
 ## 1. Origin
 
@@ -40,10 +40,7 @@ Alex, 2026-12-27, to the MultiCore session, which passed it on: *"ok. FW und Kaw
 ## 4. Open
 
 - A board test of the XC7A100T. Timing is met; no board has run it, and the emulator ran the XC7A50T's file only.
-- **The registry pin.** `registry.yml` calls the registry's workflow at 2a65fdb, which is older than its support for two files (their #118). Before
-  the next release the pin has to move, and the repository's allowed actions with it (K10 §2). That is a repository setting: Alex decides.
-  The first commit that takes both files is 7f5718379e6a396ea02e1c0575c48f5a33a84e06; its inputs and the actions it uses are those of 2a65fdb, so
-  the allowed actions need this one entry more.
+- ~~The registry pin.~~ Moved to 7f571837 on 2026-12-29, the first registry commit that takes both files (K10 §3).
 - Host 0.4.0 is the first host for the XC7A100T.
 
 ## 5. Status and history

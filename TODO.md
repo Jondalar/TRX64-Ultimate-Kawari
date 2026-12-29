@@ -20,11 +20,11 @@ Status: 🔨 in progress · ⏭ next · ⏸ later · ✖ dropped · ✅ done · 
 | K7 | ✅ | The benches beside Vivado, spread over runners (port of TRX64-Ultimate U34) | none | [K7](docs/specs/K7-sims-split.md) |
 | K8 | ✅ | Kawari on upstream's main after v1.20 (b1ee5d7): our patches rebased one by one, enhanced sprites | none | [K8](docs/specs/K8-kawari-upstream-sync.md) |
 | K9 | ✅ | SemVer in every trx64uk.cor: x.y.z on its tag, x.y.z-dev+<sha8> else (MultiCore T221's form) | none | [K9](docs/specs/K9-cor-semver.md) |
-| K10 | 🔨 | A trx64uk release goes into the core registry (trx64-mc/registry publish-entry.yml, MultiCore T239.4.5) | the first run started by a published release (v0.3.2) | [K10](docs/specs/K10-registry-entry.md) |
+| K10 | 🔨 | A trx64uk release goes into the core registry (trx64-mc/registry publish-entry.yml, MultiCore T239.4.5) | the first run started by a published release (v0.4.0) | [K10](docs/specs/K10-registry-entry.md) |
 | K11 | 🔨 | JiffyDOS: the switch "ROM set" (Standard / JiffyDOS) with the person's own KERNAL and drive ROMs (MultiCore T185's form) | board test with Alex's kit (S5, S6) | [K11](docs/specs/K11-jiffydos.md) |
 | K12 | 🔨 | A fork's pull request builds no gateware: the maintainer pushes its commit to a branch here, whose run builds it (port of TRX64-Ultimate U43) | first fork PR (S4) | [K12](docs/specs/K12-fork-prs-one-path.md) |
 | K13 | 🔨 | Turbo: one write to $DF01 starts one REU transfer, not two (port of TRX64-Ultimate PR #45, issue #43) | board test (S3) | [K13](docs/specs/K13-reu-one-start-turbo.md) |
 | K14 | 🔨 | ROM rows: the core's own roms folder, file rows with the file selector; F3 stores the path (port of TRX64-Ultimate U45, #48, #49) | board test (S4) | [K14](docs/specs/K14-rom-rows-own-folder.md) |
 | K15 | 🔨 | Drive A as a 1541, a 1571 or a 1581: MultiCore's cbm_drive, the drive model (SDK 0.7.5), .d71/.g71, the GEOS 1571 RAM drive (T332's form, one drive) | board test (S1-S3) | [K15](docs/specs/K15-drive-1571.md) |
-| K16 | 🔨 | Both FPGA parts, XC7A50T and XC7A100T, in every run and release; Vivado on Hetzner by default | 100T: board test; registry pin for two files (§4) | [K16](docs/specs/K16-both-parts.md) |
-| K17 | 🔨 | trx64uk on SDK 0.10.0: the core's web page with the board's PIN, one access key, Reset and Restart Core from the base | board test (S1-S3); release (Alex) | [K17](docs/specs/K17-sdk-0.10.md) |
+| K16 | 🔨 | Both FPGA parts, XC7A50T and XC7A100T, in every run and release; Vivado on Hetzner by default | 100T: board test | [K16](docs/specs/K16-both-parts.md) |
+| K17 | 🔨 | trx64uk on SDK 0.10.0: the core's web page with the board's PIN, one access key, Reset and Restart Core from the base | board test (S1-S3) | [K17](docs/specs/K17-sdk-0.10.md) |

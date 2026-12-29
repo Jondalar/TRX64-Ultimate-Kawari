@@ -2,7 +2,7 @@
 
 **With Randy Rossi's [Kawari VIC-II](https://github.com/randyrossi/vicii-kawari) (v1.20), including its extensions.**
 
-A second C64 core for the Commodore 64 Ultimate (Artix-7 XC7A50T): the C64 of [TRX64 Ultimate](https://github.com/Jondalar/TRX64-Ultimate)
+A second C64 core for the Commodore 64 Ultimate (Artix-7 XC7A50T, and since v0.4.0 the XC7A100T): the C64 of [TRX64 Ultimate](https://github.com/Jondalar/TRX64-Ultimate)
 with Kawari in place of the plain VIC-II.
 
 It comes as `trx64uk.cor`, a core for my [MultiCore project](https://github.com/Jondalar/TRX64U-MultiCore), and sits beside
@@ -37,7 +37,8 @@ Timewarp ring) to make that room, and TRX64 Ultimate stays as it is.
 **Maintained** (Alex, 2026-12-27; the core registry's entry says the same). Kawari's features run on the C64 Ultimate: tested several times with
 Randy Rossi's programs, and Impossible Mission Kawari played.
 
-Release v0.3.1 (2026-12-14; v0.3.0 2026-12-07, v0.2.2 2026-12-05, v0.2.1 2026-12-04, v0.2.0 2026-12-03, the first, v0.1.0, 2026-11-30). v0.3.0: the
+Release v0.4.0 (2026-12-29; v0.3.1 2026-12-14, v0.3.0 2026-12-07, v0.2.2 2026-12-05, v0.2.1 2026-12-04, v0.2.0 2026-12-03, the first, v0.1.0, 2026-11-30). v0.4.0: a file
+for the XC7A100T beside the XC7A50T's (not yet on a board with that FPGA), JiffyDOS, drive A as a 1571, the core's web page (MultiCore host 0.4.0). v0.3.0: the
 board's three buttons (`UI_BUTTON`, K6, TRX64U-MultiCore issue 265): left and middle open the menu, right resets the C64; not yet tried on
 the board. v0.2.2: paddles or a real 1351 in
 port 1 read X and Y the right way round (v0.2.0 and v0.2.1 had them swapped), and the USB mouse's "Mouse sensitivity" starts at 1 (it was

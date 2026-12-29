@@ -2,7 +2,7 @@
 
 TRX64 Ultimate Kawari does not install on its own. It is the core `trx64uk` of
 [TRX64U-MultiCore](https://github.com/Jondalar/TRX64U-MultiCore): one file, `trx64uk.cor`, which MultiCore's host
-starts on the C64 Ultimate (Artix-7 XC7A50T). This repository builds no installer and no update file: no `.cfw`, no
+starts on the C64 Ultimate (Artix-7 XC7A50T, or XC7A100T with the release's `trx64uk_100T.cor`). This repository builds no installer and no update file: no `.cfw`, no
 `.ue2`, no updater.
 
 Installing, updating and going back are MultiCore's, and its manual is the guide:
@@ -18,7 +18,8 @@ stick or the card:
 ## Starting TRX64 Ultimate Kawari
 
 Copy `trx64uk.cor` from a [release of this repository](https://github.com/Jondalar/TRX64-Ultimate-Kawari/releases)
-to `/SD/cores/`. The boot menu of MultiCore's host lists the cores; this is the C64 core `trx64uk`:
+to `/SD/cores/`. A board with the XC7A100T takes `trx64uk_100T.cor` instead, stored there as `trx64uk.cor`, and needs MultiCore's host
+0.4.0 or later; the host refuses the file of the other FPGA. The boot menu of MultiCore's host lists the cores; this is the C64 core `trx64uk`:
 [chapter 4, Boot menu](https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/04-boot-menu.md),
 [11.3, TRX64 with the VIC-II Kawari](https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/11-cores.md#113-trx64-with-the-vic-ii-kawari-trx64ukcor).
 
@@ -28,7 +29,7 @@ The core keeps its own folder `/SD/cores/trx64uk/` (ROMs, settings, saves). The 
 
 ## Updating
 
-- **The core:** copy the `trx64uk.cor` of the new release over the one in `/SD/cores/`. Its folder stays.
+- **The core:** copy the `trx64uk.cor` (XC7A100T: `trx64uk_100T.cor`, as `trx64uk.cor`) of the new release over the one in `/SD/cores/`. Its folder stays.
 - **MultiCore:** a board that runs MultiCore is updated with the `.txu` of a MultiCore release: F3 (File Browser),
   select the `.txu`, press **U** and follow the screen:
   [9.3, Update](https://github.com/Jondalar/TRX64U-MultiCore/blob/main/docs/manual/09-update-restore-package.md#93-update-u).
