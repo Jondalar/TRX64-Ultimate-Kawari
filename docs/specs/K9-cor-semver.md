@@ -19,7 +19,7 @@ form of the old Gitea stage `cor`.
 
 ## 2. Design
 
-- `software/trx64uk/version.toml` holds `version = "x.y.z"`: the release the tree works towards (now 0.4.0).
+- `software/trx64uk/version.toml` holds `version = "x.y.z"`: the release the tree works towards (now 0.4.1).
 - `ci/lib.sh` `cor_version` (sourced by `ci/lane.sh`, testable on its own):
   - a tag (`CI_REF_TYPE`/`GITHUB_REF_TYPE` = tag) gives x.y.z, and the tag must be `v<x.y.z>` of the file: a tag of another number stops the
     build (`raise the file first`), so no release `.cor` carries a number its tree does not say;
@@ -29,15 +29,19 @@ form of the old Gitea stage `cor`.
   pre-release's `manifest.json`); a failing `cor_version` turns the lane red there (`|| die`), no `.cor` with an empty version.
 - Unchanged: the pre-release tag (`uk-<branch>-<sha8>`, `uk-v<x.y.z>-<sha8>`; a tag name, not a version), `tools/release_trx64uk.sh` (it
   already refuses a dev build for `--publish`: the version must be a plain x.y.z).
-- Release steps: tag `v<x.y.z>` only when `version.toml` says x.y.z; right after the release raise the file to the next number (Alex sets it).
+- Release steps: tag `v<x.y.z>` only when `version.toml` says x.y.z; right after the release raise the file to the next number.
+- The number follows SemVer (Alex, 2026-12-30: "SemVer bitte ab jetzt"), nobody picks it freely:
+  - right after a release: the patch number (0.4.0 -> 0.4.1), so every later build sorts above the release;
+  - the first new feature after a release raises the minor number in its own commit (0.4.1 -> 0.5.0); fixes alone leave the patch number;
+  - a change that breaks what users have (settings, saves, files) raises the major number, below 1.0.0 the minor number.
 - `ci/test_version.sh` (lint tree): main, a branch, a pull request (from `CI_*` and from GitHub's variables) give `<x.y.z>-dev+<sha8>`, the tag
   gives x.y.z, a tag of another number or no version and a file that says `0.3`, `0.03.1`, `v0.3.1` or nothing stop with a line; every result
   matches SemVer 2.0.
 
 ## 3. Status and history (newest first)
 
+- 2026-12-30: the number follows SemVer from now on (Alex; §2). `version.toml` 0.4.0 -> 0.4.1 after the release v0.4.0.
 - 2026-12-29: `version.toml` 0.3.2 -> 0.4.0 for the release v0.4.0 (Alex); 0.3.2 was never released.
-  v0.4.0 is released; the next number is open (Alex sets it).
 - 2026-12-14: `version.toml` raised to 0.3.2 after the release v0.3.1 (Alex: "0.3.2"); every build of `main` now carries `0.3.2-dev+<sha8>`.
 - 2026-12-14: done. Main run 49392276879 green, pre-release `uk-main-dd512bdd` with `0.3.1-dev+dd512bdd`; tag v0.3.1 (run 49393936865) packed
   `0.3.1`, released. Next: raise `version.toml` to the next number (Alex sets it).
